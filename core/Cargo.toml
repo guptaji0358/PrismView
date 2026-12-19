@@ -1,0 +1,15 @@
+[package]
+name = "pv_core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "PrismView Core infrastructure library (file validation, format detection, session state, lifecycle tokens)"
+
+[lib]
+name = "pv_core"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = false
+strip = false
