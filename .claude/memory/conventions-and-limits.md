@@ -24,3 +24,5 @@
 - Root `CLAUDE.md` is the memory linker created by the `project-memory` skill.
 
 Authoritative docs: [../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md), [../docs/DEPENDENCIES.md](../docs/DEPENDENCIES.md), [../docs/ROADMAP.md](../docs/ROADMAP.md).
+- **Alpha & embedded images:** glTF `alphaMode` is honoured (Opaque ignores base-colour alpha; Mask discards below cutoff; Blend uses it). Base64 data-URI images are decoded with exact size (padding-aware) and warn on failure. Texture cache is keyed by image + colour space. Regression tests in `tests/test_engine.cpp` (`testGltfAlphaModeAndImageCache`). Visual check on the user's chibi robot model is still pending.
+- **Skinning:** glTF skins are loaded (`SkinData`, `JOINTS_0`/`WEIGHTS_0`) and applied in the vertex shader via a per-mesh palette (`uJoints[256]`, `SceneModel::evaluateSkinJointMatrices`). Skinned meshes use identity model matrix. `KHR_materials_emissive_strength` scales emissive. Max 256 joints per skin. Test: `testGltfSkinAndEmissiveStrength`.

@@ -13,6 +13,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 
@@ -359,10 +360,16 @@ void parseMtlFile(
                 }
             } else if (cmd == "d") {
                 float alpha = 1.0f;
-                if (iss >> alpha) m.baseColorFactor.w = std::clamp(alpha, 0.0f, 1.0f);
+                if (iss >> alpha) {
+                    m.baseColorFactor.w = std::clamp(alpha, 0.0f, 1.0f);
+                    if (m.baseColorFactor.w < 1.0f) m.alphaMode = AlphaMode::Blend;
+                }
             } else if (cmd == "Tr") {
                 float tr = 0.0f;
-                if (iss >> tr) m.baseColorFactor.w = std::clamp(1.0f - tr, 0.0f, 1.0f);
+                if (iss >> tr) {
+                    m.baseColorFactor.w = std::clamp(1.0f - tr, 0.0f, 1.0f);
+                    if (m.baseColorFactor.w < 1.0f) m.alphaMode = AlphaMode::Blend;
+                }
             } else if (cmd == "Ns") {
                 float ns = 32.0f;
                 if (iss >> ns) {
@@ -524,10 +531,13 @@ int loadGltfTexture(
     bool srgb,
     const std::string& baseDir,
     SceneModel& model,
-    std::unordered_map<const cgltf_image*, int>& imgCache) {
+    std::map<std::pair<const cgltf_image*, bool>, int>& imgCache) {
     if (!tex || !tex->image) return -1;
     const cgltf_image* img = tex->image;
-    if (auto it = imgCache.find(img); it != imgCache.end()) {
+    // Key includes the colour space: the same image may be used as sRGB base colour
+    // and as linear normal / metallic-roughness data, and each needs its own decode.
+    const auto cacheKey = std::make_pair(img, srgb);
+    if (auto it = imgCache.find(cacheKey); it != imgCache.end()) {
         return it->second;
     }
 
@@ -561,6 +571,7 @@ int loadGltfTexture(
                     ok = decodeImageFromMemory(static_cast<const uint8_t*>(decoded), decodedSize, name, srgb, out);
                     std::free(decoded);
                 }
+                if (!ok) model.warnings.push_back("Failed to decode base64 embedded texture: " + name);
             }
         } else {
             const std::string resolved = CoreBridge::resolveRelativePath(baseDir, img->uri);
@@ -571,13 +582,13 @@ int loadGltfTexture(
     }
 
     if (!ok) {
-        imgCache[img] = -1;
+        imgCache[cacheKey] = -1;
         return -1;
     }
 
     const int idx = static_cast<int>(model.textures.size());
     model.textures.push_back(std::move(out));
-    imgCache[img] = idx;
+    imgCache[cacheKey] = idx;
     return idx;
 }
 
@@ -596,7 +607,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
     }
 
     const std::string baseDir = parentDirUtf8(path);
-    std::unordered_map<const cgltf_image*, int> imgCache;
+    std::map<std::pair<const cgltf_image*, bool>, int> imgCache;
 
     // Materials
     std::unordered_map<const cgltf_material*, int> matMap;
@@ -605,7 +616,18 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         MaterialData m;
         m.name = gm.name ? gm.name : ("Material_" + std::to_string(i));
         m.doubleSided = (gm.double_sided != 0);
+        switch (gm.alpha_mode) {
+        case cgltf_alpha_mode_mask:  m.alphaMode = AlphaMode::Mask; break;
+        case cgltf_alpha_mode_blend: m.alphaMode = AlphaMode::Blend; break;
+        default:                     m.alphaMode = AlphaMode::Opaque; break;
+        }
+        m.alphaCutoff = gm.alpha_cutoff;
         m.emissiveFactor = {gm.emissive_factor[0], gm.emissive_factor[1], gm.emissive_factor[2]};
+        if (gm.has_emissive_strength) {
+            // KHR_materials_emissive_strength scales the emissive term (values above 1 are common for glow).
+            const float strength = gm.emissive_strength.emissive_strength;
+            m.emissiveFactor = {m.emissiveFactor.x * strength, m.emissiveFactor.y * strength, m.emissiveFactor.z * strength};
+        }
         if (gm.has_pbr_metallic_roughness) {
             const auto& pbr = gm.pbr_metallic_roughness;
             m.baseColorFactor = {
@@ -650,8 +672,38 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         }
     }
 
+    // Skins: joint node indices + inverse bind matrices (identity when the accessor is absent)
+    std::unordered_map<const cgltf_skin*, int> skinMap;
+    model.skins.resize(data->skins_count);
+    for (cgltf_size s = 0; s < data->skins_count; ++s) {
+        const cgltf_skin& gs = data->skins[s];
+        SkinData& skin = model.skins[s];
+        skinMap[&gs] = static_cast<int>(s);
+        if (gs.joints_count > kMaxSkinJoints) {
+            model.warnings.push_back("Skin has more than " + std::to_string(kMaxSkinJoints) + " joints; drawn unskinned.");
+        }
+        skin.joints.reserve(gs.joints_count);
+        skin.inverseBind.assign(gs.joints_count, Mat4::identity());
+        for (cgltf_size j = 0; j < gs.joints_count; ++j) {
+            const cgltf_node* jn = gs.joints[j];
+            auto it = nodeMap.find(jn);
+            skin.joints.push_back(it != nodeMap.end() ? it->second : -1);
+        }
+        if (gs.inverse_bind_matrices) {
+            for (cgltf_size j = 0; j < gs.joints_count && j < gs.inverse_bind_matrices->count; ++j) {
+                float ibm[16];
+                cgltf_accessor_read_float(gs.inverse_bind_matrices, j, ibm, 16);
+                std::memcpy(skin.inverseBind[j].m, ibm, sizeof(float) * 16);
+            }
+        }
+    }
+    auto skinIndexOf = [&](const cgltf_skin* sk) {
+        auto it = skinMap.find(sk);
+        return it != skinMap.end() ? it->second : -1;
+    };
+
     // Meshes attached to nodes (or fallback standalone meshes)
-    auto appendGltfMesh = [&](const cgltf_mesh& gm, int nodeIndex) {
+    auto appendGltfMesh = [&](const cgltf_mesh& gm, int nodeIndex, int skinIndex) {
         for (cgltf_size p = 0; p < gm.primitives_count; ++p) {
             const cgltf_primitive& prim = gm.primitives[p];
             if (prim.type != cgltf_primitive_type_triangles) continue;
@@ -660,6 +712,8 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
             const cgltf_accessor* normAcc = nullptr;
             const cgltf_accessor* uvAcc = nullptr;
             const cgltf_accessor* tanAcc = nullptr;
+            const cgltf_accessor* jointAcc = nullptr;
+            const cgltf_accessor* weightAcc = nullptr;
 
             for (cgltf_size a = 0; a < prim.attributes_count; ++a) {
                 const auto& attr = prim.attributes[a];
@@ -667,12 +721,19 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                 else if (attr.type == cgltf_attribute_type_normal) normAcc = attr.data;
                 else if (attr.type == cgltf_attribute_type_texcoord && attr.index == 0) uvAcc = attr.data;
                 else if (attr.type == cgltf_attribute_type_tangent) tanAcc = attr.data;
+                else if (attr.type == cgltf_attribute_type_joints && attr.index == 0) jointAcc = attr.data;
+                else if (attr.type == cgltf_attribute_type_weights && attr.index == 0) weightAcc = attr.data;
             }
             if (!posAcc || posAcc->count == 0) continue;
 
             MeshData mesh;
             mesh.name = gm.name ? gm.name : ("Mesh_" + std::to_string(model.meshes.size()));
             mesh.nodeIndex = nodeIndex;
+            mesh.skinIndex = skinIndex;
+            if (skinIndex >= 0 && (!jointAcc || !weightAcc)) {
+                // Skinned node without skin attributes: draw rigid instead of collapsing vertices.
+                mesh.skinIndex = -1;
+            }
             if (prim.material) {
                 if (auto it = matMap.find(prim.material); it != matMap.end()) {
                     mesh.materialIndex = it->second;
@@ -701,6 +762,18 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                     cgltf_accessor_read_float(tanAcc, v, tan, 4);
                     mesh.vertices[v].tangent = {tan[0], tan[1], tan[2], tan[3]};
                 }
+                if (mesh.skinIndex >= 0) {
+                    cgltf_uint j[4] = {0, 0, 0, 0};
+                    float w[4] = {0, 0, 0, 0};
+                    cgltf_accessor_read_uint(jointAcc, v, j, 4);
+                    cgltf_accessor_read_float(weightAcc, v, w, 4);
+                    float sum = w[0] + w[1] + w[2] + w[3];
+                    if (sum <= 1e-6f) { w[0] = 1.0f; w[1] = w[2] = w[3] = 0.0f; sum = 1.0f; }
+                    for (int k = 0; k < 4; ++k) {
+                        mesh.vertices[v].joints[k] = static_cast<uint16_t>(std::min<cgltf_uint>(j[k], 65535u));
+                        mesh.vertices[v].weights[k] = w[k] / sum;
+                    }
+                }
             }
 
             if (prim.indices && prim.indices->count > 0) {
@@ -727,12 +800,13 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
     for (cgltf_size i = 0; i < data->nodes_count; ++i) {
         if (data->nodes[i].mesh) {
             anyNodeMesh = true;
-            appendGltfMesh(*data->nodes[i].mesh, static_cast<int>(i));
+            const int skinIndex = data->nodes[i].skin ? skinIndexOf(data->nodes[i].skin) : -1;
+            appendGltfMesh(*data->nodes[i].mesh, static_cast<int>(i), skinIndex);
         }
     }
     if (!anyNodeMesh) {
         for (cgltf_size i = 0; i < data->meshes_count; ++i) {
-            appendGltfMesh(data->meshes[i], -1);
+            appendGltfMesh(data->meshes[i], -1, -1);
         }
     }
 

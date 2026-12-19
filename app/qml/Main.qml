@@ -253,6 +253,60 @@ ApplicationWindow {
                     onClicked: viewer.showAxes = !viewer.showAxes
                 }
 
+                // Part visibility: hide rig/helper meshes (view-only)
+                ToolBtn {
+                    id: partsBtn
+                    text: "Parts"
+                    enabled: viewer.hasModel && viewer.nodeVisibility.length > 0
+                    checked: partsPopup.visible
+                    onClicked: partsPopup.visible ? partsPopup.close() : partsPopup.open()
+                }
+                Popup {
+                    id: partsPopup
+                    parent: partsBtn
+                    x: 0
+                    y: partsBtn.height + 4
+                    width: 280
+                    height: Math.min(420, partsColumn.implicitHeight + 16)
+                    padding: 8
+                    background: Rectangle { color: colPanel; border.color: colBorder; radius: 8 }
+                    contentItem: ColumnLayout {
+                        id: partsColumn
+                        spacing: 4
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Scene parts"; color: colText; font.bold: true; Layout.fillWidth: true }
+                            ToolBtn { text: "Show all"; onClicked: viewer.showAllNodes() }
+                        }
+                        ListView {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(contentHeight, 340)
+                            clip: true
+                            model: viewer.nodeVisibility
+                            delegate: Rectangle {
+                                required property var modelData
+                                width: ListView.view.width
+                                height: 28
+                                color: "transparent"
+                                RowLayout {
+                                    anchors.fill: parent
+                                    spacing: 6
+                                    Text {
+                                        text: modelData.name
+                                        color: modelData.hidden ? colMuted : colText
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    ToolBtn {
+                                        text: modelData.hidden ? "Show" : "Hide"
+                                        onClicked: viewer.setNodeHidden(modelData.index, !modelData.hidden)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 DarkCombo {
                     implicitWidth: 108
                     model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]

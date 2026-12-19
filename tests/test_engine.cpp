@@ -3,6 +3,7 @@
 #include "OrbitCamera.h"
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -209,6 +210,208 @@ static void testOutOfOrderNodeHierarchy() {
     CHECK(cycWorld.size() == 2, "Cyclic hierarchy returns one matrix per node");
 }
 
+static std::string base64Encode(const std::string& in) {
+    static const char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    size_t i = 0;
+    for (; i + 2 < in.size(); i += 3) {
+        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8) | uint8_t(in[i + 2]);
+        out += kAlphabet[(v >> 18) & 63];
+        out += kAlphabet[(v >> 12) & 63];
+        out += kAlphabet[(v >> 6) & 63];
+        out += kAlphabet[v & 63];
+    }
+    if (i + 1 == in.size()) {
+        const uint32_t v = uint8_t(in[i]) << 16;
+        out += kAlphabet[(v >> 18) & 63];
+        out += kAlphabet[(v >> 12) & 63];
+        out += "==";
+    } else if (i + 2 == in.size()) {
+        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8);
+        out += kAlphabet[(v >> 18) & 63];
+        out += kAlphabet[(v >> 12) & 63];
+        out += kAlphabet[(v >> 6) & 63];
+        out += '=';
+    }
+    return out;
+}
+
+// Wraps a glTF JSON document into a GLB container with only a JSON chunk.
+static std::string makeGlbFromJson(std::string json) {
+    while (json.size() % 4 != 0) json += ' ';
+    auto u32 = [](std::string& s, uint32_t v) {
+        for (int b = 0; b < 4; ++b) s += static_cast<char>((v >> (8 * b)) & 0xFF);
+    };
+    std::string glb = "glTF";
+    u32(glb, 2);
+    u32(glb, static_cast<uint32_t>(12 + 8 + json.size()));
+    u32(glb, static_cast<uint32_t>(json.size()));
+    u32(glb, 0x4E4F534Au); // 'JSON'
+    glb += json;
+    return glb;
+}
+
+// Regression test: glTF alphaMode must be honoured (Opaque materials must not be
+// see-through) and the image cache must decode one image once per colour space.
+static void testGltfAlphaModeAndImageCache() {
+    std::cout << "Running testGltfAlphaModeAndImageCache...\n";
+    const float positions[9] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    const std::string posBytes(reinterpret_cast<const char*>(positions), sizeof(positions));
+    const std::string bufferUri = "data:application/octet-stream;base64," + base64Encode(posBytes);
+    // 1x1 PNG
+    const std::string imageUri = "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    const std::string json =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],"
+        "\"nodes\":[{\"mesh\":0}],"
+        "\"meshes\":[{\"primitives\":["
+        "{\"attributes\":{\"POSITION\":0},\"material\":0},"
+        "{\"attributes\":{\"POSITION\":0},\"material\":1},"
+        "{\"attributes\":{\"POSITION\":0},\"material\":2}]}],"
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\","
+        "\"min\":[0,0,0],\"max\":[1,1,0]}],"
+        "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36}],"
+        "\"buffers\":[{\"byteLength\":36,\"uri\":\"" + bufferUri + "\"}],"
+        "\"images\":[{\"uri\":\"" + imageUri + "\"}],"
+        "\"textures\":[{\"source\":0}],"
+        "\"materials\":["
+        "{\"name\":\"Visor\",\"alphaMode\":\"MASK\",\"alphaCutoff\":0.3,"
+        "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}},"
+        "{\"name\":\"Trim\",\"alphaMode\":\"BLEND\","
+        "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},"
+        "\"normalTexture\":{\"index\":0}},"
+        "{\"name\":\"Body\","
+        "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}"
+        "]}";
+
+    const fs::path glbPath = makeTempFile("alpha_modes.glb", makeGlbFromJson(json));
+    const pv::LoadResult res = pv::ModelLoader::loadFromFile(glbPath.u8string());
+    fs::remove(glbPath);
+    CHECK(res.ok && res.model != nullptr, "Synthetic alpha-mode GLB must load");
+    if (!res.ok || !res.model) return;
+
+    const auto& mats = res.model->materials;
+    CHECK(mats.size() >= 3, "Three glTF materials expected");
+    if (mats.size() < 3) return;
+
+    CHECK(mats[0].alphaMode == pv::AlphaMode::Mask, "MASK maps to AlphaMode::Mask");
+    CHECK(std::fabs(mats[0].alphaCutoff - 0.3f) < 1e-5f, "alphaCutoff read from glTF");
+    CHECK(mats[1].alphaMode == pv::AlphaMode::Blend, "BLEND maps to AlphaMode::Blend");
+    CHECK(mats[2].alphaMode == pv::AlphaMode::Opaque, "Missing alphaMode defaults to Opaque");
+
+    const int baseIdx = mats[0].baseColorTexture;
+    const int normalIdx = mats[1].normalTexture;
+    for (const auto& w : res.model->warnings) std::cerr << "  [warn] " << w << "\n";
+    CHECK(baseIdx >= 0 && normalIdx >= 0, "Base colour and normal textures loaded");
+    if (baseIdx >= 0 && normalIdx >= 0) {
+        CHECK(res.model->textures[baseIdx].srgb, "Base colour texture decoded as sRGB");
+        CHECK(!res.model->textures[normalIdx].srgb, "Normal texture decoded as linear");
+        CHECK(baseIdx != normalIdx, "Same image in two colour spaces must not share one decode");
+    }
+    CHECK(mats[2].baseColorTexture == baseIdx, "Same image + colour space is still deduplicated");
+}
+
+// GLB with a BIN chunk (binary buffer) for skinning fixtures.
+static std::string makeGlbWithBin(const std::string& json, const std::string& bin) {
+    auto pad4 = [](std::string& s, char c) { while (s.size() % 4 != 0) s += c; };
+    auto u32 = [](std::string& s, uint32_t v) {
+        for (int b = 0; b < 4; ++b) s += static_cast<char>((v >> (8 * b)) & 0xFF);
+    };
+    std::string j = json;
+    pad4(j, ' ');
+    std::string b = bin;
+    pad4(b, '\0');
+    std::string glb = "glTF";
+    u32(glb, 2);
+    u32(glb, static_cast<uint32_t>(12 + 8 + j.size() + 8 + b.size()));
+    u32(glb, static_cast<uint32_t>(j.size()));
+    u32(glb, 0x4E4F534Au); // 'JSON'
+    glb += j;
+    u32(glb, static_cast<uint32_t>(b.size()));
+    u32(glb, 0x004E4942u); // 'BIN\0'
+    glb += b;
+    return glb;
+}
+
+// Regression test: skin data is loaded and yields the correct joint palette, and
+// KHR_materials_emissive_strength scales the emissive factor.
+static void testGltfSkinAndEmissiveStrength() {
+    std::cout << "Running testGltfSkinAndEmissiveStrength...\n";
+    std::vector<char> bin(108, 0);
+    const float positions[9] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    const uint16_t joints[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; // every vertex uses joint 0
+    const float weights[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    std::memcpy(bin.data() + 0, positions, sizeof(positions));
+    std::memcpy(bin.data() + 36, joints, sizeof(joints));
+    std::memcpy(bin.data() + 60, weights, sizeof(weights));
+    const std::string binStr(bin.begin(), bin.end());
+
+    const std::string json =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0,1]}],"
+        "\"nodes\":[{\"mesh\":0,\"skin\":0},{\"translation\":[0,2,0]}],"
+        "\"skins\":[{\"joints\":[1]}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1,\"WEIGHTS_0\":2},\"material\":0}]}],"
+        "\"materials\":[{\"emissiveFactor\":[0.5,0.5,0.5],"
+        "\"extensions\":{\"KHR_materials_emissive_strength\":{\"emissiveStrength\":2.0}}}],"
+        "\"accessors\":["
+        "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"VEC4\"},"
+        "{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"}],"
+        "\"bufferViews\":["
+        "{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":24},"
+        "{\"buffer\":0,\"byteOffset\":60,\"byteLength\":48}],"
+        "\"buffers\":[{\"byteLength\":108}]}";
+
+    const fs::path glbPath = makeTempFile("skin_emissive.glb", makeGlbWithBin(json, binStr));
+    const pv::LoadResult res = pv::ModelLoader::loadFromFile(glbPath.u8string());
+    fs::remove(glbPath);
+    CHECK(res.ok && res.model != nullptr, "Synthetic skinned GLB must load");
+    if (!res.ok || !res.model) return;
+
+    const auto& model = *res.model;
+    CHECK(model.skins.size() == 1 && model.skins[0].joints.size() == 1, "One skin with one joint");
+    if (model.skins.empty() || model.meshes.empty()) return;
+    CHECK(model.meshes[0].skinIndex == 0, "Mesh references its skin");
+    CHECK(model.skins[0].joints[0] == 1, "Joint refers to node 1");
+
+    // Joint world = translation (0,2,0); inverse bind = identity => palette moves the origin to (0,2,0).
+    std::vector<pv::Mat4> world(2, pv::Mat4::identity());
+    world[1] = pv::Mat4::fromTRS(pv::Vec3{0.0f, 2.0f, 0.0f}, pv::Quat{0.0f, 0.0f, 0.0f, 1.0f}, pv::Vec3{1.0f, 1.0f, 1.0f});
+    const auto palette = model.evaluateSkinJointMatrices(0, world);
+    CHECK(palette.size() == 1, "Palette has one matrix per joint");
+    if (palette.size() == 1) {
+        const pv::Vec3 p = palette[0].transformPoint(pv::Vec3{0.0f, 0.0f, 0.0f});
+        CHECK(std::fabs(p.x) < 1e-5f && std::fabs(p.y - 2.0f) < 1e-5f && std::fabs(p.z) < 1e-5f,
+              "Joint palette applies joint world transform");
+    }
+
+    const pv::MeshData& mesh = model.meshes[0];
+    CHECK(std::fabs(mesh.vertices[0].weights[0] - 1.0f) < 1e-6f, "Joint weights read from WEIGHTS_0");
+    CHECK(mesh.vertices[0].joints[0] == 0, "Joint indices read from JOINTS_0");
+
+    CHECK(!model.materials.empty() && std::fabs(model.materials[0].emissiveFactor.x - 1.0f) < 1e-5f,
+          "KHR_materials_emissive_strength scales emissive (0.5 * 2.0)");
+}
+
+// Hiding a node must also hide its descendants (rig subtree), but not siblings.
+static void testNodeVisibilityWalksAncestors() {
+    std::cout << "Running testNodeVisibilityWalksAncestors...\n";
+    pv::SceneModel model;
+    model.nodes.resize(4);
+    model.nodes[0].parent = -1; // root
+    model.nodes[1].parent = 0;  // child of root
+    model.nodes[2].parent = 1;  // grandchild
+    model.nodes[3].parent = 0;  // sibling of node 1
+    const std::vector<bool> hidden = {false, true, false, false};
+    CHECK(!model.isNodeHidden(0, hidden), "Root stays visible");
+    CHECK(model.isNodeHidden(1, hidden), "Hidden node is hidden");
+    CHECK(model.isNodeHidden(2, hidden), "Descendant of hidden node is hidden");
+    CHECK(!model.isNodeHidden(3, hidden), "Sibling stays visible");
+    CHECK(!model.isNodeHidden(-1, hidden), "No node means not hidden");
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -217,6 +420,9 @@ int main(int argc, char* argv[]) {
     testStlAsciiAndInvalidFiles();
     testGlbAndAnimationIfProvided(argc, argv);
     testOutOfOrderNodeHierarchy();
+    testGltfAlphaModeAndImageCache();
+    testGltfSkinAndEmissiveStrength();
+    testNodeVisibilityWalksAncestors();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";

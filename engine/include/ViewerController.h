@@ -44,6 +44,8 @@ class ViewerController : public QObject {
     Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool showAxes READ showAxes WRITE setShowAxes NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewSettingsChanged)
+    // Per-part visibility (mesh-bearing nodes): [{index, name, hidden}]
+    Q_PROPERTY(QVariantList nodeVisibility READ nodeVisibility NOTIFY viewSettingsChanged)
 
     // Animation playback
     Q_PROPERTY(bool hasAnimations READ hasAnimations NOTIFY modelChanged)
@@ -72,6 +74,10 @@ public:
     Q_INVOKABLE void resetCamera();
     Q_INVOKABLE void fitModel(float viewportWidth, float viewportHeight);
     Q_INVOKABLE void setCameraPreset(int presetIndex);
+
+    // Part visibility (view-only; nothing in the file is changed)
+    Q_INVOKABLE void setNodeHidden(int nodeIndex, bool hidden);
+    Q_INVOKABLE void showAllNodes();
 
     // Animation controls
     Q_INVOKABLE void togglePlayPause();
@@ -109,6 +115,8 @@ public:
     bool showAxes() const { return m_showAxes; }
     void setShowAxes(bool show);
     bool orthographic() const { return m_camera.isOrthographic(); }
+    QVariantList nodeVisibility() const;
+    std::vector<bool> hiddenNodeMask() const { return m_hiddenNodes; }
     void setOrthographic(bool ortho);
 
     bool hasAnimations() const;
@@ -165,6 +173,7 @@ private:
     int m_backgroundPreset = 0; // DarkStudio
     bool m_showGrid = true;
     bool m_showAxes = true;
+    std::vector<bool> m_hiddenNodes; // indexed by node; cleared on every model change
 
     int m_currentAnimationIndex = 0;
     bool m_isPlaying = false;
