@@ -2,6 +2,7 @@
 
 #include "MathTypes.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -84,6 +85,47 @@ struct SceneStats {
     size_t animationCount = 0;
 };
 
+namespace detail {
+
+// Resolves node world matrices for arbitrary node order (glTF allows parents
+// to appear after children). Each node is resolved once; parent chains are
+// walked up to a resolved ancestor and filled back down. Cycles and invalid
+// parent indices are treated as roots so no transform is silently dropped.
+inline std::vector<Mat4> resolveWorldMatrices(const std::vector<SceneNode>& nodes,
+                                              const std::vector<Mat4>& locals) {
+    const size_t n = nodes.size();
+    std::vector<Mat4> world(n, Mat4::identity());
+    std::vector<unsigned char> state(n, 0); // 0 = unvisited, 1 = on current chain, 2 = resolved
+    std::vector<size_t> chain;
+
+    for (size_t start = 0; start < n; ++start) {
+        if (state[start] == 2) continue;
+
+        chain.clear();
+        size_t cur = start;
+        while (state[cur] == 0) {
+            state[cur] = 1;
+            chain.push_back(cur);
+            const int p = nodes[cur].parent;
+            if (p < 0 || static_cast<size_t>(p) >= n) break;
+            cur = static_cast<size_t>(p);
+        }
+
+        // Fill from the top of the chain downwards. A parent is used only if it
+        // is already resolved, so a cycle back onto the chain is cut here.
+        for (size_t k = chain.size(); k-- > 0;) {
+            const size_t x = chain[k];
+            const int p = nodes[x].parent;
+            const bool parentReady = p >= 0 && static_cast<size_t>(p) < n && state[static_cast<size_t>(p)] == 2;
+            world[x] = parentReady ? Mat4::multiply(world[static_cast<size_t>(p)], locals[x]) : locals[x];
+            state[x] = 2;
+        }
+    }
+    return world;
+}
+
+} // namespace detail
+
 struct SceneModel {
     std::string filePath;
     std::string fileName;
@@ -104,16 +146,12 @@ struct SceneModel {
         stats = SceneStats{};
         bounds = AABB{};
 
-        std::vector<Mat4> world(nodes.size(), Mat4::identity());
+        std::vector<Mat4> locals(nodes.size(), Mat4::identity());
         for (size_t i = 0; i < nodes.size(); ++i) {
             const SceneNode& n = nodes[i];
-            const Mat4 local = n.hasMatrix ? n.localMatrix : Mat4::fromTRS(n.translation, n.rotation, n.scale);
-            if (n.parent >= 0 && static_cast<size_t>(n.parent) < i) {
-                world[i] = Mat4::multiply(world[n.parent], local);
-            } else {
-                world[i] = local;
-            }
+            locals[i] = n.hasMatrix ? n.localMatrix : Mat4::fromTRS(n.translation, n.rotation, n.scale);
         }
+        const std::vector<Mat4> world = detail::resolveWorldMatrices(nodes, locals);
 
         for (auto& mesh : meshes) {
             mesh.bounds = AABB{};
@@ -196,18 +234,13 @@ struct SceneModel {
             }
         }
 
-        std::vector<Mat4> world(nCount, Mat4::identity());
+        std::vector<Mat4> locals(nCount, Mat4::identity());
         for (size_t i = 0; i < nCount; ++i) {
-            const Mat4 local = (nodes[i].hasMatrix && !animated[i])
+            locals[i] = (nodes[i].hasMatrix && !animated[i])
                 ? nodes[i].localMatrix
                 : Mat4::fromTRS(t[i], r[i], s[i]);
-            if (nodes[i].parent >= 0 && static_cast<size_t>(nodes[i].parent) < i) {
-                world[i] = Mat4::multiply(world[nodes[i].parent], local);
-            } else {
-                world[i] = local;
-            }
         }
-        return world;
+        return detail::resolveWorldMatrices(nodes, locals);
     }
 
     void clear() {

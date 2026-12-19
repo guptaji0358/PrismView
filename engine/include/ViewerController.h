@@ -154,6 +154,7 @@ private:
     mutable QMutex m_mutex;
     std::shared_ptr<pv::SceneModel> m_activeModel;
     pv::OrbitCamera m_camera;
+    float m_viewportAspect = 16.0f / 9.0f; // last known viewport aspect (width / height)
     uint64_t m_sceneRevision = 0;
 
     bool m_isLoading = false;

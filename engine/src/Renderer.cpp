@@ -1,5 +1,6 @@
 #include "Renderer.h"
 
+#include <QDebug>
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <QVector4D>
@@ -26,8 +27,13 @@ out vec2 vUv;
 void main() {
     vec4 worldPos = uModel * vec4(aPos, 1.0);
     vWorldPos = worldPos.xyz;
-    mat3 normalMat = transpose(inverse(mat3(uModel)));
-    vWorldNormal = normalize(normalMat * aNormal);
+    // Guard against singular model matrices (e.g. zero scale), where inverse() yields NaN/Inf.
+    mat3 m3 = mat3(uModel);
+    float det = determinant(m3);
+    mat3 normalMat = (abs(det) > 1e-12) ? transpose(inverse(m3)) : m3;
+    vec3 nWorld = normalMat * aNormal;
+    float nLen = length(nWorld);
+    vWorldNormal = (nLen > 1e-12) ? nWorld / nLen : vec3(0.0, 1.0, 0.0);
     vUv = aUv;
     gl_Position = uViewProj * worldPos;
 }
@@ -58,19 +64,24 @@ uniform int uShadingMode; // 0 = MaterialPreview, 1 = Solid, 2 = Wireframe
 
 const float PI = 3.14159265359;
 
-vec3 perturbNormal(vec3 N, vec3 V, vec2 uv) {
+// Cotangent-frame normal mapping. P must be the fragment's WORLD position so that
+// dFdx/dFdy yield the surface-space derivatives needed for the TBN basis.
+vec3 perturbNormal(vec3 N, vec3 P, vec2 uv) {
     vec3 mapN = texture(uNormalTex, uv).xyz * 2.0 - 1.0;
-    vec3 dp1 = dFdx(V);
-    vec3 dp2 = dFdy(V);
+    // Screen-space derivatives of world position and UV give the surface tangent directions.
+    vec3 dp1 = dFdx(P);
+    vec3 dp2 = dFdy(P);
     vec2 duv1 = dFdx(uv);
     vec2 duv2 = dFdy(uv);
     vec3 dp2perp = cross(dp2, N);
     vec3 dp1perp = cross(N, dp1);
     vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
     vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
-    float invMax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-8));
+    float invMax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-16));
     mat3 TBN = mat3(T * invMax, B * invMax, N);
-    return normalize(TBN * mapN);
+    vec3 result = TBN * mapN;
+    float rLen = length(result);
+    return (rLen > 1e-8) ? result / rLen : N;
 }
 
 float distributionGGX(vec3 N, vec3 H, float roughness) {
@@ -147,7 +158,7 @@ void main() {
     }
 
     if (uHasNormalTex != 0) {
-        N = perturbNormal(N, -V, vUv);
+        N = perturbNormal(N, vWorldPos, vUv);
     }
 
     vec3 albedo = pow(max(baseSample.rgb, vec3(0.0)), vec3(1.0));
@@ -237,15 +248,35 @@ void Renderer::shutdown() {
 }
 
 bool Renderer::buildShaders() {
+    // Each stage/link failure is logged with the driver's info log, so GPU-specific
+    // (e.g. Intel UHD on OpenGL 3.3 Core) compile errors are visible instead of silent.
     m_pbrShader = std::make_unique<QOpenGLShaderProgram>();
-    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kPbrVertexShader)) return false;
-    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kPbrFragmentShader)) return false;
-    if (!m_pbrShader->link()) return false;
+    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kPbrVertexShader)) {
+        qWarning() << "PBR vertex shader failed:" << m_pbrShader->log();
+        return false;
+    }
+    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kPbrFragmentShader)) {
+        qWarning() << "PBR fragment shader failed:" << m_pbrShader->log();
+        return false;
+    }
+    if (!m_pbrShader->link()) {
+        qWarning() << "PBR shader link failed:" << m_pbrShader->log();
+        return false;
+    }
 
     m_lineShader = std::make_unique<QOpenGLShaderProgram>();
-    if (!m_lineShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kLineVertexShader)) return false;
-    if (!m_lineShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kLineFragmentShader)) return false;
-    if (!m_lineShader->link()) return false;
+    if (!m_lineShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kLineVertexShader)) {
+        qWarning() << "Line vertex shader failed:" << m_lineShader->log();
+        return false;
+    }
+    if (!m_lineShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kLineFragmentShader)) {
+        qWarning() << "Line fragment shader failed:" << m_lineShader->log();
+        return false;
+    }
+    if (!m_lineShader->link()) {
+        qWarning() << "Line shader link failed:" << m_lineShader->log();
+        return false;
+    }
     return true;
 }
 

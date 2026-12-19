@@ -113,7 +113,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
         m_activeModel = std::move(model);
         m_sceneRevision++;
         if (m_activeModel) {
-            m_camera.fitToBounds(m_activeModel->bounds, 16.0f / 9.0f);
+            m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
         }
     }
 
@@ -186,16 +186,21 @@ void ViewerController::resetCamera() {
         QMutexLocker lock(&m_mutex);
         m_camera.reset();
         if (m_activeModel) {
-            m_camera.fitToBounds(m_activeModel->bounds, 16.0f / 9.0f);
+            // Frame using the real viewport aspect, not a hardcoded 16:9.
+            m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
         }
     }
     emit requestViewportUpdate();
 }
 
 void ViewerController::fitModel(float viewportWidth, float viewportHeight) {
-    const float aspect = (viewportHeight > 1.0f) ? (viewportWidth / viewportHeight) : (16.0f / 9.0f);
+    // Ignore degenerate sizes (e.g. before the item is laid out) and keep the last valid aspect.
+    const float aspect = (viewportHeight > 1.0f && viewportWidth > 1.0f)
+        ? (viewportWidth / viewportHeight)
+        : m_viewportAspect;
     {
         QMutexLocker lock(&m_mutex);
+        m_viewportAspect = aspect; // remembered for loads/resets that happen before the next fit
         if (m_activeModel) {
             m_camera.fitToBounds(m_activeModel->bounds, aspect);
         } else {

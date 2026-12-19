@@ -18,6 +18,9 @@
 ### OpenGL 3.3 Core via `QQuickFramebufferObject`
 - Configured in `app/main.cpp` via `QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL)` and `QSurfaceFormat` (3.3 Core, 24-bit depth, 8-bit stencil, 4× MSAA).
 - All GL calls run inside the Scene Graph render thread (`ViewportFboRenderer`).
+- If the 4× MSAA FBO is invalid, `ViewportFboRenderer::createFramebufferObject` falls back to 1× (logged via `qWarning`).
+- Node world matrices are resolved by `pv::detail::resolveWorldMatrices` (`SceneData.h`): order-independent (glTF parents may follow children), cycle-safe.
+- Normal mapping uses a world-position cotangent frame (`perturbNormal(N, vWorldPos, uv)`); the vertex normal matrix is guarded against singular `uModel`.
 - **GPU cleanup:** `closeModel()` resets `m_activeModel` (`std::shared_ptr<pv::SceneModel>`) and increments `m_sceneRevision`. On the next sync/render, `Renderer::releaseScene()` calls `glDeleteBuffers`, `glDeleteVertexArrays`, and `glDeleteTextures` for all uploaded assets.
 
 ### Async Load Cancellation

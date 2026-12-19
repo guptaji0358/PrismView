@@ -45,7 +45,7 @@ If launching `PrismView.exe` directly without `run.bat`, prepend `C:\Qt\Tools\mi
 
 Last verified full run (`build.ps1 -SkipRust -RunTests`):
 - **Rust (`cargo test` in `core/`):** 9 passed, 0 failed (format probing, GLB/STL headers, FBX status, generation tokens, recent files ring).
-- **C++ (`pv_tests.exe`):** `ALL C++ TESTS PASSED.` (bridge, camera/ortho, repeated cube cleanup, OBJ/MTL quad triangulation + missing texture warning, ASCII STL, invalid/empty/missing/FBX files, animated GLB matrix eval).
+- **C++ (`pv_tests.exe`):** `ALL C++ TESTS PASSED.` (bridge, camera/ortho, repeated cube cleanup, OBJ/MTL quad triangulation + missing texture warning, ASCII STL, invalid/empty/missing/FBX files, animated GLB matrix eval, out-of-order glTF parent/child world matrices and cycle guard).
 - **Python (`pytest tests/python -v`):** 3 passed (artifacts, `pv_tests.exe` with generated `animated_cube.glb`, `PrismView.exe --smoke-quit-ms 1200 animated_cube.glb` exit 0).
 
 ## Build Quirks to Remember

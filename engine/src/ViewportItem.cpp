@@ -4,6 +4,7 @@
 
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLFramebufferObjectFormat>
+#include <QDebug>
 
 namespace {
 
@@ -18,6 +19,14 @@ public:
         QOpenGLFramebufferObjectFormat format;
         format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
         format.setSamples(4);
+        auto* msaaFbo = new QOpenGLFramebufferObject(size, format);
+        if (msaaFbo->isValid()) {
+            return msaaFbo;
+        }
+        // Intel UHD / driver paths may reject multisampled FBOs; fall back to single-sample.
+        qWarning() << "4x MSAA framebuffer unavailable; falling back to 1x.";
+        delete msaaFbo;
+        format.setSamples(0);
         return new QOpenGLFramebufferObject(size, format);
     }
 

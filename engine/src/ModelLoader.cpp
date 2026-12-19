@@ -547,11 +547,18 @@ int loadGltfTexture(
             if (comma && comma > img->uri && std::strstr(img->uri, ";base64")) {
                 void* decoded = nullptr;
                 const char* b64 = comma + 1;
+                // Exact decoded size: 3 bytes per 4 chars minus '=' padding. Using the
+                // unpadded estimate would pass trailing garbage bytes to stb_image.
                 const size_t b64Len = std::strlen(b64);
-                const size_t approxSize = (b64Len * 3) / 4;
+                size_t padding = 0;
+                if (b64Len >= 1 && b64[b64Len - 1] == '=') padding++;
+                if (b64Len >= 2 && b64[b64Len - 2] == '=') padding++;
+                const size_t rawSize = (b64Len * 3) / 4;
+                const size_t decodedSize = rawSize > padding ? rawSize - padding : 0;
                 cgltf_options opts{};
-                if (cgltf_load_buffer_base64(&opts, approxSize, b64, &decoded) == cgltf_result_success && decoded) {
-                    ok = decodeImageFromMemory(static_cast<const uint8_t*>(decoded), approxSize, name, srgb, out);
+                if (decodedSize > 0 &&
+                    cgltf_load_buffer_base64(&opts, decodedSize, b64, &decoded) == cgltf_result_success && decoded) {
+                    ok = decodeImageFromMemory(static_cast<const uint8_t*>(decoded), decodedSize, name, srgb, out);
                     std::free(decoded);
                 }
             }

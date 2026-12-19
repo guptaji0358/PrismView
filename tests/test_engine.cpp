@@ -161,6 +161,54 @@ static void testGlbAndAnimationIfProvided(int argc, char* argv[]) {
     }
 }
 
+// Regression: glTF allows a parent node to appear AFTER its child. The old code
+// only composed parents with index < child, silently dropping the parent transform.
+static void testOutOfOrderNodeHierarchy() {
+    pv::SceneModel model;
+
+    // node 0: child of node 1, local translation (0, 5, 0)
+    // node 1: root, local translation (10, 0, 0)
+    pv::SceneNode child;
+    child.name = "child";
+    child.parent = 1;
+    child.translation = {0.0f, 5.0f, 0.0f};
+    pv::SceneNode root;
+    root.name = "root";
+    root.parent = -1;
+    root.translation = {10.0f, 0.0f, 0.0f};
+    model.nodes = {child, root};
+
+    // A single vertex at the origin of the mesh's node, so its world position equals the node origin.
+    pv::MeshData mesh;
+    mesh.nodeIndex = 0; // mesh attached to the child, which is listed first
+    mesh.vertices.push_back(pv::Vertex{{0.0f, 0.0f, 0.0f}});
+    mesh.indices = {0, 0, 0};
+    model.meshes.push_back(mesh);
+
+    const auto world = model.evaluateNodeWorldMatrices(-1, 0.0f);
+    CHECK(world.size() == 2, "Out-of-order hierarchy keeps node count");
+    const pv::Vec3 childOrigin = world[0].transformPoint({0.0f, 0.0f, 0.0f});
+    CHECK(std::fabs(childOrigin.x - 10.0f) < 1e-4f && std::fabs(childOrigin.y - 5.0f) < 1e-4f,
+          "Child world origin must be (10,5,0) when parent appears later");
+
+    model.recomputeStatsAndBounds();
+    CHECK(model.bounds.valid(), "Bounds valid for out-of-order hierarchy");
+    CHECK(std::fabs(model.bounds.min.x - 10.0f) < 1e-4f && std::fabs(model.bounds.min.y - 5.0f) < 1e-4f,
+          "Bounds must include parent transform for out-of-order nodes");
+
+    // Cycle guard: a 2-cycle must not hang or crash, and must produce finite results.
+    pv::SceneModel cyclic;
+    pv::SceneNode a;
+    a.parent = 1;
+    a.translation = {1.0f, 0.0f, 0.0f};
+    pv::SceneNode b;
+    b.parent = 0;
+    b.translation = {0.0f, 2.0f, 0.0f};
+    cyclic.nodes = {a, b};
+    const auto cycWorld = cyclic.evaluateNodeWorldMatrices(-1, 0.0f);
+    CHECK(cycWorld.size() == 2, "Cyclic hierarchy returns one matrix per node");
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -168,6 +216,7 @@ int main(int argc, char* argv[]) {
     testObjAndMissingTexture();
     testStlAsciiAndInvalidFiles();
     testGlbAndAnimationIfProvided(argc, argv);
+    testOutOfOrderNodeHierarchy();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";
