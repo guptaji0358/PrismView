@@ -1,0 +1,873 @@
+#include "ModelLoader.h"
+#include "CoreBridge.h"
+
+#define CGLTF_IMPLEMENTATION
+#include "cgltf.h"
+
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <unordered_map>
+
+namespace fs = std::filesystem;
+
+namespace pv {
+
+namespace {
+
+std::string toLowerAscii(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
+std::string trim(const std::string& s) {
+    const size_t start = s.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return {};
+    const size_t end = s.find_last_not_of(" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
+
+std::string parentDirUtf8(const std::string& pathStr) {
+    const fs::path p = fs::u8path(pathStr);
+    return p.parent_path().u8string();
+}
+
+std::string fileNameUtf8(const std::string& pathStr) {
+    const fs::path p = fs::u8path(pathStr);
+    return p.filename().u8string();
+}
+
+bool readAllBytes(const std::string& pathStr, std::vector<uint8_t>& out, std::string& err) {
+    std::ifstream file(fs::u8path(pathStr), std::ios::binary | std::ios::ate);
+    if (!file) {
+        err = "Failed to open file: " + pathStr;
+        return false;
+    }
+    const std::streamsize size = file.tellg();
+    if (size <= 0) {
+        err = "File is empty or unreadable: " + pathStr;
+        return false;
+    }
+    file.seekg(0, std::ios::beg);
+    out.resize(static_cast<size_t>(size));
+    if (!file.read(reinterpret_cast<char*>(out.data()), size)) {
+        err = "Failed reading file contents: " + pathStr;
+        return false;
+    }
+    return true;
+}
+
+bool decodeImageFromMemory(const uint8_t* data, size_t size, const std::string& name, bool srgb, TextureData& out) {
+    int w = 0, h = 0, comp = 0;
+    unsigned char* pixels = stbi_load_from_memory(data, static_cast<int>(size), &w, &h, &comp, 4);
+    if (!pixels || w <= 0 || h <= 0) {
+        if (pixels) stbi_image_free(pixels);
+        return false;
+    }
+    out.name = name;
+    out.width = w;
+    out.height = h;
+    out.channels = 4;
+    out.srgb = srgb;
+    out.pixels.assign(pixels, pixels + static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
+    stbi_image_free(pixels);
+    return true;
+}
+
+bool decodeImageFromFile(const std::string& pathStr, bool srgb, TextureData& out, std::string& warning) {
+    std::vector<uint8_t> bytes;
+    std::string err;
+    if (!readAllBytes(pathStr, bytes, err)) {
+        warning = "Missing texture: " + pathStr;
+        return false;
+    }
+    if (!decodeImageFromMemory(bytes.data(), bytes.size(), fileNameUtf8(pathStr), srgb, out)) {
+        warning = "Unsupported or corrupt texture: " + pathStr;
+        return false;
+    }
+    return true;
+}
+
+void computeFlatNormalsIfMissing(MeshData& mesh) {
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        Vertex& v0 = mesh.vertices[mesh.indices[i]];
+        Vertex& v1 = mesh.vertices[mesh.indices[i + 1]];
+        Vertex& v2 = mesh.vertices[mesh.indices[i + 2]];
+        const Vec3 e1 = v1.position - v0.position;
+        const Vec3 e2 = v2.position - v0.position;
+        const Vec3 n = Vec3::cross(e1, e2).normalized();
+        v0.normal = n;
+        v1.normal = n;
+        v2.normal = n;
+    }
+}
+
+void computeSmoothNormals(MeshData& mesh) {
+    for (auto& v : mesh.vertices) {
+        v.normal = {0.0f, 0.0f, 0.0f};
+    }
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        Vertex& v0 = mesh.vertices[mesh.indices[i]];
+        Vertex& v1 = mesh.vertices[mesh.indices[i + 1]];
+        Vertex& v2 = mesh.vertices[mesh.indices[i + 2]];
+        const Vec3 faceN = Vec3::cross(v1.position - v0.position, v2.position - v0.position);
+        v0.normal += faceN;
+        v1.normal += faceN;
+        v2.normal += faceN;
+    }
+    for (auto& v : mesh.vertices) {
+        if (v.normal.lengthSquared() < 1e-10f) {
+            v.normal = {0.0f, 1.0f, 0.0f};
+        } else {
+            v.normal = v.normal.normalized();
+        }
+    }
+}
+
+// ============================================================================
+// STL Loader (Binary & ASCII)
+// ============================================================================
+LoadResult loadStlBinary(const std::string& path, SceneModel& model) {
+    std::vector<uint8_t> bytes;
+    std::string err;
+    if (!readAllBytes(path, bytes, err)) {
+        return {false, nullptr, err};
+    }
+    if (bytes.size() < 84) {
+        return {false, nullptr, "Binary STL file is shorter than 84-byte header."};
+    }
+    uint32_t triCount = 0;
+    std::memcpy(&triCount, bytes.data() + 80, sizeof(uint32_t));
+    const size_t expected = 84ULL + static_cast<size_t>(triCount) * 50ULL;
+    if (bytes.size() < expected) {
+        return {false, nullptr, "Binary STL file is truncated."};
+    }
+
+    MaterialData mat;
+    mat.name = "STL Material";
+    mat.baseColorFactor = {0.72f, 0.77f, 0.84f, 1.0f};
+    mat.metallicFactor = 0.15f;
+    mat.roughnessFactor = 0.42f;
+    model.materials.push_back(mat);
+
+    MeshData mesh;
+    mesh.name = fileNameUtf8(path);
+    mesh.materialIndex = 0;
+    mesh.vertices.reserve(static_cast<size_t>(triCount) * 3);
+    mesh.indices.reserve(static_cast<size_t>(triCount) * 3);
+
+    size_t offset = 84;
+    for (uint32_t i = 0; i < triCount; ++i) {
+        float data[12];
+        std::memcpy(data, bytes.data() + offset, sizeof(data));
+        offset += 50;
+
+        Vec3 n{data[0], data[1], data[2]};
+        const Vec3 p0{data[3], data[4], data[5]};
+        const Vec3 p1{data[6], data[7], data[8]};
+        const Vec3 p2{data[9], data[10], data[11]};
+        if (n.lengthSquared() < 1e-10f) {
+            n = Vec3::cross(p1 - p0, p2 - p0).normalized();
+        } else {
+            n = n.normalized();
+        }
+        const uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
+        mesh.vertices.push_back({p0, n, {0.0f, 0.0f}, {1, 0, 0, 1}});
+        mesh.vertices.push_back({p1, n, {1.0f, 0.0f}, {1, 0, 0, 1}});
+        mesh.vertices.push_back({p2, n, {0.5f, 1.0f}, {1, 0, 0, 1}});
+        mesh.indices.push_back(base);
+        mesh.indices.push_back(base + 1);
+        mesh.indices.push_back(base + 2);
+    }
+
+    if (mesh.vertices.empty()) {
+        return {false, nullptr, "Binary STL contains no triangles."};
+    }
+
+    model.meshes.push_back(std::move(mesh));
+    model.recomputeStatsAndBounds();
+    return {true, nullptr, {}};
+}
+
+LoadResult loadStlAscii(const std::string& path, SceneModel& model) {
+    std::ifstream file(fs::u8path(path));
+    if (!file) {
+        return {false, nullptr, "Failed to open ASCII STL file."};
+    }
+
+    MaterialData mat;
+    mat.name = "STL Material";
+    mat.baseColorFactor = {0.72f, 0.77f, 0.84f, 1.0f};
+    mat.metallicFactor = 0.15f;
+    mat.roughnessFactor = 0.42f;
+    model.materials.push_back(mat);
+
+    MeshData mesh;
+    mesh.name = fileNameUtf8(path);
+    mesh.materialIndex = 0;
+
+    std::string line;
+    Vec3 currentNormal{0.0f, 1.0f, 0.0f};
+    std::vector<Vec3> triVerts;
+    triVerts.reserve(3);
+
+    while (std::getline(file, line)) {
+        const std::string t = trim(line);
+        if (t.rfind("facet normal", 0) == 0) {
+            std::istringstream iss(t.substr(12));
+            iss >> currentNormal.x >> currentNormal.y >> currentNormal.z;
+            triVerts.clear();
+        } else if (t.rfind("vertex", 0) == 0) {
+            Vec3 v;
+            std::istringstream iss(t.substr(6));
+            if (iss >> v.x >> v.y >> v.z) {
+                triVerts.push_back(v);
+            }
+        } else if (t.rfind("endfacet", 0) == 0) {
+            if (triVerts.size() == 3) {
+                Vec3 n = currentNormal;
+                if (n.lengthSquared() < 1e-10f) {
+                    n = Vec3::cross(triVerts[1] - triVerts[0], triVerts[2] - triVerts[0]).normalized();
+                } else {
+                    n = n.normalized();
+                }
+                const uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
+                mesh.vertices.push_back({triVerts[0], n, {0, 0}, {1, 0, 0, 1}});
+                mesh.vertices.push_back({triVerts[1], n, {1, 0}, {1, 0, 0, 1}});
+                mesh.vertices.push_back({triVerts[2], n, {0.5f, 1}, {1, 0, 0, 1}});
+                mesh.indices.push_back(base);
+                mesh.indices.push_back(base + 1);
+                mesh.indices.push_back(base + 2);
+            }
+            triVerts.clear();
+        }
+    }
+
+    if (mesh.vertices.empty()) {
+        return {false, nullptr, "ASCII STL contains no valid facets."};
+    }
+
+    model.meshes.push_back(std::move(mesh));
+    model.recomputeStatsAndBounds();
+    return {true, nullptr, {}};
+}
+
+// ============================================================================
+// Wavefront OBJ / MTL Loader
+// ============================================================================
+struct ObjIndex {
+    int v = 0;
+    int vt = 0;
+    int vn = 0;
+};
+
+int resolveObjIndex(int raw, size_t count) {
+    if (raw > 0) return raw - 1;
+    if (raw < 0) return static_cast<int>(count) + raw;
+    return -1;
+}
+
+ObjIndex parseObjVertexToken(const std::string& token) {
+    ObjIndex idx;
+    const size_t s1 = token.find('/');
+    if (s1 == std::string::npos) {
+        idx.v = std::stoi(token);
+        return idx;
+    }
+    idx.v = std::stoi(token.substr(0, s1));
+    const size_t s2 = token.find('/', s1 + 1);
+    if (s2 == std::string::npos) {
+        const std::string uvStr = token.substr(s1 + 1);
+        if (!uvStr.empty()) idx.vt = std::stoi(uvStr);
+        return idx;
+    }
+    const std::string uvStr = token.substr(s1 + 1, s2 - s1 - 1);
+    const std::string nStr = token.substr(s2 + 1);
+    if (!uvStr.empty()) idx.vt = std::stoi(uvStr);
+    if (!nStr.empty()) idx.vn = std::stoi(nStr);
+    return idx;
+}
+
+int findOrLoadTexture(
+    const std::string& path,
+    bool srgb,
+    SceneModel& model,
+    std::unordered_map<std::string, int>& cache) {
+    const std::string key = path + (srgb ? "#srgb" : "#lin");
+    if (auto it = cache.find(key); it != cache.end()) {
+        return it->second;
+    }
+    TextureData tex;
+    std::string warning;
+    if (!decodeImageFromFile(path, srgb, tex, warning)) {
+        model.warnings.push_back(warning);
+        cache[key] = -1;
+        return -1;
+    }
+    const int idx = static_cast<int>(model.textures.size());
+    model.textures.push_back(std::move(tex));
+    cache[key] = idx;
+    return idx;
+}
+
+void parseMtlFile(
+    const std::string& mtlPath,
+    const std::string& baseDir,
+    SceneModel& model,
+    std::unordered_map<std::string, int>& matLookup,
+    std::unordered_map<std::string, int>& texCache) {
+    std::ifstream file(fs::u8path(mtlPath));
+    if (!file) {
+        model.warnings.push_back("Missing MTL material file: " + mtlPath);
+        return;
+    }
+
+    int currentMat = -1;
+    std::string line;
+    while (std::getline(file, line)) {
+        const std::string t = trim(line);
+        if (t.empty() || t[0] == '#') continue;
+        std::istringstream iss(t);
+        std::string cmd;
+        iss >> cmd;
+        if (cmd == "newmtl") {
+            std::string name;
+            std::getline(iss, name);
+            name = trim(name);
+            MaterialData m;
+            m.name = name.empty() ? ("Material_" + std::to_string(model.materials.size())) : name;
+            currentMat = static_cast<int>(model.materials.size());
+            matLookup[m.name] = currentMat;
+            model.materials.push_back(m);
+        } else if (currentMat >= 0) {
+            MaterialData& m = model.materials[currentMat];
+            if (cmd == "Kd") {
+                float r = 1, g = 1, b = 1;
+                if (iss >> r >> g >> b) {
+                    m.baseColorFactor.x = r;
+                    m.baseColorFactor.y = g;
+                    m.baseColorFactor.z = b;
+                }
+            } else if (cmd == "d") {
+                float alpha = 1.0f;
+                if (iss >> alpha) m.baseColorFactor.w = std::clamp(alpha, 0.0f, 1.0f);
+            } else if (cmd == "Tr") {
+                float tr = 0.0f;
+                if (iss >> tr) m.baseColorFactor.w = std::clamp(1.0f - tr, 0.0f, 1.0f);
+            } else if (cmd == "Ns") {
+                float ns = 32.0f;
+                if (iss >> ns) {
+                    m.roughnessFactor = std::clamp(std::sqrt(2.0f / (std::max(ns, 1.0f) + 2.0f)), 0.08f, 1.0f);
+                }
+            } else if (cmd == "map_Kd") {
+                std::string texFile;
+                std::getline(iss, texFile);
+                texFile = trim(texFile);
+                if (!texFile.empty()) {
+                    const std::string resolved = CoreBridge::resolveRelativePath(baseDir, texFile);
+                    m.baseColorTexture = findOrLoadTexture(resolved, true, model, texCache);
+                }
+            } else if (cmd == "map_Bump" || cmd == "bump" || cmd == "norm") {
+                std::string texFile;
+                std::getline(iss, texFile);
+                texFile = trim(texFile);
+                if (!texFile.empty()) {
+                    const std::string resolved = CoreBridge::resolveRelativePath(baseDir, texFile);
+                    m.normalTexture = findOrLoadTexture(resolved, false, model, texCache);
+                }
+            }
+        }
+    }
+}
+
+LoadResult loadObj(const std::string& path, SceneModel& model) {
+    std::ifstream file(fs::u8path(path));
+    if (!file) {
+        return {false, nullptr, "Failed to open OBJ file."};
+    }
+
+    const std::string baseDir = parentDirUtf8(path);
+    std::vector<Vec3> positions;
+    std::vector<Vec3> normals;
+    std::vector<Vec2> uvs;
+
+    std::unordered_map<std::string, int> matLookup;
+    std::unordered_map<std::string, int> texCache;
+    std::unordered_map<int, MeshData> meshByMat;
+    std::unordered_map<int, bool> hasNormalsByMat;
+
+    int activeMat = -1;
+    std::string activeObjName = fileNameUtf8(path);
+
+    std::string line;
+    while (std::getline(file, line)) {
+        const std::string t = trim(line);
+        if (t.empty() || t[0] == '#') continue;
+        std::istringstream iss(t);
+        std::string cmd;
+        iss >> cmd;
+
+        if (cmd == "v") {
+            Vec3 p;
+            if (iss >> p.x >> p.y >> p.z) positions.push_back(p);
+        } else if (cmd == "vn") {
+            Vec3 n;
+            if (iss >> n.x >> n.y >> n.z) normals.push_back(n.normalized());
+        } else if (cmd == "vt") {
+            Vec2 uv;
+            if (iss >> uv.x >> uv.y) uvs.push_back({uv.x, 1.0f - uv.y});
+        } else if (cmd == "o" || cmd == "g") {
+            std::string name;
+            std::getline(iss, name);
+            name = trim(name);
+            if (!name.empty()) activeObjName = name;
+        } else if (cmd == "mtllib") {
+            std::string mtlName;
+            std::getline(iss, mtlName);
+            mtlName = trim(mtlName);
+            if (!mtlName.empty()) {
+                const std::string mtlPath = CoreBridge::resolveRelativePath(baseDir, mtlName);
+                parseMtlFile(mtlPath, baseDir, model, matLookup, texCache);
+            }
+        } else if (cmd == "usemtl") {
+            std::string matName;
+            std::getline(iss, matName);
+            matName = trim(matName);
+            if (auto it = matLookup.find(matName); it != matLookup.end()) {
+                activeMat = it->second;
+            } else {
+                activeMat = -1;
+            }
+        } else if (cmd == "f") {
+            std::vector<ObjIndex> face;
+            std::string tok;
+            while (iss >> tok) {
+                try {
+                    face.push_back(parseObjVertexToken(tok));
+                } catch (...) {
+                    // Skip malformed token
+                }
+            }
+            if (face.size() < 3) continue;
+
+            MeshData& mesh = meshByMat[activeMat];
+            if (mesh.name.empty()) {
+                mesh.name = activeObjName;
+                mesh.materialIndex = activeMat;
+            }
+
+            // Fan triangulation for quads & n-gons
+            for (size_t i = 1; i + 1 < face.size(); ++i) {
+                const ObjIndex tri[3] = {face[0], face[i], face[i + 1]};
+                const uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
+                for (int k = 0; k < 3; ++k) {
+                    Vertex v;
+                    const int pi = resolveObjIndex(tri[k].v, positions.size());
+                    if (pi >= 0 && static_cast<size_t>(pi) < positions.size()) {
+                        v.position = positions[pi];
+                    }
+                    const int ti = resolveObjIndex(tri[k].vt, uvs.size());
+                    if (ti >= 0 && static_cast<size_t>(ti) < uvs.size()) {
+                        v.uv = uvs[ti];
+                    }
+                    const int ni = resolveObjIndex(tri[k].vn, normals.size());
+                    if (ni >= 0 && static_cast<size_t>(ni) < normals.size()) {
+                        v.normal = normals[ni];
+                        hasNormalsByMat[activeMat] = true;
+                    }
+                    mesh.vertices.push_back(v);
+                }
+                mesh.indices.push_back(base);
+                mesh.indices.push_back(base + 1);
+                mesh.indices.push_back(base + 2);
+            }
+        }
+    }
+
+    if (meshByMat.empty()) {
+        return {false, nullptr, "OBJ file contains no valid faces."};
+    }
+
+    if (model.materials.empty()) {
+        MaterialData defaultMat;
+        defaultMat.name = "Default";
+        model.materials.push_back(defaultMat);
+    }
+
+    for (auto& [matIdx, mesh] : meshByMat) {
+        if (mesh.vertices.empty()) continue;
+        if (mesh.materialIndex < 0) mesh.materialIndex = 0;
+        if (!hasNormalsByMat[matIdx]) {
+            computeFlatNormalsIfMissing(mesh);
+        }
+        model.meshes.push_back(std::move(mesh));
+    }
+
+    model.recomputeStatsAndBounds();
+    return {true, nullptr, {}};
+}
+
+// ============================================================================
+// glTF 2.0 / GLB Loader (via cgltf + stb_image)
+// ============================================================================
+int loadGltfTexture(
+    const cgltf_texture* tex,
+    bool srgb,
+    const std::string& baseDir,
+    SceneModel& model,
+    std::unordered_map<const cgltf_image*, int>& imgCache) {
+    if (!tex || !tex->image) return -1;
+    const cgltf_image* img = tex->image;
+    if (auto it = imgCache.find(img); it != imgCache.end()) {
+        return it->second;
+    }
+
+    TextureData out;
+    const std::string name = img->name ? img->name : (img->uri ? img->uri : "embedded_texture");
+    bool ok = false;
+
+    if (img->buffer_view && img->buffer_view->buffer && img->buffer_view->buffer->data) {
+        const auto* bytes = static_cast<const uint8_t*>(img->buffer_view->buffer->data) + img->buffer_view->offset;
+        ok = decodeImageFromMemory(bytes, img->buffer_view->size, name, srgb, out);
+        if (!ok) {
+            model.warnings.push_back("Failed to decode embedded texture: " + name);
+        }
+    } else if (img->uri) {
+        if (std::strncmp(img->uri, "data:", 5) == 0) {
+            const char* comma = std::strchr(img->uri, ',');
+            if (comma && comma > img->uri && std::strstr(img->uri, ";base64")) {
+                void* decoded = nullptr;
+                const char* b64 = comma + 1;
+                const size_t b64Len = std::strlen(b64);
+                const size_t approxSize = (b64Len * 3) / 4;
+                cgltf_options opts{};
+                if (cgltf_load_buffer_base64(&opts, approxSize, b64, &decoded) == cgltf_result_success && decoded) {
+                    ok = decodeImageFromMemory(static_cast<const uint8_t*>(decoded), approxSize, name, srgb, out);
+                    std::free(decoded);
+                }
+            }
+        } else {
+            const std::string resolved = CoreBridge::resolveRelativePath(baseDir, img->uri);
+            std::string warn;
+            ok = decodeImageFromFile(resolved, srgb, out, warn);
+            if (!ok) model.warnings.push_back(warn);
+        }
+    }
+
+    if (!ok) {
+        imgCache[img] = -1;
+        return -1;
+    }
+
+    const int idx = static_cast<int>(model.textures.size());
+    model.textures.push_back(std::move(out));
+    imgCache[img] = idx;
+    return idx;
+}
+
+LoadResult loadGltf(const std::string& path, SceneModel& model) {
+    cgltf_options options{};
+    cgltf_data* data = nullptr;
+    cgltf_result res = cgltf_parse_file(&options, path.c_str(), &data);
+    if (res != cgltf_result_success || !data) {
+        return {false, nullptr, "cgltf failed to parse glTF/GLB file."};
+    }
+
+    res = cgltf_load_buffers(&options, data, path.c_str());
+    if (res != cgltf_result_success) {
+        cgltf_free(data);
+        return {false, nullptr, "Failed to load glTF external or embedded buffers."};
+    }
+
+    const std::string baseDir = parentDirUtf8(path);
+    std::unordered_map<const cgltf_image*, int> imgCache;
+
+    // Materials
+    std::unordered_map<const cgltf_material*, int> matMap;
+    for (cgltf_size i = 0; i < data->materials_count; ++i) {
+        const cgltf_material& gm = data->materials[i];
+        MaterialData m;
+        m.name = gm.name ? gm.name : ("Material_" + std::to_string(i));
+        m.doubleSided = (gm.double_sided != 0);
+        m.emissiveFactor = {gm.emissive_factor[0], gm.emissive_factor[1], gm.emissive_factor[2]};
+        if (gm.has_pbr_metallic_roughness) {
+            const auto& pbr = gm.pbr_metallic_roughness;
+            m.baseColorFactor = {
+                pbr.base_color_factor[0],
+                pbr.base_color_factor[1],
+                pbr.base_color_factor[2],
+                pbr.base_color_factor[3]
+            };
+            m.metallicFactor = pbr.metallic_factor;
+            m.roughnessFactor = pbr.roughness_factor;
+            m.baseColorTexture = loadGltfTexture(pbr.base_color_texture.texture, true, baseDir, model, imgCache);
+            m.metallicRoughnessTexture = loadGltfTexture(pbr.metallic_roughness_texture.texture, false, baseDir, model, imgCache);
+        }
+        m.normalTexture = loadGltfTexture(gm.normal_texture.texture, false, baseDir, model, imgCache);
+        matMap[&gm] = static_cast<int>(model.materials.size());
+        model.materials.push_back(m);
+    }
+    if (model.materials.empty()) {
+        model.materials.push_back(MaterialData{});
+    }
+
+    // Nodes
+    std::unordered_map<const cgltf_node*, int> nodeMap;
+    model.nodes.resize(data->nodes_count);
+    for (cgltf_size i = 0; i < data->nodes_count; ++i) {
+        const cgltf_node& gn = data->nodes[i];
+        nodeMap[&gn] = static_cast<int>(i);
+        SceneNode& n = model.nodes[i];
+        n.name = gn.name ? gn.name : ("Node_" + std::to_string(i));
+        if (gn.has_matrix) {
+            n.hasMatrix = true;
+            std::memcpy(n.localMatrix.m, gn.matrix, sizeof(float) * 16);
+        }
+        if (gn.has_translation) n.translation = {gn.translation[0], gn.translation[1], gn.translation[2]};
+        if (gn.has_rotation) n.rotation = {gn.rotation[0], gn.rotation[1], gn.rotation[2], gn.rotation[3]};
+        if (gn.has_scale) n.scale = {gn.scale[0], gn.scale[1], gn.scale[2]};
+    }
+    for (cgltf_size i = 0; i < data->nodes_count; ++i) {
+        const cgltf_node& gn = data->nodes[i];
+        if (gn.parent) {
+            model.nodes[i].parent = nodeMap[gn.parent];
+        }
+    }
+
+    // Meshes attached to nodes (or fallback standalone meshes)
+    auto appendGltfMesh = [&](const cgltf_mesh& gm, int nodeIndex) {
+        for (cgltf_size p = 0; p < gm.primitives_count; ++p) {
+            const cgltf_primitive& prim = gm.primitives[p];
+            if (prim.type != cgltf_primitive_type_triangles) continue;
+
+            const cgltf_accessor* posAcc = nullptr;
+            const cgltf_accessor* normAcc = nullptr;
+            const cgltf_accessor* uvAcc = nullptr;
+            const cgltf_accessor* tanAcc = nullptr;
+
+            for (cgltf_size a = 0; a < prim.attributes_count; ++a) {
+                const auto& attr = prim.attributes[a];
+                if (attr.type == cgltf_attribute_type_position) posAcc = attr.data;
+                else if (attr.type == cgltf_attribute_type_normal) normAcc = attr.data;
+                else if (attr.type == cgltf_attribute_type_texcoord && attr.index == 0) uvAcc = attr.data;
+                else if (attr.type == cgltf_attribute_type_tangent) tanAcc = attr.data;
+            }
+            if (!posAcc || posAcc->count == 0) continue;
+
+            MeshData mesh;
+            mesh.name = gm.name ? gm.name : ("Mesh_" + std::to_string(model.meshes.size()));
+            mesh.nodeIndex = nodeIndex;
+            if (prim.material) {
+                if (auto it = matMap.find(prim.material); it != matMap.end()) {
+                    mesh.materialIndex = it->second;
+                }
+            } else {
+                mesh.materialIndex = 0;
+            }
+
+            mesh.vertices.resize(posAcc->count);
+            for (cgltf_size v = 0; v < posAcc->count; ++v) {
+                float pos[3] = {0, 0, 0};
+                cgltf_accessor_read_float(posAcc, v, pos, 3);
+                mesh.vertices[v].position = {pos[0], pos[1], pos[2]};
+                if (normAcc) {
+                    float n[3] = {0, 1, 0};
+                    cgltf_accessor_read_float(normAcc, v, n, 3);
+                    mesh.vertices[v].normal = Vec3{n[0], n[1], n[2]}.normalized();
+                }
+                if (uvAcc) {
+                    float uv[2] = {0, 0};
+                    cgltf_accessor_read_float(uvAcc, v, uv, 2);
+                    mesh.vertices[v].uv = {uv[0], uv[1]};
+                }
+                if (tanAcc) {
+                    float tan[4] = {1, 0, 0, 1};
+                    cgltf_accessor_read_float(tanAcc, v, tan, 4);
+                    mesh.vertices[v].tangent = {tan[0], tan[1], tan[2], tan[3]};
+                }
+            }
+
+            if (prim.indices && prim.indices->count > 0) {
+                mesh.indices.resize(prim.indices->count);
+                for (cgltf_size k = 0; k < prim.indices->count; ++k) {
+                    mesh.indices[k] = static_cast<uint32_t>(cgltf_accessor_read_index(prim.indices, k));
+                }
+            } else {
+                mesh.indices.resize(posAcc->count);
+                for (cgltf_size k = 0; k < posAcc->count; ++k) {
+                    mesh.indices[k] = static_cast<uint32_t>(k);
+                }
+            }
+
+            if (!normAcc) {
+                computeSmoothNormals(mesh);
+            }
+
+            model.meshes.push_back(std::move(mesh));
+        }
+    };
+
+    bool anyNodeMesh = false;
+    for (cgltf_size i = 0; i < data->nodes_count; ++i) {
+        if (data->nodes[i].mesh) {
+            anyNodeMesh = true;
+            appendGltfMesh(*data->nodes[i].mesh, static_cast<int>(i));
+        }
+    }
+    if (!anyNodeMesh) {
+        for (cgltf_size i = 0; i < data->meshes_count; ++i) {
+            appendGltfMesh(data->meshes[i], -1);
+        }
+    }
+
+    // Animations
+    for (cgltf_size a = 0; a < data->animations_count; ++a) {
+        const cgltf_animation& ga = data->animations[a];
+        AnimationClip clip;
+        clip.name = ga.name ? ga.name : ("Animation_" + std::to_string(a + 1));
+        for (cgltf_size c = 0; c < ga.channels_count; ++c) {
+            const cgltf_animation_channel& gc = ga.channels[c];
+            if (!gc.target_node || !gc.sampler || !gc.sampler->input || !gc.sampler->output) continue;
+            auto nodeIt = nodeMap.find(gc.target_node);
+            if (nodeIt == nodeMap.end()) continue;
+
+            AnimationChannel ch;
+            ch.nodeIndex = nodeIt->second;
+            if (gc.target_path == cgltf_animation_path_type_translation) ch.path = AnimTargetPath::Translation;
+            else if (gc.target_path == cgltf_animation_path_type_rotation) ch.path = AnimTargetPath::Rotation;
+            else if (gc.target_path == cgltf_animation_path_type_scale) ch.path = AnimTargetPath::Scale;
+            else continue;
+
+            const cgltf_size count = std::min(gc.sampler->input->count, gc.sampler->output->count);
+            ch.times.resize(count);
+            ch.values.resize(count);
+            for (cgltf_size k = 0; k < count; ++k) {
+                float tVal = 0.0f;
+                cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
+                ch.times[k] = tVal;
+                clip.duration = std::max(clip.duration, tVal);
+
+                float val[4] = {0, 0, 0, 1};
+                const cgltf_size numComp = (ch.path == AnimTargetPath::Rotation) ? 4 : 3;
+                cgltf_accessor_read_float(gc.sampler->output, k, val, numComp);
+                ch.values[k] = {val[0], val[1], val[2], val[3]};
+            }
+            if (!ch.times.empty()) {
+                clip.channels.push_back(std::move(ch));
+            }
+        }
+        if (!clip.channels.empty()) {
+            model.animations.push_back(std::move(clip));
+        }
+    }
+
+    cgltf_free(data);
+
+    if (model.meshes.empty()) {
+        return {false, nullptr, "glTF/GLB file contains no renderable triangle meshes."};
+    }
+
+    model.recomputeStatsAndBounds();
+    return {true, nullptr, {}};
+}
+
+} // namespace
+
+LoadResult ModelLoader::loadFromFile(const std::string& utf8Path) {
+    const FileProbeResult probe = CoreBridge::probeFile(utf8Path);
+    if (probe.status != PV_STATUS_OK || !probe.isSupported) {
+        return {false, nullptr, probe.message.empty() ? "Unable to load file." : probe.message};
+    }
+
+    auto model = std::make_unique<SceneModel>();
+    model->filePath = probe.canonicalPath.empty() ? utf8Path : probe.canonicalPath;
+    model->fileName = fileNameUtf8(model->filePath);
+    model->formatLabel = probe.formatLabel;
+    model->fileSizeBytes = probe.fileSizeBytes;
+
+    LoadResult res;
+    switch (probe.format) {
+        case PV_FORMAT_STL_BINARY:
+            res = loadStlBinary(model->filePath, *model);
+            break;
+        case PV_FORMAT_STL_ASCII:
+            res = loadStlAscii(model->filePath, *model);
+            break;
+        case PV_FORMAT_OBJ:
+            res = loadObj(model->filePath, *model);
+            break;
+        case PV_FORMAT_GLB:
+        case PV_FORMAT_GLTF:
+            res = loadGltf(model->filePath, *model);
+            break;
+        default:
+            return {false, nullptr, probe.message};
+    }
+
+    if (!res.ok) {
+        return {false, nullptr, res.error};
+    }
+
+    return {true, std::move(model), {}};
+}
+
+std::unique_ptr<SceneModel> ModelLoader::createProceduralTestCube() {
+    auto model = std::make_unique<SceneModel>();
+    model->fileName = "Reference Cube";
+    model->formatLabel = "Procedural";
+
+    MaterialData mat;
+    mat.name = "Brushed Slate";
+    mat.baseColorFactor = {0.32f, 0.56f, 0.90f, 1.0f};
+    mat.metallicFactor = 0.25f;
+    mat.roughnessFactor = 0.35f;
+    model->materials.push_back(mat);
+
+    MeshData mesh;
+    mesh.name = "Cube";
+    mesh.materialIndex = 0;
+
+    const Vec3 p[8] = {
+        {-0.5f, -0.5f,  0.5f}, { 0.5f, -0.5f,  0.5f},
+        { 0.5f,  0.5f,  0.5f}, {-0.5f,  0.5f,  0.5f},
+        {-0.5f, -0.5f, -0.5f}, { 0.5f, -0.5f, -0.5f},
+        { 0.5f,  0.5f, -0.5f}, {-0.5f,  0.5f, -0.5f}
+    };
+    const int faces[6][4] = {
+        {0, 1, 2, 3}, {5, 4, 7, 6}, {4, 0, 3, 7},
+        {1, 5, 6, 2}, {3, 2, 6, 7}, {4, 5, 1, 0}
+    };
+    const Vec3 norms[6] = {
+        {0, 0, 1}, {0, 0, -1}, {-1, 0, 0},
+        {1, 0, 0}, {0, 1, 0}, {0, -1, 0}
+    };
+
+    for (int f = 0; f < 6; ++f) {
+        const uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
+        mesh.vertices.push_back({p[faces[f][0]], norms[f], {0, 0}, {1, 0, 0, 1}});
+        mesh.vertices.push_back({p[faces[f][1]], norms[f], {1, 0}, {1, 0, 0, 1}});
+        mesh.vertices.push_back({p[faces[f][2]], norms[f], {1, 1}, {1, 0, 0, 1}});
+        mesh.vertices.push_back({p[faces[f][3]], norms[f], {0, 1}, {1, 0, 0, 1}});
+        mesh.indices.push_back(base + 0);
+        mesh.indices.push_back(base + 1);
+        mesh.indices.push_back(base + 2);
+        mesh.indices.push_back(base + 0);
+        mesh.indices.push_back(base + 2);
+        mesh.indices.push_back(base + 3);
+    }
+
+    model->meshes.push_back(std::move(mesh));
+    model->recomputeStatsAndBounds();
+    return model;
+}
+
+} // namespace pv
