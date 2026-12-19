@@ -33,6 +33,7 @@ public:
         m_bgPreset = static_cast<pv::BackgroundPreset>(ctrl->backgroundPreset());
         m_showGrid = ctrl->showGrid();
         m_showAxes = ctrl->showAxes();
+        m_hiddenNodes = ctrl->hiddenNodeMask();
         m_animationIndex = ctrl->currentAnimationIndex();
         m_animationTime = ctrl->animationTime();
 
@@ -70,6 +71,7 @@ public:
             m_bgPreset,
             m_showGrid,
             m_showAxes,
+            m_hiddenNodes,
             m_animationIndex,
             m_animationTime);
     }
@@ -87,6 +89,7 @@ private:
     pv::BackgroundPreset m_bgPreset = pv::BackgroundPreset::DarkStudio;
     bool m_showGrid = true;
     bool m_showAxes = true;
+    std::vector<bool> m_hiddenNodes;
     int m_animationIndex = 0;
     float m_animationTime = 0.0f;
 };

@@ -17,7 +17,7 @@
 
 - `engine/CMakeLists.txt` — Static library `pv_engine` linking Qt6 modules and `pv_core`.
 - `engine/include/MathTypes.h` — Independent `Vec2`, `Vec3`, `Vec4`, `Quat` (with slerp), column-major `Mat4`, `AABB`.
-- `engine/include/SceneData.h` — `Vertex`, `TextureData`, `MaterialData`, `MeshData`, `SceneNode`, `AnimationChannel`, `AnimationClip`, `SceneModel` (stats, bounds, `evaluateNodeWorldMatrices`, `clear`).
+- `engine/include/SceneData.h` — `Vertex`, `TextureData`, `MaterialData` (incl. `AlphaMode` Opaque/Mask/Blend + `alphaCutoff`), `MeshData`, `SceneNode`, `AnimationChannel`, `AnimationClip`, `SceneModel` (stats, bounds, `evaluateNodeWorldMatrices`, `clear`).
 - `engine/include/CoreBridge.h`, `engine/src/CoreBridge.cpp` — RAII C++ wrapper over `pv_core.h`.
 - `engine/include/OrbitCamera.h`, `engine/src/OrbitCamera.cpp` — Orbit, pan, zoom, reset, `fitToBounds`, 6 presets, perspective/ortho matrices.
 - `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to binary/ASCII STL, OBJ/MTL, and glTF 2.0/GLB loaders; includes `createProceduralTestCube()`.

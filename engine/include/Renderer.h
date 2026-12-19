@@ -43,6 +43,7 @@ public:
         BackgroundPreset bgPreset,
         bool showGrid,
         bool showAxes,
+        const std::vector<bool>& hiddenNodes,
         int animationIndex,
         float animationTimeSec);
 
@@ -57,6 +58,7 @@ private:
         GLsizei indexCount = 0;
         int materialIndex = 0;
         int nodeIndex = -1;
+        int skinIndex = -1;
     };
 
     bool buildShaders();

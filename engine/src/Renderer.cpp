@@ -15,6 +15,11 @@ const char* kPbrVertexShader = R"(
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;
+layout(location = 3) in ivec4 aJoints;
+layout(location = 4) in vec4 aWeights;
+
+uniform mat4 uJoints[64];   // skin palette: jointWorld * inverseBind (mesh space)
+uniform int uSkinned;
 
 uniform mat4 uModel;
 uniform mat4 uViewProj;
@@ -24,10 +29,18 @@ out vec3 vWorldNormal;
 out vec2 vUv;
 
 void main() {
-    vec4 worldPos = uModel * vec4(aPos, 1.0);
+    vec4 localPos = vec4(aPos, 1.0);
+    vec3 localNormal = aNormal;
+    if (uSkinned != 0) {
+        mat4 skin = aWeights.x * uJoints[aJoints.x] + aWeights.y * uJoints[aJoints.y]
+                  + aWeights.z * uJoints[aJoints.z] + aWeights.w * uJoints[aJoints.w];
+        localPos = skin * localPos;
+        localNormal = mat3(skin) * aNormal;
+    }
+    vec4 worldPos = uModel * localPos;
     vWorldPos = worldPos.xyz;
     mat3 normalMat = transpose(inverse(mat3(uModel)));
-    vWorldNormal = normalize(normalMat * aNormal);
+    vWorldNormal = normalize(normalMat * localNormal);
     vUv = aUv;
     gl_Position = uViewProj * worldPos;
 }
@@ -55,6 +68,8 @@ uniform int uHasMetalRoughTex;
 uniform sampler2D uMetalRoughTex;
 
 uniform int uShadingMode; // 0 = MaterialPreview, 1 = Solid, 2 = Wireframe
+uniform int uAlphaMode;   // glTF alphaMode: 0 = Opaque, 1 = Mask, 2 = Blend
+uniform float uAlphaCutoff;
 
 const float PI = 3.14159265359;
 
@@ -171,7 +186,16 @@ void main() {
     // ACES-inspired filmic tonemapping + sRGB gamma
     color = color / (color + vec3(1.0));
     color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
-    FragColor = vec4(color, baseSample.a);
+
+    // Opaque materials must never be see-through: the base-colour alpha is ignored
+    // (glTF default). Only Mask (cutout) and Blend materials use it.
+    float outAlpha = 1.0;
+    if (uAlphaMode == 1) {
+        if (baseSample.a < uAlphaCutoff) discard;
+    } else if (uAlphaMode == 2) {
+        outAlpha = baseSample.a;
+    }
+    FragColor = vec4(color, outAlpha);
 }
 )";
 
@@ -238,9 +262,9 @@ void Renderer::shutdown() {
 
 bool Renderer::buildShaders() {
     m_pbrShader = std::make_unique<QOpenGLShaderProgram>();
-    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kPbrVertexShader)) return false;
-    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kPbrFragmentShader)) return false;
-    if (!m_pbrShader->link()) return false;
+    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kPbrVertexShader))  return false;
+    if (!m_pbrShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kPbrFragmentShader))  return false;
+    if (!m_pbrShader->link())  return false;
 
     m_lineShader = std::make_unique<QOpenGLShaderProgram>();
     if (!m_lineShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kLineVertexShader)) return false;
@@ -346,6 +370,7 @@ void Renderer::uploadScene(const SceneModel& model) {
         gpu.indexCount = static_cast<GLsizei>(mesh.indices.size());
         gpu.materialIndex = mesh.materialIndex;
         gpu.nodeIndex = mesh.nodeIndex;
+        gpu.skinIndex = mesh.skinIndex;
 
         glGenVertexArrays(1, &gpu.vao);
         glGenBuffers(1, &gpu.vbo);
@@ -364,6 +389,10 @@ void Renderer::uploadScene(const SceneModel& model) {
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, normal)));
         glEnableVertexAttribArray(2);
         glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, uv)));
+        glEnableVertexAttribArray(3);
+        glVertexAttribIPointer(3, 4, GL_UNSIGNED_SHORT, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, joints)));
+        glEnableVertexAttribArray(4);
+        glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, weights)));
 
         m_gpuMeshes.push_back(gpu);
     }
@@ -398,6 +427,7 @@ void Renderer::render(
     BackgroundPreset bgPreset,
     bool showGrid,
     bool showAxes,
+    const std::vector<bool>& hiddenNodes,
     int animationIndex,
     float animationTimeSec) {
     if (!m_initialized || width <= 0 || height <= 0) return;
@@ -451,11 +481,23 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uMetalRoughTex", 2);
 
     for (const auto& gpu : m_gpuMeshes) {
+        if (model->isNodeHidden(gpu.nodeIndex, hiddenNodes)) continue;
+        // Skinned vertices are already in skeleton space: glTF ignores the node transform for them.
         Mat4 modelMat = Mat4::identity();
-        if (gpu.nodeIndex >= 0 && static_cast<size_t>(gpu.nodeIndex) < worldMatrices.size()) {
+        if (gpu.skinIndex < 0 && gpu.nodeIndex >= 0 && static_cast<size_t>(gpu.nodeIndex) < worldMatrices.size()) {
             modelMat = worldMatrices[gpu.nodeIndex];
         }
         m_pbrShader->setUniformValue("uModel", toQMatrix(modelMat));
+
+        const std::vector<Mat4> palette = model->evaluateSkinJointMatrices(gpu.skinIndex, worldMatrices);
+        const bool skinned = !palette.empty() && palette.size() <= kMaxSkinJoints;
+        m_pbrShader->setUniformValue("uSkinned", skinned ? 1 : 0);
+        if (skinned) {
+            std::vector<QMatrix4x4> qPalette;
+            qPalette.reserve(palette.size());
+            for (const Mat4& jm : palette) qPalette.push_back(toQMatrix(jm));
+            m_pbrShader->setUniformValueArray("uJoints", qPalette.data(), static_cast<int>(qPalette.size()));
+        }
 
         const MaterialData* mat = nullptr;
         if (gpu.materialIndex >= 0 && static_cast<size_t>(gpu.materialIndex) < model->materials.size()) {
@@ -467,6 +509,8 @@ void Renderer::render(
             m_pbrShader->setUniformValue("uMetallicFactor", mat->metallicFactor);
             m_pbrShader->setUniformValue("uRoughnessFactor", mat->roughnessFactor);
             m_pbrShader->setUniformValue("uEmissiveFactor", QVector3D(mat->emissiveFactor.x, mat->emissiveFactor.y, mat->emissiveFactor.z));
+            m_pbrShader->setUniformValue("uAlphaMode", static_cast<int>(mat->alphaMode));
+            m_pbrShader->setUniformValue("uAlphaCutoff", mat->alphaCutoff);
 
             const bool hasBase = mat->baseColorTexture >= 0 && static_cast<size_t>(mat->baseColorTexture) < m_gpuTextures.size();
             const bool hasNorm = mat->normalTexture >= 0 && static_cast<size_t>(mat->normalTexture) < m_gpuTextures.size();
@@ -492,6 +536,8 @@ void Renderer::render(
             m_pbrShader->setUniformValue("uMetallicFactor", 0.1f);
             m_pbrShader->setUniformValue("uRoughnessFactor", 0.45f);
             m_pbrShader->setUniformValue("uEmissiveFactor", QVector3D(0, 0, 0));
+            m_pbrShader->setUniformValue("uAlphaMode", 0);
+            m_pbrShader->setUniformValue("uAlphaCutoff", 0.5f);
             m_pbrShader->setUniformValue("uHasBaseColorTex", 0);
             m_pbrShader->setUniformValue("uHasNormalTex", 0);
             m_pbrShader->setUniformValue("uHasMetalRoughTex", 0);

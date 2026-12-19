@@ -13,7 +13,12 @@ struct Vertex {
     Vec3 normal{0.0f, 1.0f, 0.0f};
     Vec2 uv{0.0f, 0.0f};
     Vec4 tangent{1.0f, 0.0f, 0.0f, 1.0f};
+    uint16_t joints[4]{0, 0, 0, 0}; // JOINTS_0 (indices into the mesh's skin)
+    float weights[4]{1.0f, 0.0f, 0.0f, 0.0f}; // WEIGHTS_0
 };
+
+// Upper bound on joints per skin the renderer uploads as one uniform array.
+constexpr size_t kMaxSkinJoints = 64;
 
 struct TextureData {
     std::string name;
@@ -24,6 +29,10 @@ struct TextureData {
     std::vector<uint8_t> pixels;
 };
 
+// glTF 2.0 alphaMode. Opaque ignores base-colour alpha entirely (the spec default),
+// Mask discards fragments below alphaCutoff, Blend uses base-colour alpha.
+enum class AlphaMode : uint8_t { Opaque = 0, Mask = 1, Blend = 2 };
+
 struct MaterialData {
     std::string name = "Default";
     Vec4 baseColorFactor{0.78f, 0.80f, 0.84f, 1.0f};
@@ -31,6 +40,8 @@ struct MaterialData {
     float roughnessFactor = 0.45f;
     Vec3 emissiveFactor{0.0f, 0.0f, 0.0f};
     bool doubleSided = false;
+    AlphaMode alphaMode = AlphaMode::Opaque;
+    float alphaCutoff = 0.5f;
 
     int baseColorTexture = -1;
     int normalTexture = -1;
@@ -43,7 +54,14 @@ struct MeshData {
     std::vector<uint32_t> indices;
     int materialIndex = -1;
     int nodeIndex = -1;
+    int skinIndex = -1; // -1 = rigid mesh placed by its node transform
     AABB bounds;
+};
+
+// glTF skin: joint node indices and inverse bind matrices (one per joint).
+struct SkinData {
+    std::vector<int> joints;
+    std::vector<Mat4> inverseBind;
 };
 
 struct SceneNode {
@@ -95,10 +113,38 @@ struct SceneModel {
     std::vector<TextureData> textures;
     std::vector<SceneNode> nodes;
     std::vector<AnimationClip> animations;
+    std::vector<SkinData> skins;
     std::vector<std::string> warnings;
 
     AABB bounds;
     SceneStats stats;
+
+    // True when the node or one of its ancestors is marked hidden (indexed by node).
+    bool isNodeHidden(int nodeIndex, const std::vector<bool>& hiddenNodes) const {
+        int n = nodeIndex;
+        for (size_t guard = 0; n >= 0 && static_cast<size_t>(n) < nodes.size() && guard <= nodes.size(); ++guard) {
+            if (static_cast<size_t>(n) < hiddenNodes.size() && hiddenNodes[static_cast<size_t>(n)]) return true;
+            n = nodes[static_cast<size_t>(n)].parent;
+        }
+        return false;
+    }
+
+    // Joint palette for one skin, in mesh space: jointWorld * inverseBind.
+    // worldMatrices must come from evaluateNodeWorldMatrices (indexed by node).
+    std::vector<Mat4> evaluateSkinJointMatrices(int skinIndex, const std::vector<Mat4>& worldMatrices) const {
+        std::vector<Mat4> palette;
+        if (skinIndex < 0 || static_cast<size_t>(skinIndex) >= skins.size()) return palette;
+        const SkinData& skin = skins[static_cast<size_t>(skinIndex)];
+        palette.reserve(skin.joints.size());
+        for (size_t j = 0; j < skin.joints.size(); ++j) {
+            const int node = skin.joints[j];
+            const Mat4 world = (node >= 0 && static_cast<size_t>(node) < worldMatrices.size())
+                ? worldMatrices[static_cast<size_t>(node)]
+                : Mat4::identity();
+            palette.push_back(Mat4::multiply(world, skin.inverseBind[j]));
+        }
+        return palette;
+    }
 
     void recomputeStatsAndBounds() {
         stats = SceneStats{};
@@ -117,7 +163,8 @@ struct SceneModel {
 
         for (auto& mesh : meshes) {
             mesh.bounds = AABB{};
-            const Mat4 xform = (mesh.nodeIndex >= 0 && static_cast<size_t>(mesh.nodeIndex) < world.size())
+            // Skinned vertices are already in skeleton space; glTF ignores the node transform for them.
+            const Mat4 xform = (mesh.skinIndex < 0 && mesh.nodeIndex >= 0 && static_cast<size_t>(mesh.nodeIndex) < world.size())
                 ? world[mesh.nodeIndex]
                 : Mat4::identity();
             for (const auto& v : mesh.vertices) {

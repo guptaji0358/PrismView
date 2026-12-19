@@ -111,6 +111,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
     {
         QMutexLocker lock(&m_mutex);
         m_activeModel = std::move(model);
+        m_hiddenNodes.assign(m_activeModel ? m_activeModel->nodes.size() : 0, false);
         m_sceneRevision++;
         if (m_activeModel) {
             m_camera.fitToBounds(m_activeModel->bounds, 16.0f / 9.0f);
@@ -126,6 +127,40 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
     emit requestViewportUpdate();
 }
 
+QVariantList ViewerController::nodeVisibility() const {
+    QVariantList list;
+    if (!m_activeModel) return list;
+    const size_t nodeCount = m_activeModel->nodes.size();
+    std::vector<bool> listed(nodeCount, false);
+    for (const auto& mesh : m_activeModel->meshes) {
+        if (mesh.nodeIndex < 0 || static_cast<size_t>(mesh.nodeIndex) >= nodeCount) continue;
+        const size_t n = static_cast<size_t>(mesh.nodeIndex);
+        if (listed[n]) continue;
+        listed[n] = true;
+        QVariantMap row;
+        row["index"] = mesh.nodeIndex;
+        row["name"] = QString::fromUtf8(m_activeModel->nodes[n].name.c_str());
+        row["hidden"] = n < m_hiddenNodes.size() && m_hiddenNodes[n];
+        list.append(row);
+    }
+    return list;
+}
+
+void ViewerController::setNodeHidden(int nodeIndex, bool hidden) {
+    if (nodeIndex < 0 || static_cast<size_t>(nodeIndex) >= m_hiddenNodes.size()) return;
+    if (m_hiddenNodes[static_cast<size_t>(nodeIndex)] == hidden) return;
+    m_hiddenNodes[static_cast<size_t>(nodeIndex)] = hidden;
+    emit viewSettingsChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::showAllNodes() {
+    if (std::find(m_hiddenNodes.begin(), m_hiddenNodes.end(), true) == m_hiddenNodes.end()) return;
+    std::fill(m_hiddenNodes.begin(), m_hiddenNodes.end(), false);
+    emit viewSettingsChanged();
+    emit requestViewportUpdate();
+}
+
 void ViewerController::closeModel() {
     pv::CoreBridge::nextGeneration(); // Cancel any pending async load
     m_isLoading = false;
@@ -138,6 +173,7 @@ void ViewerController::closeModel() {
     {
         QMutexLocker lock(&m_mutex);
         m_activeModel.reset();
+        m_hiddenNodes.clear();
         m_sceneRevision++;
     }
 
