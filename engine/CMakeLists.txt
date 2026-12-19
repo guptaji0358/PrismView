@@ -1,0 +1,34 @@
+add_library(pv_engine STATIC
+    include/MathTypes.h
+    include/SceneData.h
+    include/CoreBridge.h
+    include/OrbitCamera.h
+    include/ModelLoader.h
+    include/Renderer.h
+    include/ViewportItem.h
+    include/ViewerController.h
+    src/CoreBridge.cpp
+    src/OrbitCamera.cpp
+    src/ModelLoader.cpp
+    src/Renderer.cpp
+    src/ViewportItem.cpp
+    src/ViewerController.cpp
+)
+
+target_include_directories(pv_engine PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/core/include
+    ${CMAKE_SOURCE_DIR}/third_party
+)
+
+target_link_libraries(pv_engine PUBLIC
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::OpenGL
+    Qt6::Concurrent
+    pv_core
+)
+
+target_compile_features(pv_engine PUBLIC cxx_std_17)
