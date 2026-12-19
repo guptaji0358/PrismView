@@ -1,0 +1,60 @@
+param(
+    [ValidateSet("Debug", "Release")]
+    [string]$Config = "Release",
+    [switch]$SkipRust,
+    [switch]$RunTests
+)
+
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+$QtDir = "C:\Qt\6.12.1\mingw_64"
+$MingwBin = "C:\Qt\Tools\mingw1510_64\bin"
+$CMakeExe = "C:\Qt\Tools\CMake_64\bin\cmake.exe"
+$NinjaExe = "C:\Qt\Tools\Ninja\ninja.exe"
+$BuildDir = Join-Path $Root "build"
+
+$env:PATH = "$MingwBin;$QtDir\bin;$env:PATH"
+
+if (-not $SkipRust) {
+    Write-Host "=== [1/4] Building Rust core (pv_core) ===" -ForegroundColor Cyan
+    Push-Location (Join-Path $Root "core")
+    try {
+        cargo build --release
+        if ($LASTEXITCODE -ne 0) { throw "Cargo build failed" }
+    } finally {
+        Pop-Location
+    }
+}
+
+Write-Host "=== [2/4] Configuring CMake + Qt 6.12.1 (MinGW) ===" -ForegroundColor Cyan
+& $CMakeExe -S $Root -B $BuildDir -G Ninja `
+    "-DCMAKE_BUILD_TYPE=$Config" `
+    "-DCMAKE_PREFIX_PATH=$QtDir" `
+    "-DCMAKE_MAKE_PROGRAM=$NinjaExe" `
+    "-DCMAKE_C_COMPILER=$MingwBin\gcc.exe" `
+    "-DCMAKE_CXX_COMPILER=$MingwBin\g++.exe"
+if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
+
+Write-Host "=== [3/4] Building PrismView + Tests ===" -ForegroundColor Cyan
+& $CMakeExe --build $BuildDir --parallel
+if ($LASTEXITCODE -ne 0) { throw "CMake build failed" }
+
+if ($RunTests) {
+    Write-Host "=== [4/4] Running Automated Tests ===" -ForegroundColor Cyan
+    Push-Location (Join-Path $Root "core")
+    try {
+        cargo test
+        if ($LASTEXITCODE -ne 0) { throw "Rust tests failed" }
+    } finally {
+        Pop-Location
+    }
+
+    & (Join-Path $Root "build\bin\pv_tests.exe")
+    if ($LASTEXITCODE -ne 0) { throw "C++ tests failed" }
+
+    python -m pytest (Join-Path $Root "tests\python") -v
+    if ($LASTEXITCODE -ne 0) { throw "Python smoke tests failed" }
+}
+
+Write-Host "=== Build Complete: $BuildDir\bin\PrismView.exe ===" -ForegroundColor Green
