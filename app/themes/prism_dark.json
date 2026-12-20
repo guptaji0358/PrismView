@@ -1,0 +1,73 @@
+{
+  "name": "Prism Dark Studio",
+  "version": "1.0.0",
+  "colors": {
+    "bg": "#090b10",
+    "surface": "#0f131c",
+    "surfaceGlass": "#e60f131c",
+    "surfaceAlt": "#171c28",
+    "surfaceHover": "#202738",
+    "surfacePressed": "#141824",
+    "border": "#252d40",
+    "borderStrong": "#35415c",
+    "borderHighlight": "#1affffff",
+    "text": "#edf1f7",
+    "textMuted": "#8893aa",
+    "textDim": "#58627a",
+    "accent": "#5b9bff",
+    "accentHover": "#73abff",
+    "accentSoft": "#295b9bff",
+    "accentSecondary": "#8b7bff",
+    "success": "#3bd68f",
+    "warn": "#f0b04c",
+    "warnText": "#f6d49b",
+    "danger": "#f06074",
+    "dangerBg": "#f0231217",
+    "dangerText": "#ffd7dd",
+    "windowCloseHover": "#d93b52",
+    "overlayScrim": "#cc090b10",
+    "hintBg": "#c80d111a"
+  },
+  "viewport": {
+    "bgDarkStudio": "#0e1118",
+    "bgSlate": "#1c212b",
+    "bgMidnight": "#080b12",
+    "bgLightStudio": "#d6dbe3",
+    "gridMajor": "#575f70",
+    "gridEven": "#3d4352",
+    "gridMinor": "#2f3542",
+    "axisX": "#e64747",
+    "axisY": "#4cd95c",
+    "axisZ": "#478ff5"
+  },
+  "metrics": {
+    "radiusWindow": 10,
+    "radiusPanel": 12,
+    "radiusControl": 7,
+    "radiusSmall": 5,
+    "radiusPill": 999,
+    "titleBarHeight": 42,
+    "hudHeight": 38,
+    "inspectorWidth": 292,
+    "dockHeight": 48,
+    "edgeMargin": 12,
+    "spacingXs": 4,
+    "spacingSm": 8,
+    "spacingMd": 12,
+    "spacingLg": 16
+  },
+  "typography": {
+    "fontFamily": "Segoe UI",
+    "fontMono": "Consolas",
+    "sizeTitle": 13,
+    "sizeBody": 12,
+    "sizeSmall": 11,
+    "sizeMicro": 10,
+    "sizeHeading": 18
+  },
+  "motion": {
+    "fastMs": 120,
+    "normalMs": 180,
+    "panelMs": 220
+  }
+}

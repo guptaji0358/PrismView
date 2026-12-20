@@ -16,6 +16,10 @@ $BuildDir = Join-Path $Root "build"
 
 $env:PATH = "$MingwBin;$QtDir\bin;$env:PATH"
 
+Write-Host "=== [0/4] Generating theme tokens (Python -> C + QML) ===" -ForegroundColor Cyan
+python (Join-Path $Root "scripts\generate_theme.py")
+if ($LASTEXITCODE -ne 0) { throw "Theme token generation failed" }
+
 if (-not $SkipRust) {
     Write-Host "=== [1/4] Building Rust core (pv_core) ===" -ForegroundColor Cyan
     Push-Location (Join-Path $Root "core")
