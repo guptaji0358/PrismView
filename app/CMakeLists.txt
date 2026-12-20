@@ -2,10 +2,24 @@ qt_add_executable(PrismView
     main.cpp
 )
 
+set_source_files_properties(qml/Theme.qml PROPERTIES
+    QT_QML_SINGLETON_TYPE TRUE
+)
+
 qt_add_qml_module(PrismView
     URI PrismViewApp
     VERSION 1.0
     QML_FILES
+        qml/Theme.qml
+        qml/FloatingPanel.qml
+        qml/StudioButton.qml
+        qml/StudioComboBox.qml
+        qml/StudioSlider.qml
+        qml/CustomTitleBar.qml
+        qml/InspectorDrawer.qml
+        qml/AnimationDock.qml
+        qml/EmptyStateOverlay.qml
+        qml/ToastBanner.qml
         qml/Main.qml
 )
 
