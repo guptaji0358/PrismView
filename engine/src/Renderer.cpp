@@ -1,4 +1,5 @@
 #include "Renderer.h"
+#include "pv_theme_tokens.h"
 
 #include <QDebug>
 #include <QMatrix4x4>
@@ -313,13 +314,15 @@ void Renderer::buildGridAndAxes() {
     for (int i = -kHalfLines; i <= kHalfLines; ++i) {
         const float p = i * kStep;
         const bool major = (i == 0);
-        const float c = major ? 0.34f : ((i % 2 == 0) ? 0.25f : 0.19f);
+        const float cr = major ? PV_THEME_GRID_MAJOR_R : ((i % 2 == 0) ? PV_THEME_GRID_EVEN_R : PV_THEME_GRID_MINOR_R);
+        const float cg = major ? PV_THEME_GRID_MAJOR_G : ((i % 2 == 0) ? PV_THEME_GRID_EVEN_G : PV_THEME_GRID_MINOR_G);
+        const float cb = major ? PV_THEME_GRID_MAJOR_B : ((i % 2 == 0) ? PV_THEME_GRID_EVEN_B : PV_THEME_GRID_MINOR_B);
         // Z line
-        gridVerts.insert(gridVerts.end(), {p, 0.0f, -kExtent, c, c, c + 0.02f});
-        gridVerts.insert(gridVerts.end(), {p, 0.0f,  kExtent, c, c, c + 0.02f});
+        gridVerts.insert(gridVerts.end(), {p, 0.0f, -kExtent, cr, cg, cb});
+        gridVerts.insert(gridVerts.end(), {p, 0.0f,  kExtent, cr, cg, cb});
         // X line
-        gridVerts.insert(gridVerts.end(), {-kExtent, 0.0f, p, c, c, c + 0.02f});
-        gridVerts.insert(gridVerts.end(), { kExtent, 0.0f, p, c, c, c + 0.02f});
+        gridVerts.insert(gridVerts.end(), {-kExtent, 0.0f, p, cr, cg, cb});
+        gridVerts.insert(gridVerts.end(), { kExtent, 0.0f, p, cr, cg, cb});
     }
     m_gridVertexCount = static_cast<GLsizei>(gridVerts.size() / 6);
 
@@ -333,14 +336,14 @@ void Renderer::buildGridAndAxes() {
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
 
-    // Coordinate axes (RGB = XYZ)
+    // Coordinate axes (RGB = XYZ, sourced from pv_theme_tokens.h)
     const float axesVerts[] = {
-        0.0f, 0.002f, 0.0f,  0.90f, 0.28f, 0.28f,
-        2.5f, 0.002f, 0.0f,  0.90f, 0.28f, 0.28f,
-        0.0f, 0.0f,   0.0f,  0.30f, 0.85f, 0.36f,
-        0.0f, 2.5f,   0.0f,  0.30f, 0.85f, 0.36f,
-        0.0f, 0.002f, 0.0f,  0.28f, 0.56f, 0.96f,
-        0.0f, 0.002f, 2.5f,  0.28f, 0.56f, 0.96f
+        0.0f, 0.002f, 0.0f,  PV_THEME_AXIS_X_R, PV_THEME_AXIS_X_G, PV_THEME_AXIS_X_B,
+        2.5f, 0.002f, 0.0f,  PV_THEME_AXIS_X_R, PV_THEME_AXIS_X_G, PV_THEME_AXIS_X_B,
+        0.0f, 0.0f,   0.0f,  PV_THEME_AXIS_Y_R, PV_THEME_AXIS_Y_G, PV_THEME_AXIS_Y_B,
+        0.0f, 2.5f,   0.0f,  PV_THEME_AXIS_Y_R, PV_THEME_AXIS_Y_G, PV_THEME_AXIS_Y_B,
+        0.0f, 0.002f, 0.0f,  PV_THEME_AXIS_Z_R, PV_THEME_AXIS_Z_G, PV_THEME_AXIS_Z_B,
+        0.0f, 0.002f, 2.5f,  PV_THEME_AXIS_Z_R, PV_THEME_AXIS_Z_G, PV_THEME_AXIS_Z_B
     };
     glGenVertexArrays(1, &m_axesVao);
     glGenBuffers(1, &m_axesVbo);
@@ -433,17 +436,17 @@ void Renderer::uploadScene(const SceneModel& model) {
 void Renderer::clearBackground(BackgroundPreset preset) {
     switch (preset) {
         case BackgroundPreset::Slate:
-            glClearColor(0.11f, 0.13f, 0.17f, 1.0f);
+            glClearColor(PV_THEME_BG_SLATE_R, PV_THEME_BG_SLATE_G, PV_THEME_BG_SLATE_B, 1.0f);
             break;
         case BackgroundPreset::Midnight:
-            glClearColor(0.04f, 0.05f, 0.08f, 1.0f);
+            glClearColor(PV_THEME_BG_MIDNIGHT_R, PV_THEME_BG_MIDNIGHT_G, PV_THEME_BG_MIDNIGHT_B, 1.0f);
             break;
         case BackgroundPreset::LightStudio:
-            glClearColor(0.84f, 0.86f, 0.89f, 1.0f);
+            glClearColor(PV_THEME_BG_LIGHT_STUDIO_R, PV_THEME_BG_LIGHT_STUDIO_G, PV_THEME_BG_LIGHT_STUDIO_B, 1.0f);
             break;
         case BackgroundPreset::DarkStudio:
         default:
-            glClearColor(0.075f, 0.082f, 0.102f, 1.0f);
+            glClearColor(PV_THEME_BG_DARK_STUDIO_R, PV_THEME_BG_DARK_STUDIO_G, PV_THEME_BG_DARK_STUDIO_B, 1.0f);
             break;
     }
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
