@@ -604,6 +604,130 @@ void ViewerController::setWireframeOverlay(bool enabled) {
     emit requestViewportUpdate();
 }
 
+void ViewerController::setDebugMode(int mode) {
+    const int clamped = std::clamp(mode, 0, 4);
+    if (m_debugMode == clamped) return;
+    m_debugMode = clamped;
+    emit viewSettingsChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setLightingPreset(int preset) {
+    const int clamped = std::clamp(preset, 0, 2);
+    if (m_lightingPreset == clamped) return;
+    m_lightingPreset = clamped;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setExposure(double ev) {
+    const double clamped = std::clamp(ev, -2.5, 2.5);
+    if (std::abs(m_exposure - clamped) < 1e-4) return;
+    m_exposure = clamped;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setLightAzimuth(double deg) {
+    const double clamped = std::clamp(deg, -180.0, 180.0);
+    if (std::abs(m_lightAzimuth - clamped) < 1e-3) return;
+    m_lightAzimuth = clamped;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setLightElevation(double deg) {
+    const double clamped = std::clamp(deg, 5.0, 85.0);
+    if (std::abs(m_lightElevation - clamped) < 1e-3) return;
+    m_lightElevation = clamped;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setShowGroundShadow(bool show) {
+    if (m_showGroundShadow == show) return;
+    m_showGroundShadow = show;
+    emit viewSettingsChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::loadEnvironmentHdr(const QString& filePathOrUrl) {
+    const QString path = normalizePath(filePathOrUrl).trimmed();
+    if (path.isEmpty()) return;
+
+    const pv::HdrLoadResult res = pv::ModelLoader::loadHdrEnvironment(path.toUtf8().toStdString());
+    if (!res.ok || !res.env) {
+        m_errorMessage = QString::fromStdString(res.error.empty() ? "Failed to load HDR environment map." : res.error);
+        emit errorChanged();
+        return;
+    }
+
+    {
+        QMutexLocker lock(&m_mutex);
+        m_activeEnv = res.env;
+        m_envRevision++;
+    }
+    m_statusMessage = QString("Loaded HDR environment: %1 (%2×%3)")
+        .arg(QString::fromStdString(res.env->fileName))
+        .arg(res.env->width)
+        .arg(res.env->height);
+    emit lightingChanged();
+    emit statusChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::clearEnvironmentHdr() {
+    bool hadEnv = false;
+    {
+        QMutexLocker lock(&m_mutex);
+        if (m_activeEnv) {
+            m_activeEnv.reset();
+            m_envRevision++;
+            hadEnv = true;
+        }
+    }
+    m_showSkybox = false;
+    if (hadEnv) {
+        m_statusMessage = QStringLiteral("HDR environment cleared.");
+        emit statusChanged();
+    }
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+bool ViewerController::hasEnvironment() const {
+    QMutexLocker lock(&m_mutex);
+    return m_activeEnv != nullptr;
+}
+
+QString ViewerController::environmentName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_activeEnv ? QString::fromStdString(m_activeEnv->fileName) : QStringLiteral("Studio Rig");
+}
+
+void ViewerController::setEnvIntensity(double intensity) {
+    const double clamped = std::clamp(intensity, 0.0, 3.0);
+    if (std::abs(m_envIntensity - clamped) < 1e-4) return;
+    m_envIntensity = clamped;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setEnvRotation(double deg) {
+    const double clamped = std::clamp(deg, 0.0, 360.0);
+    if (std::abs(m_envRotation - clamped) < 1e-3) return;
+    m_envRotation = clamped;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setShowSkybox(bool show) {
+    if (m_showSkybox == show) return;
+    m_showSkybox = show;
+    emit lightingChanged();
+    emit requestViewportUpdate();
+}
+
 void ViewerController::setBackgroundPreset(int preset) {
     const int clamped = std::clamp(preset, 0, 3);
     if (m_backgroundPreset == clamped) return;
@@ -743,4 +867,9 @@ pv::OrbitCamera ViewerController::cameraSnapshot() const {
 std::shared_ptr<pv::SceneModel> ViewerController::activeModelShared() const {
     QMutexLocker lock(&m_mutex);
     return m_activeModel;
+}
+
+std::shared_ptr<pv::EnvironmentMap> ViewerController::activeEnvironmentShared() const {
+    QMutexLocker lock(&m_mutex);
+    return m_activeEnv;
 }

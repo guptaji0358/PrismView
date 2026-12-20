@@ -1,6 +1,7 @@
 #include "CoreBridge.h"
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
+#include "Renderer.h"
 #include "ViewerController.h"
 
 #include <QSettings>
@@ -462,6 +463,43 @@ static void testPhase1SettingsAndHelpers() {
     fs::remove(iniPath);
 }
 
+static void testPhase2LightingAndHdr() {
+    std::cout << "Running testPhase2LightingAndHdr...\n";
+    const auto neutral = pv::evaluateLightingRig(pv::LightingPreset::Neutral, 35.0f, 48.0f);
+    const auto rim = pv::evaluateLightingRig(pv::LightingPreset::Rim, 35.0f, 48.0f);
+    const auto hardKey = pv::evaluateLightingRig(pv::LightingPreset::HardKey, -60.0f, 30.0f);
+
+    CHECK(std::fabs(neutral.keyDir.length() - 1.0f) < 1e-4f, "Neutral keyDir normalized");
+    CHECK(std::fabs(rim.rimDir.length() - 1.0f) < 1e-4f, "Rim rimDir normalized");
+    CHECK(std::fabs(hardKey.fillDir.length() - 1.0f) < 1e-4f, "HardKey fillDir normalized");
+    CHECK(rim.rimColor.z > neutral.rimColor.z, "Rim preset boosts rim light");
+    CHECK(hardKey.keyColor.x > neutral.keyColor.x, "HardKey preset boosts key light");
+
+    // Synthetic 4x2 uncompressed Radiance RGBE .hdr file (all pixels valid positive HDR)
+    std::string hdr = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 4\n";
+    for (int i = 0; i < 8; ++i) {
+        // RGBE = (128, 128, 128, 128) => linear ~0.5
+        hdr.push_back(static_cast<char>(128));
+        hdr.push_back(static_cast<char>(128));
+        hdr.push_back(static_cast<char>(128));
+        hdr.push_back(static_cast<char>(128));
+    }
+    const fs::path hdrPath = makeTempFile("env.hdr", hdr);
+    const auto okHdr = pv::ModelLoader::loadHdrEnvironment(hdrPath.u8string());
+    fs::remove(hdrPath);
+    CHECK(okHdr.ok && okHdr.env != nullptr, "Synthetic HDR environment loads via stbi_loadf");
+    if (okHdr.env) {
+        CHECK(okHdr.env->width == 4 && okHdr.env->height == 2, "HDR dimensions preserved");
+        CHECK(okHdr.env->rgbaPixels.size() == 32, "HDR RGBA float buffer allocated");
+        CHECK(okHdr.env->rgbaPixels[0] > 0.25f && okHdr.env->rgbaPixels[0] < 1.0f, "HDR pixel value decoded");
+    }
+
+    const fs::path badHdrPath = makeTempFile("bad.hdr", "not an hdr image");
+    const auto badHdr = pv::ModelLoader::loadHdrEnvironment(badHdrPath.u8string());
+    fs::remove(badHdrPath);
+    CHECK(!badHdr.ok, "Invalid HDR fails cleanly");
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -474,6 +512,7 @@ int main(int argc, char* argv[]) {
     testGltfSkinAndEmissiveStrength();
     testNodeVisibilityWalksAncestors();
     testPhase1SettingsAndHelpers();
+    testPhase2LightingAndHdr();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";

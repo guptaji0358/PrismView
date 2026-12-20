@@ -64,6 +64,7 @@ Item {
         "view_top":   { d: ["M12 19V5", "M7 10l5-5 5 5"], fill: false },
         "view_bottom":{ d: ["M12 5v14", "M7 14l5 5 5-5"], fill: false },
         "clip":       { d: ["M4 4.5h16v15H4z", "M8 4.5v15", "M16 4.5v15", "M10.5 9.5 14.5 12l-4 2.5z"], fill: false },
+        "channels":   { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 3v18", "M12 8h8", "M12 14h8"], fill: false },
         "none":       { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M5.6 5.6l12.8 12.8"], fill: false }
     })
 

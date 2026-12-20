@@ -68,6 +68,13 @@ ApplicationWindow {
         onAccepted: viewer.saveScreenshot(selectedFile.toString(), window.captureTransparentBg)
     }
 
+    FileDialog {
+        id: openHdrDialog
+        title: "Load HDR Environment Map"
+        nameFilters: ["Radiance HDR (*.hdr)", "All Files (*.*)"]
+        onAccepted: viewer.loadEnvironmentHdr(selectedFile.toString())
+    }
+
     // Outer frameless shell with subtle crisp border
     Rectangle {
         id: shell
@@ -262,6 +269,17 @@ ApplicationWindow {
                             onClicked: spinPopup.visible ? spinPopup.close() : spinPopup.open()
                         }
 
+                        StudioButton {
+                            id: lightBtn
+                            text: "Light"
+                            iconName: "sun"
+                            pill: true
+                            implicitHeight: 26
+                            checked: lightingPopup.visible || viewer.hasEnvironment
+                            tip: "Lighting rig, exposure, ground shadow & HDR environment"
+                            onClicked: lightingPopup.visible ? lightingPopup.close() : lightingPopup.open()
+                        }
+
                         Rectangle { width: 1; height: 18; color: Theme.border; Layout.leftMargin: 2; Layout.rightMargin: 2 }
 
                         StudioButton {
@@ -378,6 +396,172 @@ ApplicationWindow {
                             to: 120
                             value: viewer.turntableSpeed
                             onMoved: viewer.turntableSpeed = value
+                        }
+                    }
+                }
+
+                // Lighting & HDR Environment popover
+                Popup {
+                    id: lightingPopup
+                    parent: lightBtn
+                    x: 0
+                    y: lightBtn.height + 10
+                    width: 280
+                    padding: 12
+
+                    background: FloatingPanel {
+                        color: Theme.surface
+                        border.color: Theme.borderStrong
+                    }
+
+                    contentItem: ColumnLayout {
+                        spacing: 8
+
+                        Text {
+                            text: "LIGHTING RIG"
+                            color: Theme.textMuted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sizeMicro
+                            font.weight: Font.Bold
+                            font.letterSpacing: 1.1
+                        }
+
+                        StudioComboBox {
+                            Layout.fillWidth: true
+                            implicitHeight: 26
+                            iconName: "sun"
+                            model: ["Neutral Studio", "Dramatic Rim", "Hard Key"]
+                            currentIndex: viewer.lightingPreset
+                            onActivated: (idx) => viewer.lightingPreset = idx
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Exposure"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
+                            Text {
+                                text: (viewer.exposure >= 0 ? "+" : "") + viewer.exposure.toFixed(2) + " EV"
+                                color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall
+                            }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            from: -2.5; to: 2.5; value: viewer.exposure
+                            onMoved: viewer.exposure = value
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Key Azimuth"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
+                            Text { text: Math.round(viewer.lightAzimuth) + "°"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            from: -180; to: 180; value: viewer.lightAzimuth
+                            onMoved: viewer.lightAzimuth = value
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Key Elevation"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
+                            Text { text: Math.round(viewer.lightElevation) + "°"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            from: 5; to: 85; value: viewer.lightElevation
+                            onMoved: viewer.lightElevation = value
+                        }
+
+                        StudioButton {
+                            Layout.fillWidth: true
+                            text: viewer.showGroundShadow ? "Ground Shadow: On" : "Ground Shadow: Off"
+                            variant: viewer.showGroundShadow ? "surface" : "ghost"
+                            checked: viewer.showGroundShadow
+                            pill: true
+                            implicitHeight: 26
+                            onClicked: viewer.showGroundShadow = !viewer.showGroundShadow
+                        }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; Layout.topMargin: 2; Layout.bottomMargin: 2 }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "HDR ENVIRONMENT"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeMicro
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.1
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: viewer.environmentName
+                                color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim
+                                font.family: Theme.fontMono
+                                font.pixelSize: 9
+                                elide: Text.ElideMiddle
+                                Layout.maximumWidth: 120
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            StudioButton {
+                                Layout.fillWidth: true
+                                text: "Load .hdr…"
+                                iconName: "open"
+                                variant: "surface"
+                                pill: true
+                                implicitHeight: 26
+                                onClicked: {
+                                    lightingPopup.close()
+                                    openHdrDialog.open()
+                                }
+                            }
+                            StudioButton {
+                                text: "Clear"
+                                variant: "ghost"
+                                pill: true
+                                implicitHeight: 26
+                                enabled: viewer.hasEnvironment
+                                onClicked: viewer.clearEnvironmentHdr()
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Intensity"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
+                            Text { text: viewer.envIntensity.toFixed(2) + "×"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            enabled: viewer.hasEnvironment
+                            from: 0.0; to: 3.0; value: viewer.envIntensity
+                            onMoved: viewer.envIntensity = value
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Rotation"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
+                            Text { text: Math.round(viewer.envRotation) + "°"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            enabled: viewer.hasEnvironment
+                            from: 0; to: 360; value: viewer.envRotation
+                            onMoved: viewer.envRotation = value
+                        }
+
+                        StudioButton {
+                            Layout.fillWidth: true
+                            text: viewer.showSkybox ? "Skybox Backdrop: On" : "Skybox Backdrop: Off"
+                            variant: viewer.showSkybox ? "surface" : "ghost"
+                            checked: viewer.showSkybox
+                            enabled: viewer.hasEnvironment
+                            pill: true
+                            implicitHeight: 26
+                            onClicked: viewer.showSkybox = !viewer.showSkybox
                         }
                     }
                 }

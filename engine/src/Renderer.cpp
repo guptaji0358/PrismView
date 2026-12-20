@@ -75,11 +75,37 @@ uniform int uHasMetalRoughTex;
 uniform sampler2D uMetalRoughTex;
 
 uniform int uShadingMode; // 0 = MaterialPreview, 1 = Solid, 2 = Wireframe, 3 = WireframeOverlay
+uniform int uDebugMode;   // 0 = None, 1 = Normals, 2 = Roughness, 3 = Metallic, 4 = UV Checker
 uniform vec4 uWireOverlayColor;
 uniform int uAlphaMode;   // glTF alphaMode: 0 = Opaque, 1 = Mask, 2 = Blend
 uniform float uAlphaCutoff;
 
+// Lighting rig + exposure
+uniform float uExposureEv;
+uniform vec3 uKeyDir;
+uniform vec3 uKeyColor;
+uniform vec3 uFillDir;
+uniform vec3 uFillColor;
+uniform vec3 uRimDir;
+uniform vec3 uRimColor;
+uniform vec3 uSkyColor;
+uniform vec3 uGroundColor;
+uniform float uAmbientScale;
+
+// Optional equirectangular HDR environment map
+uniform int uHasEnvMap;
+uniform sampler2D uEnvTex;
+uniform float uEnvIntensity;
+uniform float uEnvRotRad;
+uniform float uEnvMaxLod;
+
 const float PI = 3.14159265359;
+
+vec2 dirToEquirectUv(vec3 d, float rotRad) {
+    float phi = atan(d.z, d.x) + rotRad;
+    float theta = asin(clamp(d.y, -1.0, 1.0));
+    return vec2(phi * 0.15915494 + 0.5, 0.5 - theta * 0.31830989);
+}
 
 // Cotangent-frame normal mapping. P must be the fragment's WORLD position so that
 // dFdx/dFdy yield the surface-space derivatives needed for the TBN basis.
@@ -152,15 +178,14 @@ void main() {
     vec3 V = normalize(uCamPos - vWorldPos);
 
     if (uShadingMode == 1) {
-        // Clean clay/solid shading for inspection
-        vec3 keyDir = normalize(vec3(0.55, 0.80, 0.65));
-        vec3 fillDir = normalize(vec3(-0.65, 0.25, -0.50));
-        float keyDiff = max(dot(N, keyDir), 0.0);
-        float fillDiff = max(dot(N, fillDir), 0.0);
+        // Clean clay/solid shading for inspection using the active key/fill rig
+        float keyDiff = max(dot(N, uKeyDir), 0.0);
+        float fillDiff = max(dot(N, uFillDir), 0.0);
         float hemi = N.y * 0.5 + 0.5;
         vec3 base = vec3(0.68, 0.72, 0.78);
-        vec3 color = base * (mix(0.20, 0.36, hemi) + keyDiff * 0.68 + fillDiff * 0.28);
-        FragColor = vec4(color, 1.0);
+        vec3 color = base * (mix(0.20, 0.36, hemi) * uAmbientScale + keyDiff * 0.68 + fillDiff * 0.28);
+        color *= exp2(uExposureEv);
+        FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
         return;
     }
 
@@ -182,24 +207,60 @@ void main() {
         N = perturbNormal(N, vWorldPos, vUv);
     }
 
+    // Read-only debug inspection channels
+    if (uDebugMode == 1) {
+        FragColor = vec4(N * 0.5 + 0.5, 1.0);
+        return;
+    } else if (uDebugMode == 2) {
+        FragColor = vec4(vec3(roughness), 1.0);
+        return;
+    } else if (uDebugMode == 3) {
+        FragColor = vec4(vec3(metallic), 1.0);
+        return;
+    } else if (uDebugMode == 4) {
+        vec2 tiled = vUv * 16.0;
+        vec2 cell = floor(tiled);
+        vec2 f = fract(tiled);
+        float checker = mod(cell.x + cell.y, 2.0);
+        vec3 cA = mix(vec3(0.16, 0.18, 0.22), vec3(0.28, 0.42, 0.68), clamp(fract(vUv.x), 0.0, 1.0) * 0.5);
+        vec3 cB = mix(vec3(0.84, 0.86, 0.90), vec3(0.95, 0.72, 0.48), clamp(fract(vUv.y), 0.0, 1.0) * 0.4);
+        vec3 col = mix(cA, cB, checker);
+        float line = (f.x < 0.06 || f.y < 0.06) ? 1.0 : 0.0;
+        col = mix(col, vec3(0.10, 0.12, 0.16), line * 0.45);
+        FragColor = vec4(col, 1.0);
+        return;
+    }
+
     vec3 albedo = pow(max(baseSample.rgb, vec3(0.0)), vec3(1.0));
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
 
     vec3 Lo = vec3(0.0);
-    // 3-point studio lighting rig
-    Lo += evalDirLight(N, V, normalize(vec3(0.60, 0.85, 0.70)), vec3(2.6, 2.55, 2.45), albedo, metallic, roughness, F0);
-    Lo += evalDirLight(N, V, normalize(vec3(-0.75, 0.35, -0.45)), vec3(0.95, 1.05, 1.25), albedo, metallic, roughness, F0);
-    Lo += evalDirLight(N, V, normalize(vec3(0.0, 0.45, -0.90)), vec3(0.85, 0.90, 1.0), albedo, metallic, roughness, F0);
+    // 3-point studio lighting rig (driven by lighting preset + azimuth/elevation)
+    Lo += evalDirLight(N, V, uKeyDir, uKeyColor, albedo, metallic, roughness, F0);
+    Lo += evalDirLight(N, V, uFillDir, uFillColor, albedo, metallic, roughness, F0);
+    Lo += evalDirLight(N, V, uRimDir, uRimColor, albedo, metallic, roughness, F0);
 
-    // Hemisphere environment ambient + subtle fresnel sheen
-    float hemi = N.y * 0.5 + 0.5;
-    vec3 skyCol = vec3(0.30, 0.36, 0.46);
-    vec3 groundCol = vec3(0.11, 0.11, 0.13);
-    vec3 envAmbient = mix(groundCol, skyCol, hemi) * albedo * (1.0 - metallic * 0.55);
-    float fresnelRim = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-    vec3 envSpec = mix(groundCol, skyCol * 1.4, hemi) * fresnelRim * (1.0 - roughness * 0.75) * mix(0.15, 0.65, metallic);
+    vec3 envAmbient;
+    vec3 envSpec;
+    if (uHasEnvMap != 0) {
+        vec2 diffUv = dirToEquirectUv(N, uEnvRotRad);
+        vec3 irradiance = textureLod(uEnvTex, diffUv, max(uEnvMaxLod - 1.5, 0.0)).rgb;
+        vec3 R = reflect(-V, N);
+        vec2 specUv = dirToEquirectUv(R, uEnvRotRad);
+        vec3 prefiltered = textureLod(uEnvTex, specUv, roughness * uEnvMaxLod).rgb;
+        vec3 F = fresnelSchlick(max(dot(N, V), 0.0), F0);
+        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+        envAmbient = kD * irradiance * albedo * (0.65 * uEnvIntensity);
+        envSpec = prefiltered * F * (1.0 - roughness * 0.65) * uEnvIntensity;
+    } else {
+        // Hemisphere environment ambient + subtle fresnel sheen
+        float hemi = N.y * 0.5 + 0.5;
+        envAmbient = mix(uGroundColor, uSkyColor, hemi) * albedo * (1.0 - metallic * 0.55) * uAmbientScale;
+        float fresnelRim = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        envSpec = mix(uGroundColor, uSkyColor * 1.4, hemi) * fresnelRim * (1.0 - roughness * 0.75) * mix(0.15, 0.65, metallic) * uAmbientScale;
+    }
 
-    vec3 color = envAmbient + envSpec + Lo + uEmissiveFactor;
+    vec3 color = (envAmbient + envSpec + Lo + uEmissiveFactor) * exp2(uExposureEv);
     // ACES-inspired filmic tonemapping + sRGB gamma
     color = color / (color + vec3(1.0));
     color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -240,6 +301,93 @@ void main() {
 }
 )";
 
+const char* kShadowVertexShader = R"(
+#version 330 core
+layout(location = 0) in vec2 aPos;
+uniform mat4 uViewProj;
+uniform vec3 uPlaneCenter;
+uniform vec2 uPlaneHalfSize;
+out vec2 vLocalPos;
+
+void main() {
+    vLocalPos = aPos * uPlaneHalfSize;
+    vec3 worldPos = uPlaneCenter + vec3(vLocalPos.x, 0.0, vLocalPos.y);
+    gl_Position = uViewProj * vec4(worldPos, 1.0);
+}
+)";
+
+const char* kShadowFragmentShader = R"(
+#version 330 core
+in vec2 vLocalPos;
+out vec4 FragColor;
+
+uniform vec2 uFootprint;
+uniform vec2 uKeyOffset;
+uniform float uOpacity;
+uniform vec3 uShadowColor;
+
+void main() {
+    vec2 f = max(uFootprint, vec2(0.15));
+    float dContact = length(vLocalPos / (f * 1.15));
+    float contact = exp(-dContact * dContact * 2.6);
+
+    float dCast = length((vLocalPos - uKeyOffset) / (f * 1.55));
+    float castSoft = exp(-dCast * dCast * 1.7) * 0.65;
+
+    float alpha = clamp((contact * 0.78 + castSoft * 0.55) * uOpacity, 0.0, 0.72);
+    if (alpha < 0.004) discard;
+    FragColor = vec4(uShadowColor, alpha);
+}
+)";
+
+const char* kSkyboxVertexShader = R"(
+#version 330 core
+out vec2 vNdc;
+void main() {
+    vec2 pos = vec2((gl_VertexID == 1) ? 3.0 : -1.0,
+                    (gl_VertexID == 2) ? 3.0 : -1.0);
+    vNdc = pos;
+    gl_Position = vec4(pos, 0.9999, 1.0);
+}
+)";
+
+const char* kSkyboxFragmentShader = R"(
+#version 330 core
+in vec2 vNdc;
+out vec4 FragColor;
+
+uniform sampler2D uEnvTex;
+uniform vec3 uCamRight;
+uniform vec3 uCamUp;
+uniform vec3 uCamForward;
+uniform float uTanHalfFov;
+uniform float uAspect;
+uniform float uEnvRotRad;
+uniform float uEnvIntensity;
+uniform float uExposureEv;
+
+vec2 dirToEquirectUv(vec3 d, float rotRad) {
+    float phi = atan(d.z, d.x) + rotRad;
+    float theta = asin(clamp(d.y, -1.0, 1.0));
+    return vec2(phi * 0.15915494 + 0.5, 0.5 - theta * 0.31830989);
+}
+
+void main() {
+    vec3 dir = normalize(uCamForward + uCamRight * (vNdc.x * uAspect * uTanHalfFov) + uCamUp * (vNdc.y * uTanHalfFov));
+    vec3 hdr = textureLod(uEnvTex, dirToEquirectUv(dir, uEnvRotRad), 0.0).rgb * uEnvIntensity * exp2(uExposureEv);
+    vec3 mapped = hdr / (hdr + vec3(1.0));
+    mapped = pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2));
+    FragColor = vec4(mapped, 1.0);
+}
+)";
+
+Vec3 dirFromAzEl(float azDeg, float elDeg) {
+    const float az = degToRad(azDeg);
+    const float el = degToRad(std::clamp(elDeg, 5.0f, 85.0f));
+    const float cosE = std::cos(el);
+    return Vec3{cosE * std::sin(az), std::sin(el), cosE * std::cos(az)}.normalized();
+}
+
 QMatrix4x4 toQMatrix(const Mat4& m) {
     QMatrix4x4 q;
     std::copy(m.m, m.m + 16, q.data());
@@ -247,6 +395,42 @@ QMatrix4x4 toQMatrix(const Mat4& m) {
 }
 
 } // namespace
+
+LightingRig evaluateLightingRig(LightingPreset preset, float azimuthDeg, float elevationDeg) {
+    LightingRig rig;
+    rig.keyDir = dirFromAzEl(azimuthDeg, elevationDeg);
+    rig.fillDir = dirFromAzEl(azimuthDeg - 130.0f, std::clamp(elevationDeg * 0.45f, 12.0f, 45.0f));
+    rig.rimDir = dirFromAzEl(azimuthDeg + 175.0f, std::clamp(elevationDeg * 0.60f, 15.0f, 55.0f));
+
+    switch (preset) {
+        case LightingPreset::Rim:
+            rig.keyColor = {1.35f, 1.32f, 1.30f};
+            rig.fillColor = {0.42f, 0.48f, 0.62f};
+            rig.rimColor = {3.20f, 3.55f, 4.10f};
+            rig.skyColor = {0.18f, 0.24f, 0.34f};
+            rig.groundColor = {0.07f, 0.07f, 0.09f};
+            rig.ambientScale = 0.72f;
+            break;
+        case LightingPreset::HardKey:
+            rig.keyColor = {4.10f, 3.90f, 3.60f};
+            rig.fillColor = {0.28f, 0.34f, 0.42f};
+            rig.rimColor = {0.48f, 0.52f, 0.60f};
+            rig.skyColor = {0.16f, 0.20f, 0.26f};
+            rig.groundColor = {0.06f, 0.06f, 0.07f};
+            rig.ambientScale = 0.55f;
+            break;
+        case LightingPreset::Neutral:
+        default:
+            rig.keyColor = {2.60f, 2.55f, 2.45f};
+            rig.fillColor = {0.95f, 1.05f, 1.25f};
+            rig.rimColor = {0.85f, 0.90f, 1.00f};
+            rig.skyColor = {0.30f, 0.36f, 0.46f};
+            rig.groundColor = {0.11f, 0.11f, 0.13f};
+            rig.ambientScale = 1.0f;
+            break;
+    }
+    return rig;
+}
 
 Renderer::~Renderer() {
     shutdown();
@@ -261,6 +445,7 @@ bool Renderer::initialize() {
         return false;
     }
     buildGridAndAxes();
+    buildAuxGeometry();
     m_initialized = true;
     return true;
 }
@@ -268,12 +453,18 @@ bool Renderer::initialize() {
 void Renderer::shutdown() {
     if (!m_initialized) return;
     releaseScene();
+    releaseEnvironment();
     if (m_gridVbo) { glDeleteBuffers(1, &m_gridVbo); m_gridVbo = 0; }
     if (m_gridVao) { glDeleteVertexArrays(1, &m_gridVao); m_gridVao = 0; }
     if (m_axesVbo) { glDeleteBuffers(1, &m_axesVbo); m_axesVbo = 0; }
     if (m_axesVao) { glDeleteVertexArrays(1, &m_axesVao); m_axesVao = 0; }
+    if (m_quadVbo) { glDeleteBuffers(1, &m_quadVbo); m_quadVbo = 0; }
+    if (m_quadVao) { glDeleteVertexArrays(1, &m_quadVao); m_quadVao = 0; }
+    if (m_emptyVao) { glDeleteVertexArrays(1, &m_emptyVao); m_emptyVao = 0; }
     m_pbrShader.reset();
     m_lineShader.reset();
+    m_shadowShader.reset();
+    m_skyboxShader.reset();
     m_initialized = false;
 }
 
@@ -307,7 +498,140 @@ bool Renderer::buildShaders() {
         qWarning() << "Line shader link failed:" << m_lineShader->log();
         return false;
     }
+
+    m_shadowShader = std::make_unique<QOpenGLShaderProgram>();
+    if (!m_shadowShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kShadowVertexShader) ||
+        !m_shadowShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kShadowFragmentShader) ||
+        !m_shadowShader->link()) {
+        qWarning() << "Shadow shader failed:" << m_shadowShader->log();
+        return false;
+    }
+
+    m_skyboxShader = std::make_unique<QOpenGLShaderProgram>();
+    if (!m_skyboxShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kSkyboxVertexShader) ||
+        !m_skyboxShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kSkyboxFragmentShader) ||
+        !m_skyboxShader->link()) {
+        qWarning() << "Skybox shader failed:" << m_skyboxShader->log();
+        return false;
+    }
     return true;
+}
+
+void Renderer::buildAuxGeometry() {
+    const float quadVerts[] = {
+        -1.0f, -1.0f,
+         1.0f, -1.0f,
+         1.0f,  1.0f,
+        -1.0f, -1.0f,
+         1.0f,  1.0f,
+        -1.0f,  1.0f
+    };
+    glGenVertexArrays(1, &m_quadVao);
+    glGenBuffers(1, &m_quadVbo);
+    glBindVertexArray(m_quadVao);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quadVbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quadVerts), quadVerts, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
+    glBindVertexArray(0);
+
+    glGenVertexArrays(1, &m_emptyVao);
+}
+
+void Renderer::releaseEnvironment() {
+    if (!m_initialized) {
+        m_envTexture = 0;
+        m_envMaxLod = 0.0f;
+        return;
+    }
+    if (m_envTexture) {
+        glDeleteTextures(1, &m_envTexture);
+        m_envTexture = 0;
+    }
+    m_envMaxLod = 0.0f;
+}
+
+void Renderer::uploadEnvironment(const EnvironmentMap& env) {
+    if (!m_initialized) return;
+    releaseEnvironment();
+    if (env.width <= 0 || env.height <= 0 || env.rgbaPixels.size() < static_cast<size_t>(env.width) * static_cast<size_t>(env.height) * 4) {
+        return;
+    }
+    glGenTextures(1, &m_envTexture);
+    glBindTexture(GL_TEXTURE_2D, m_envTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, env.width, env.height, 0, GL_RGBA, GL_FLOAT, env.rgbaPixels.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    m_envMaxLod = std::floor(std::log2(static_cast<float>(std::max(env.width, env.height))));
+}
+
+void Renderer::renderSkybox(const OrbitCamera& camera, float aspect, float envRotRad, float envIntensity, float exposureEv) {
+    if (!m_skyboxShader || !m_envTexture || !m_emptyVao) return;
+    const Vec3 eye = camera.eyePosition();
+    const Vec3 forward = (camera.target() - eye).normalized();
+    Vec3 right = Vec3::cross(forward, {0.0f, 1.0f, 0.0f});
+    if (right.lengthSquared() < 1e-6f) right = {1.0f, 0.0f, 0.0f};
+    else right = right.normalized();
+    const Vec3 up = Vec3::cross(right, forward).normalized();
+    const float tanHalfFov = std::tan(degToRad(camera.fovDegrees()) * 0.5f);
+
+    glDepthMask(GL_FALSE);
+    glDepthFunc(GL_LEQUAL);
+    m_skyboxShader->bind();
+    m_skyboxShader->setUniformValue("uEnvTex", 3);
+    m_skyboxShader->setUniformValue("uCamRight", QVector3D(right.x, right.y, right.z));
+    m_skyboxShader->setUniformValue("uCamUp", QVector3D(up.x, up.y, up.z));
+    m_skyboxShader->setUniformValue("uCamForward", QVector3D(forward.x, forward.y, forward.z));
+    m_skyboxShader->setUniformValue("uTanHalfFov", tanHalfFov);
+    m_skyboxShader->setUniformValue("uAspect", aspect);
+    m_skyboxShader->setUniformValue("uEnvRotRad", envRotRad);
+    m_skyboxShader->setUniformValue("uEnvIntensity", envIntensity);
+    m_skyboxShader->setUniformValue("uExposureEv", exposureEv);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, m_envTexture);
+    glBindVertexArray(m_emptyVao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    m_skyboxShader->release();
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+}
+
+void Renderer::renderGroundShadow(const Mat4& viewProj, const AABB& bounds, const LightingRig& rig, BackgroundPreset bgPreset) {
+    if (!m_shadowShader || !m_quadVao || !bounds.valid()) return;
+    const Vec3 center = bounds.center();
+    const Vec3 sz = bounds.size();
+    const float footprintX = std::max(sz.x * 0.58f, 0.25f);
+    const float footprintZ = std::max(sz.z * 0.58f, 0.25f);
+    const float planeHalfX = std::max(footprintX * 3.4f, 1.5f);
+    const float planeHalfZ = std::max(footprintZ * 3.4f, 1.5f);
+    const float heightFactor = std::clamp(sz.y * 0.28f, 0.05f, 1.5f);
+    const float denom = std::max(rig.keyDir.y, 0.25f);
+    const float offX = (-rig.keyDir.x / denom) * heightFactor;
+    const float offZ = (-rig.keyDir.z / denom) * heightFactor;
+    const float planeY = bounds.min.y - 0.002f;
+    const float opacity = (bgPreset == BackgroundPreset::LightStudio) ? 0.36f : 0.56f;
+
+    glDepthMask(GL_FALSE);
+    m_shadowShader->bind();
+    m_shadowShader->setUniformValue("uViewProj", toQMatrix(viewProj));
+    m_shadowShader->setUniformValue("uPlaneCenter", QVector3D(center.x, planeY, center.z));
+    m_shadowShader->setUniformValue("uPlaneHalfSize", QVector2D(planeHalfX, planeHalfZ));
+    m_shadowShader->setUniformValue("uFootprint", QVector2D(footprintX, footprintZ));
+    m_shadowShader->setUniformValue("uKeyOffset", QVector2D(offX, offZ));
+    m_shadowShader->setUniformValue("uOpacity", opacity);
+    m_shadowShader->setUniformValue("uShadowColor", QVector3D(0.0f, 0.0f, 0.02f));
+    glBindVertexArray(m_quadVao);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+    m_shadowShader->release();
+    glDepthMask(GL_TRUE);
 }
 
 void Renderer::buildGridAndAxes() {
@@ -467,15 +791,10 @@ void Renderer::render(
     int height,
     const OrbitCamera& camera,
     const SceneModel* model,
-    ShadingMode shadingMode,
-    BackgroundPreset bgPreset,
-    bool showGrid,
-    bool showAxes,
+    const RenderSettings& settings,
     const std::vector<bool>& hiddenNodes,
     int animationIndex,
-    float animationTimeSec,
-    bool wireframeOverlay,
-    bool transparentBg) {
+    float animationTimeSec) {
     if (!m_initialized || width <= 0 || height <= 0) return;
 
     glViewport(0, 0, width, height);
@@ -486,22 +805,30 @@ void Renderer::render(
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-    clearBackground(bgPreset, transparentBg);
+    clearBackground(settings.bgPreset, settings.transparentBg);
 
     const float aspect = static_cast<float>(width) / static_cast<float>(std::max(height, 1));
     const Mat4 view = camera.viewMatrix();
     const Mat4 proj = camera.projectionMatrix(aspect);
-    const QMatrix4x4 viewProj = toQMatrix(Mat4::multiply(proj, view));
+    const Mat4 viewProjMat = Mat4::multiply(proj, view);
+    const QMatrix4x4 viewProj = toQMatrix(viewProjMat);
+    const float envRotRad = degToRad(settings.envRotationDeg);
+    const LightingRig rig = evaluateLightingRig(settings.lightingPreset, settings.lightAzimuthDeg, settings.lightElevationDeg);
+
+    // Optional equirectangular HDR skybox backdrop
+    if (settings.showSkybox && !settings.transparentBg && m_envTexture != 0) {
+        renderSkybox(camera, aspect, envRotRad, settings.envIntensity, settings.exposureEv);
+    }
 
     // Grid & Axes
-    if ((showGrid || showAxes) && m_lineShader) {
+    if ((settings.showGrid || settings.showAxes) && m_lineShader) {
         m_lineShader->bind();
         m_lineShader->setUniformValue("uViewProj", viewProj);
-        if (showGrid && m_gridVao) {
+        if (settings.showGrid && m_gridVao) {
             glBindVertexArray(m_gridVao);
             glDrawArrays(GL_LINES, 0, m_gridVertexCount);
         }
-        if (showAxes && m_axesVao) {
+        if (settings.showAxes && m_axesVao) {
             glBindVertexArray(m_axesVao);
             glDrawArrays(GL_LINES, 0, 6);
         }
@@ -513,22 +840,48 @@ void Renderer::render(
         return;
     }
 
+    // Soft ground contact shadow plane under model bounds
+    if (settings.showGroundShadow && settings.shadingMode != ShadingMode::Wireframe) {
+        renderGroundShadow(viewProjMat, model->bounds, rig, settings.bgPreset);
+    }
+
     const std::vector<Mat4> worldMatrices = model->evaluateNodeWorldMatrices(animationIndex, animationTimeSec);
     const Vec3 eye = camera.eyePosition();
 
-    glPolygonMode(GL_FRONT_AND_BACK, (shadingMode == ShadingMode::Wireframe) ? GL_LINE : GL_FILL);
+    glPolygonMode(GL_FRONT_AND_BACK, (settings.shadingMode == ShadingMode::Wireframe) ? GL_LINE : GL_FILL);
 
     m_pbrShader->bind();
     m_pbrShader->setUniformValue("uViewProj", viewProj);
     m_pbrShader->setUniformValue("uCamPos", QVector3D(eye.x, eye.y, eye.z));
-    m_pbrShader->setUniformValue("uShadingMode", static_cast<int>(shadingMode));
-    const QVector4D wireOverlayColor = (shadingMode == ShadingMode::Solid || bgPreset == BackgroundPreset::LightStudio)
+    m_pbrShader->setUniformValue("uShadingMode", static_cast<int>(settings.shadingMode));
+    m_pbrShader->setUniformValue("uDebugMode", static_cast<int>(settings.debugMode));
+    const QVector4D wireOverlayColor = (settings.shadingMode == ShadingMode::Solid || settings.bgPreset == BackgroundPreset::LightStudio)
         ? QVector4D(0.08f, 0.12f, 0.18f, 0.34f)
         : QVector4D(0.75f, 0.87f, 1.0f, 0.28f);
     m_pbrShader->setUniformValue("uWireOverlayColor", wireOverlayColor);
     m_pbrShader->setUniformValue("uBaseColorTex", 0);
     m_pbrShader->setUniformValue("uNormalTex", 1);
     m_pbrShader->setUniformValue("uMetalRoughTex", 2);
+    m_pbrShader->setUniformValue("uEnvTex", 3);
+    m_pbrShader->setUniformValue("uHasEnvMap", (m_envTexture != 0) ? 1 : 0);
+    m_pbrShader->setUniformValue("uEnvIntensity", settings.envIntensity);
+    m_pbrShader->setUniformValue("uEnvRotRad", envRotRad);
+    m_pbrShader->setUniformValue("uEnvMaxLod", m_envMaxLod);
+    m_pbrShader->setUniformValue("uExposureEv", settings.exposureEv);
+    m_pbrShader->setUniformValue("uKeyDir", QVector3D(rig.keyDir.x, rig.keyDir.y, rig.keyDir.z));
+    m_pbrShader->setUniformValue("uKeyColor", QVector3D(rig.keyColor.x, rig.keyColor.y, rig.keyColor.z));
+    m_pbrShader->setUniformValue("uFillDir", QVector3D(rig.fillDir.x, rig.fillDir.y, rig.fillDir.z));
+    m_pbrShader->setUniformValue("uFillColor", QVector3D(rig.fillColor.x, rig.fillColor.y, rig.fillColor.z));
+    m_pbrShader->setUniformValue("uRimDir", QVector3D(rig.rimDir.x, rig.rimDir.y, rig.rimDir.z));
+    m_pbrShader->setUniformValue("uRimColor", QVector3D(rig.rimColor.x, rig.rimColor.y, rig.rimColor.z));
+    m_pbrShader->setUniformValue("uSkyColor", QVector3D(rig.skyColor.x, rig.skyColor.y, rig.skyColor.z));
+    m_pbrShader->setUniformValue("uGroundColor", QVector3D(rig.groundColor.x, rig.groundColor.y, rig.groundColor.z));
+    m_pbrShader->setUniformValue("uAmbientScale", rig.ambientScale);
+
+    if (m_envTexture != 0) {
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, m_envTexture);
+    }
 
     const auto drawMeshes = [&](bool overlayPass) {
         if (overlayPass) {
@@ -614,11 +967,15 @@ void Renderer::render(
     };
 
     drawMeshes(false);
-    if (wireframeOverlay && shadingMode != ShadingMode::Wireframe) {
+    if (settings.wireframeOverlay && settings.shadingMode != ShadingMode::Wireframe) {
         drawMeshes(true);
     }
 
     glBindVertexArray(0);
+    if (m_envTexture != 0) {
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     m_pbrShader->release();

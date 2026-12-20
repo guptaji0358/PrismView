@@ -901,6 +901,46 @@ LoadResult ModelLoader::loadFromFile(const std::string& utf8Path) {
     return {true, std::move(model), {}};
 }
 
+HdrLoadResult ModelLoader::loadHdrEnvironment(const std::string& utf8Path) {
+    if (utf8Path.empty()) {
+        return {false, nullptr, "HDR file path is empty."};
+    }
+    std::vector<uint8_t> bytes;
+    std::string err;
+    if (!readAllBytes(utf8Path, bytes, err)) {
+        return {false, nullptr, err};
+    }
+
+    int w = 0;
+    int h = 0;
+    int comp = 0;
+    stbi_set_flip_vertically_on_load(0);
+    float* raw = stbi_loadf_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h, &comp, 4);
+    if (!raw || w <= 0 || h <= 0) {
+        if (raw) stbi_image_free(raw);
+        const char* reason = stbi_failure_reason();
+        return {false, nullptr, std::string("Failed to decode HDR environment image: ") + (reason ? reason : "invalid format")};
+    }
+
+    auto env = std::make_shared<EnvironmentMap>();
+    env->filePath = utf8Path;
+    env->fileName = fileNameUtf8(utf8Path);
+    env->width = w;
+    env->height = h;
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+    env->rgbaPixels.resize(count);
+    for (size_t i = 0; i < count; ++i) {
+        float v = raw[i];
+        if (!std::isfinite(v) || v < 0.0f) v = 0.0f;
+        env->rgbaPixels[i] = std::min(v, 64.0f); // Guard against extreme HDR fireflies
+    }
+    for (size_t i = 3; i < count; i += 4) {
+        env->rgbaPixels[i] = 1.0f;
+    }
+    stbi_image_free(raw);
+    return {true, std::move(env), {}};
+}
+
 std::unique_ptr<SceneModel> ModelLoader::createProceduralTestCube() {
     auto model = std::make_unique<SceneModel>();
     model->fileName = "Reference Cube";

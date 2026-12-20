@@ -187,6 +187,16 @@ FloatingPanel {
                 }
             }
 
+            SectionHeader { title: "DISPLAY CHANNELS"; iconName: "channels" }
+            StudioComboBox {
+                Layout.fillWidth: true
+                implicitHeight: 26
+                iconName: "channels"
+                model: ["Standard Shading", "Normals", "Roughness", "Metallic", "UV Checker"]
+                currentIndex: viewer.debugMode
+                onActivated: (idx) => viewer.debugMode = idx
+            }
+
             SectionHeader { title: "ASSET"; iconName: "file" }
             PropRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "—" }
             PropRow { label: "Format"; value: viewer.formatLabel; mono: true }

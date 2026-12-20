@@ -41,11 +41,20 @@ public:
             return;
         }
         m_camera = ctrl->cameraSnapshot();
-        m_shadingMode = static_cast<pv::ShadingMode>(ctrl->shadingMode());
-        m_bgPreset = static_cast<pv::BackgroundPreset>(ctrl->backgroundPreset());
-        m_showGrid = ctrl->showGrid();
-        m_showAxes = ctrl->showAxes();
-        m_wireframeOverlay = ctrl->wireframeOverlay();
+        m_settings.shadingMode = static_cast<pv::ShadingMode>(ctrl->shadingMode());
+        m_settings.bgPreset = static_cast<pv::BackgroundPreset>(ctrl->backgroundPreset());
+        m_settings.debugMode = static_cast<pv::DebugMode>(ctrl->debugMode());
+        m_settings.lightingPreset = static_cast<pv::LightingPreset>(ctrl->lightingPreset());
+        m_settings.exposureEv = static_cast<float>(ctrl->exposure());
+        m_settings.lightAzimuthDeg = static_cast<float>(ctrl->lightAzimuth());
+        m_settings.lightElevationDeg = static_cast<float>(ctrl->lightElevation());
+        m_settings.showGrid = ctrl->showGrid();
+        m_settings.showAxes = ctrl->showAxes();
+        m_settings.wireframeOverlay = ctrl->wireframeOverlay();
+        m_settings.showGroundShadow = ctrl->showGroundShadow();
+        m_settings.envIntensity = static_cast<float>(ctrl->envIntensity());
+        m_settings.envRotationDeg = static_cast<float>(ctrl->envRotation());
+        m_settings.showSkybox = ctrl->showSkybox();
         m_hiddenNodes = ctrl->hiddenNodeMask();
         m_animationIndex = ctrl->currentAnimationIndex();
         m_animationTime = ctrl->animationTime();
@@ -60,6 +69,13 @@ public:
             m_syncedRevision = sceneRev;
             m_pendingScene = ctrl->activeModelShared();
             m_sceneDirty = true;
+        }
+
+        const uint64_t envRev = ctrl->environmentRevision();
+        if (envRev != m_syncedEnvRevision) {
+            m_syncedEnvRevision = envRev;
+            m_pendingEnv = ctrl->activeEnvironmentShared();
+            m_envDirty = true;
         }
         m_hasModel = (m_pendingScene != nullptr);
     }
@@ -79,22 +95,28 @@ public:
             m_sceneDirty = false;
         }
 
+        if (m_envDirty) {
+            if (m_pendingEnv) {
+                m_renderer.uploadEnvironment(*m_pendingEnv);
+            } else {
+                m_renderer.releaseEnvironment();
+            }
+            m_envDirty = false;
+        }
+
         const QSize sz = framebufferObject()->size();
         const auto drawFrame = [&](bool transparentBg) {
+            pv::RenderSettings s = m_settings;
+            s.transparentBg = transparentBg;
             m_renderer.render(
                 sz.width(),
                 sz.height(),
                 m_camera,
                 m_pendingScene.get(),
-                m_shadingMode,
-                m_bgPreset,
-                m_showGrid,
-                m_showAxes,
+                s,
                 m_hiddenNodes,
                 m_animationIndex,
-                m_animationTime,
-                m_wireframeOverlay,
-                transparentBg);
+                m_animationTime);
         };
 
         if (m_pendingCapture.pending) {
@@ -130,16 +152,15 @@ private:
     QPointer<ViewportItem> m_item;
     bool m_initialized = false;
     bool m_sceneDirty = false;
+    bool m_envDirty = false;
     bool m_hasModel = false;
     uint64_t m_syncedRevision = 0;
+    uint64_t m_syncedEnvRevision = 0;
 
     std::shared_ptr<pv::SceneModel> m_pendingScene;
+    std::shared_ptr<pv::EnvironmentMap> m_pendingEnv;
     pv::OrbitCamera m_camera;
-    pv::ShadingMode m_shadingMode = pv::ShadingMode::MaterialPreview;
-    pv::BackgroundPreset m_bgPreset = pv::BackgroundPreset::DarkStudio;
-    bool m_showGrid = true;
-    bool m_showAxes = true;
-    bool m_wireframeOverlay = false;
+    pv::RenderSettings m_settings;
     std::vector<bool> m_hiddenNodes;
     int m_animationIndex = 0;
     float m_animationTime = 0.0f;

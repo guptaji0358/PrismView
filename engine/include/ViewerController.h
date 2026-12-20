@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModelLoader.h"
 #include "OrbitCamera.h"
 #include "SceneData.h"
 
@@ -44,6 +45,17 @@ class ViewerController : public QObject {
     // Viewport & rendering settings
     Q_PROPERTY(int shadingMode READ shadingMode WRITE setShadingMode NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool wireframeOverlay READ wireframeOverlay WRITE setWireframeOverlay NOTIFY viewSettingsChanged)
+    Q_PROPERTY(int debugMode READ debugMode WRITE setDebugMode NOTIFY viewSettingsChanged)
+    Q_PROPERTY(int lightingPreset READ lightingPreset WRITE setLightingPreset NOTIFY lightingChanged)
+    Q_PROPERTY(double exposure READ exposure WRITE setExposure NOTIFY lightingChanged)
+    Q_PROPERTY(double lightAzimuth READ lightAzimuth WRITE setLightAzimuth NOTIFY lightingChanged)
+    Q_PROPERTY(double lightElevation READ lightElevation WRITE setLightElevation NOTIFY lightingChanged)
+    Q_PROPERTY(bool showGroundShadow READ showGroundShadow WRITE setShowGroundShadow NOTIFY viewSettingsChanged)
+    Q_PROPERTY(bool hasEnvironment READ hasEnvironment NOTIFY lightingChanged)
+    Q_PROPERTY(QString environmentName READ environmentName NOTIFY lightingChanged)
+    Q_PROPERTY(double envIntensity READ envIntensity WRITE setEnvIntensity NOTIFY lightingChanged)
+    Q_PROPERTY(double envRotation READ envRotation WRITE setEnvRotation NOTIFY lightingChanged)
+    Q_PROPERTY(bool showSkybox READ showSkybox WRITE setShowSkybox NOTIFY lightingChanged)
     Q_PROPERTY(int backgroundPreset READ backgroundPreset WRITE setBackgroundPreset NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool showAxes READ showAxes WRITE setShowAxes NOTIFY viewSettingsChanged)
@@ -100,6 +112,10 @@ public:
     Q_INVOKABLE void copyScreenshotToClipboard(bool transparentBg);
     void handleCapturedImage(const QImage& img, const QString& savePath, bool copyToClipboard);
 
+    // HDR environment lighting (read-only)
+    Q_INVOKABLE void loadEnvironmentHdr(const QString& filePathOrUrl);
+    Q_INVOKABLE void clearEnvironmentHdr();
+
     // Camera controls
     Q_INVOKABLE void orbit(float deltaX, float deltaY);
     Q_INVOKABLE void pan(float deltaX, float deltaY, float viewportHeight);
@@ -144,6 +160,26 @@ public:
     void setShadingMode(int mode);
     bool wireframeOverlay() const { return m_wireframeOverlay; }
     void setWireframeOverlay(bool enabled);
+    int debugMode() const { return m_debugMode; }
+    void setDebugMode(int mode);
+    int lightingPreset() const { return m_lightingPreset; }
+    void setLightingPreset(int preset);
+    double exposure() const { return m_exposure; }
+    void setExposure(double ev);
+    double lightAzimuth() const { return m_lightAzimuth; }
+    void setLightAzimuth(double deg);
+    double lightElevation() const { return m_lightElevation; }
+    void setLightElevation(double deg);
+    bool showGroundShadow() const { return m_showGroundShadow; }
+    void setShowGroundShadow(bool show);
+    bool hasEnvironment() const;
+    QString environmentName() const;
+    double envIntensity() const { return m_envIntensity; }
+    void setEnvIntensity(double intensity);
+    double envRotation() const { return m_envRotation; }
+    void setEnvRotation(double deg);
+    bool showSkybox() const { return m_showSkybox; }
+    void setShowSkybox(bool show);
     int backgroundPreset() const { return m_backgroundPreset; }
     void setBackgroundPreset(int preset);
     bool showGrid() const { return m_showGrid; }
@@ -183,6 +219,8 @@ public:
     pv::OrbitCamera cameraSnapshot() const;
     std::shared_ptr<pv::SceneModel> activeModelShared() const;
     uint64_t sceneRevision() const { return m_sceneRevision; }
+    std::shared_ptr<pv::EnvironmentMap> activeEnvironmentShared() const;
+    uint64_t environmentRevision() const { return m_envRevision; }
 
 signals:
     void modelChanged();
@@ -190,6 +228,7 @@ signals:
     void errorChanged();
     void statusChanged();
     void viewSettingsChanged();
+    void lightingChanged();
     void uiSettingsChanged();
     void turntableChanged();
     void cameraChanged();
@@ -216,9 +255,11 @@ private:
 
     mutable QMutex m_mutex;
     std::shared_ptr<pv::SceneModel> m_activeModel;
+    std::shared_ptr<pv::EnvironmentMap> m_activeEnv;
     pv::OrbitCamera m_camera;
     float m_viewportAspect = 16.0f / 9.0f; // last known viewport aspect (width / height)
     uint64_t m_sceneRevision = 0;
+    uint64_t m_envRevision = 0;
 
     bool m_isLoading = false;
     QString m_errorMessage;
@@ -226,6 +267,15 @@ private:
 
     int m_shadingMode = 0;      // MaterialPreview
     bool m_wireframeOverlay = false;
+    int m_debugMode = 0;        // None
+    int m_lightingPreset = 0;   // Neutral
+    double m_exposure = 0.0;    // EV stops
+    double m_lightAzimuth = 35.0;
+    double m_lightElevation = 48.0;
+    bool m_showGroundShadow = true;
+    double m_envIntensity = 1.0;
+    double m_envRotation = 0.0;
+    bool m_showSkybox = false;
     int m_backgroundPreset = 0; // DarkStudio
     bool m_showGrid = true;
     bool m_showAxes = true;
