@@ -10,6 +10,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
 constexpr int kMaxRecentFiles = 10;
@@ -100,6 +101,7 @@ ViewerController::SettingsData ViewerController::loadSettings(QSettings& setting
     data.showGrid = settings.value(QStringLiteral("view/showGrid"), true).toBool();
     data.showAxes = settings.value(QStringLiteral("view/showAxes"), true).toBool();
     data.inspectorOpen = settings.value(QStringLiteral("ui/inspectorOpen"), true).toBool();
+    data.unitSystem = std::clamp(settings.value(QStringLiteral("view/unitSystem"), 0).toInt(), 0, 2);
     const QString theme = settings.value(QStringLiteral("ui/activeTheme"), QStringLiteral("prism_dark")).toString().trimmed();
     data.activeTheme = theme.isEmpty() ? QStringLiteral("prism_dark") : theme;
     return data;
@@ -111,8 +113,68 @@ void ViewerController::saveSettings(QSettings& settings, const SettingsData& dat
     settings.setValue(QStringLiteral("view/showGrid"), data.showGrid);
     settings.setValue(QStringLiteral("view/showAxes"), data.showAxes);
     settings.setValue(QStringLiteral("ui/inspectorOpen"), data.inspectorOpen);
+    settings.setValue(QStringLiteral("view/unitSystem"), std::clamp(data.unitSystem, 0, 2));
     settings.setValue(QStringLiteral("ui/activeTheme"), data.activeTheme.trimmed().isEmpty() ? QStringLiteral("prism_dark") : data.activeTheme);
     settings.sync();
+}
+
+QString ViewerController::formatBoundsVec(const pv::Vec3& v, int unitSystem) {
+    const double scale = (unitSystem == 1) ? 100.0 : ((unitSystem == 2) ? 1000.0 : 1.0);
+    const int prec = (unitSystem == 2) ? 0 : ((unitSystem == 1) ? 1 : 2);
+    const QString suffix = (unitSystem == 1) ? QStringLiteral(" cm")
+        : ((unitSystem == 2) ? QStringLiteral(" mm") : QStringLiteral(" m"));
+    return QString("%1, %2, %3%4")
+        .arg(v.x * scale, 0, 'f', prec)
+        .arg(v.y * scale, 0, 'f', prec)
+        .arg(v.z * scale, 0, 'f', prec)
+        .arg(suffix);
+}
+
+QString ViewerController::formatDimensions(const pv::Vec3& size, int unitSystem) {
+    const double scale = (unitSystem == 1) ? 100.0 : ((unitSystem == 2) ? 1000.0 : 1.0);
+    const int prec = (unitSystem == 2) ? 0 : ((unitSystem == 1) ? 1 : 2);
+    const QString suffix = (unitSystem == 1) ? QStringLiteral(" cm")
+        : ((unitSystem == 2) ? QStringLiteral(" mm") : QStringLiteral(" m"));
+    return QString("%1 × %2 × %3%4")
+        .arg(size.x * scale, 0, 'f', prec)
+        .arg(size.y * scale, 0, 'f', prec)
+        .arg(size.z * scale, 0, 'f', prec)
+        .arg(suffix);
+}
+
+double ViewerController::advanceAnimationTime(
+    double curTime,
+    double dt,
+    double duration,
+    bool loop,
+    bool rangeEnabled,
+    double rangeStart,
+    double rangeEnd,
+    bool& stopped) {
+    stopped = false;
+    if (duration <= 1e-4) {
+        stopped = true;
+        return 0.0;
+    }
+    const bool useRange = rangeEnabled && (rangeEnd > rangeStart + 1e-4);
+    const double start = useRange ? std::clamp(rangeStart, 0.0, duration) : 0.0;
+    const double end = useRange ? std::clamp(rangeEnd, start, duration) : duration;
+    const double span = end - start;
+    if (span <= 1e-4) {
+        stopped = true;
+        return start;
+    }
+    double next = curTime + dt;
+    if (next < start) next = start;
+    if (next >= end) {
+        if (loop) {
+            next = start + std::fmod(next - start, span);
+        } else {
+            next = end;
+            stopped = true;
+        }
+    }
+    return next;
 }
 
 QString ViewerController::ensurePngPath(const QString& pathOrUrl) {
@@ -134,6 +196,7 @@ void ViewerController::restorePersistedSettings() {
     m_showGrid = data.showGrid;
     m_showAxes = data.showAxes;
     m_inspectorOpen = data.inspectorOpen;
+    m_unitSystem = data.unitSystem;
     m_activeTheme = data.activeTheme;
 
     pv::CoreBridge::clearRecentFiles();
@@ -150,6 +213,7 @@ void ViewerController::persistCurrentSettings() const {
     data.showGrid = m_showGrid;
     data.showAxes = m_showAxes;
     data.inspectorOpen = m_inspectorOpen;
+    data.unitSystem = m_unitSystem;
     data.activeTheme = m_activeTheme;
     saveSettings(settings, data);
 }
@@ -206,11 +270,25 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
     m_isPlaying = false;
     m_currentAnimationIndex = 0;
     m_animationTime = 0.0;
+    m_loopRangeEnabled = false;
+    m_loopStart = 0.0;
+    m_loopEnd = 0.0;
 
     {
         QMutexLocker lock(&m_mutex);
         m_activeModel = std::move(model);
         m_hiddenNodes.assign(m_activeModel ? m_activeModel->nodes.size() : 0, false);
+        m_morphOverrides.clear();
+        if (m_activeModel) {
+            m_morphOverrides.resize(m_activeModel->meshes.size());
+            for (size_t i = 0; i < m_activeModel->meshes.size(); ++i) {
+                const size_t tCount = m_activeModel->meshes[i].morphTargets.size();
+                m_morphOverrides[i].assign(tCount, std::numeric_limits<float>::quiet_NaN());
+            }
+            if (!m_activeModel->animations.empty()) {
+                m_loopEnd = static_cast<double>(m_activeModel->animations[0].duration);
+            }
+        }
         m_sceneRevision++;
         if (m_activeModel) {
             m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
@@ -221,6 +299,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
         ? QString("Loaded %1 (%2 tris)").arg(modelName()).arg(triangleCount())
         : QStringLiteral("Ready.");
     emit modelChanged();
+    emit morphChanged();
     emit animationChanged();
     emit statusChanged();
     emit cameraChanged();
@@ -269,12 +348,16 @@ void ViewerController::closeModel() {
     m_isPlaying = false;
     m_currentAnimationIndex = 0;
     m_animationTime = 0.0;
+    m_loopRangeEnabled = false;
+    m_loopStart = 0.0;
+    m_loopEnd = 0.0;
     m_errorMessage.clear();
 
     {
         QMutexLocker lock(&m_mutex);
         m_activeModel.reset();
         m_hiddenNodes.clear();
+        m_morphOverrides.clear();
         m_sceneRevision++;
     }
 
@@ -282,6 +365,7 @@ void ViewerController::closeModel() {
     emit loadingChanged();
     emit errorChanged();
     emit modelChanged();
+    emit morphChanged();
     emit animationChanged();
     emit statusChanged();
     syncTurntableTimer();
@@ -458,9 +542,53 @@ void ViewerController::togglePlayPause() {
 void ViewerController::stopAnimation() {
     m_isPlaying = false;
     m_animTimer.stop();
-    m_animationTime = 0.0;
+    m_animationTime = m_loopRangeEnabled ? m_loopStart : 0.0;
     emit animationChanged();
     emit requestViewportUpdate();
+}
+
+void ViewerController::stepFrame(int deltaFrames) {
+    const double dur = animationDuration();
+    if (dur <= 1e-4) return;
+    m_isPlaying = false;
+    m_animTimer.stop();
+    const double step = static_cast<double>(deltaFrames) / animationFps();
+    m_animationTime = std::clamp(m_animationTime + step, 0.0, dur);
+    emit animationChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setLoopPointA() {
+    const double dur = animationDuration();
+    if (dur <= 1e-4) return;
+    m_loopStart = std::clamp(m_animationTime, 0.0, dur);
+    if (m_loopEnd <= m_loopStart + 1e-4) m_loopEnd = dur;
+    m_loopRangeEnabled = (m_loopEnd > m_loopStart + 1e-4);
+    emit animationChanged();
+}
+
+void ViewerController::setLoopPointB() {
+    const double dur = animationDuration();
+    if (dur <= 1e-4) return;
+    m_loopEnd = std::clamp(m_animationTime, 0.0, dur);
+    if (m_loopEnd <= m_loopStart + 1e-4) m_loopStart = 0.0;
+    m_loopRangeEnabled = (m_loopEnd > m_loopStart + 1e-4);
+    emit animationChanged();
+}
+
+void ViewerController::clearLoopRange() {
+    m_loopRangeEnabled = false;
+    m_loopStart = 0.0;
+    m_loopEnd = animationDuration();
+    emit animationChanged();
+}
+
+int ViewerController::currentFrame() const {
+    return static_cast<int>(std::llround(m_animationTime * animationFps()));
+}
+
+int ViewerController::totalFrames() const {
+    return static_cast<int>(std::llround(animationDuration() * animationFps()));
 }
 
 void ViewerController::onAnimationTick() {
@@ -471,15 +599,19 @@ void ViewerController::onAnimationTick() {
         emit animationChanged();
         return;
     }
-    m_animationTime += 0.016 * m_playbackSpeed;
-    if (m_animationTime >= dur) {
-        if (m_loopPlayback) {
-            m_animationTime = std::fmod(m_animationTime, dur);
-        } else {
-            m_animationTime = dur;
-            m_isPlaying = false;
-            m_animTimer.stop();
-        }
+    bool stopped = false;
+    m_animationTime = advanceAnimationTime(
+        m_animationTime,
+        0.016 * m_playbackSpeed,
+        dur,
+        m_loopPlayback,
+        m_loopRangeEnabled,
+        m_loopStart,
+        m_loopEnd,
+        stopped);
+    if (stopped) {
+        m_isPlaying = false;
+        m_animTimer.stop();
     }
     emit animationChanged();
     emit requestViewportUpdate();
@@ -538,23 +670,19 @@ int ViewerController::textureCount() const {
 QString ViewerController::boundsMinText() const {
     QMutexLocker lock(&m_mutex);
     if (!m_activeModel || !m_activeModel->bounds.valid()) return QStringLiteral("—");
-    return fmtVec3(m_activeModel->bounds.min);
+    return formatBoundsVec(m_activeModel->bounds.min, m_unitSystem);
 }
 
 QString ViewerController::boundsMaxText() const {
     QMutexLocker lock(&m_mutex);
     if (!m_activeModel || !m_activeModel->bounds.valid()) return QStringLiteral("—");
-    return fmtVec3(m_activeModel->bounds.max);
+    return formatBoundsVec(m_activeModel->bounds.max, m_unitSystem);
 }
 
 QString ViewerController::dimensionsText() const {
     QMutexLocker lock(&m_mutex);
     if (!m_activeModel || !m_activeModel->bounds.valid()) return QStringLiteral("—");
-    const pv::Vec3 s = m_activeModel->bounds.size();
-    return QString("%1 × %2 × %3")
-        .arg(s.x, 0, 'f', 2)
-        .arg(s.y, 0, 'f', 2)
-        .arg(s.z, 0, 'f', 2);
+    return formatDimensions(m_activeModel->bounds.size(), m_unitSystem);
 }
 
 QStringList ViewerController::warnings() const {
@@ -649,6 +777,76 @@ void ViewerController::setShowGroundShadow(bool show) {
     m_showGroundShadow = show;
     emit viewSettingsChanged();
     emit requestViewportUpdate();
+}
+
+void ViewerController::setShowBoundingBox(bool show) {
+    if (m_showBoundingBox == show) return;
+    m_showBoundingBox = show;
+    emit viewSettingsChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setUnitSystem(int unit) {
+    const int clamped = std::clamp(unit, 0, 2);
+    if (m_unitSystem == clamped) return;
+    m_unitSystem = clamped;
+    persistCurrentSettings();
+    emit viewSettingsChanged();
+    emit modelChanged();
+}
+
+bool ViewerController::hasMorphTargets() const {
+    QMutexLocker lock(&m_mutex);
+    return m_activeModel && m_activeModel->hasMorphTargets();
+}
+
+QVariantList ViewerController::morphTargets() const {
+    QVariantList list;
+    QMutexLocker lock(&m_mutex);
+    if (!m_activeModel) return list;
+    for (size_t mi = 0; mi < m_activeModel->meshes.size(); ++mi) {
+        const auto& mesh = m_activeModel->meshes[mi];
+        if (mesh.morphTargets.empty()) continue;
+        const std::vector<float> eff = m_activeModel->evaluateMorphWeights(
+            static_cast<int>(mi), m_currentAnimationIndex, static_cast<float>(m_animationTime), m_morphOverrides);
+        for (size_t ti = 0; ti < mesh.morphTargets.size(); ++ti) {
+            QVariantMap row;
+            row["meshIndex"] = static_cast<int>(mi);
+            row["targetIndex"] = static_cast<int>(ti);
+            row["label"] = QString::fromStdString(mesh.morphTargets[ti].name);
+            row["weight"] = ti < eff.size() ? static_cast<double>(eff[ti]) : 0.0;
+            list.append(row);
+        }
+    }
+    return list;
+}
+
+void ViewerController::setMorphWeightOverride(int meshIndex, int targetIndex, double weight) {
+    {
+        QMutexLocker lock(&m_mutex);
+        if (meshIndex < 0 || static_cast<size_t>(meshIndex) >= m_morphOverrides.size()) return;
+        auto& ov = m_morphOverrides[static_cast<size_t>(meshIndex)];
+        if (targetIndex < 0 || static_cast<size_t>(targetIndex) >= ov.size()) return;
+        ov[static_cast<size_t>(targetIndex)] = static_cast<float>(std::clamp(weight, 0.0, 1.0));
+    }
+    emit morphChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::resetMorphWeights() {
+    {
+        QMutexLocker lock(&m_mutex);
+        for (auto& ov : m_morphOverrides) {
+            std::fill(ov.begin(), ov.end(), std::numeric_limits<float>::quiet_NaN());
+        }
+    }
+    emit morphChanged();
+    emit requestViewportUpdate();
+}
+
+std::vector<std::vector<float>> ViewerController::morphOverridesSnapshot() const {
+    QMutexLocker lock(&m_mutex);
+    return m_morphOverrides;
 }
 
 void ViewerController::loadEnvironmentHdr(const QString& filePathOrUrl) {
@@ -827,7 +1025,11 @@ void ViewerController::setCurrentAnimationIndex(int index) {
     if (m_currentAnimationIndex == index) return;
     m_currentAnimationIndex = std::max(0, index);
     m_animationTime = 0.0;
+    m_loopRangeEnabled = false;
+    m_loopStart = 0.0;
+    m_loopEnd = animationDuration();
     emit animationChanged();
+    emit morphChanged();
     emit requestViewportUpdate();
 }
 
@@ -849,6 +1051,7 @@ void ViewerController::setAnimationTime(double t) {
     if (std::abs(m_animationTime - clamped) < 1e-4) return;
     m_animationTime = clamped;
     emit animationChanged();
+    emit morphChanged();
     emit requestViewportUpdate();
 }
 

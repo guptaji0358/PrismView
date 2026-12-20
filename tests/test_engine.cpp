@@ -1,4 +1,5 @@
 #include "CoreBridge.h"
+#include "FbxLoader.h"
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
 #include "Renderer.h"
@@ -6,6 +7,7 @@
 
 #include <QSettings>
 #include <cmath>
+#include <limits>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -500,6 +502,96 @@ static void testPhase2LightingAndHdr() {
     CHECK(!badHdr.ok, "Invalid HDR fails cleanly");
 }
 
+static void testPhase3UnitsAnimationMorphAndFbx() {
+    std::cout << "Running testPhase3UnitsAnimationMorphAndFbx...\n";
+    // Units formatting
+    const pv::Vec3 sz{1.5f, 2.0f, 0.25f};
+    CHECK(ViewerController::formatDimensions(sz, 0) == "1.50 × 2.00 × 0.25 m", "Meters formatting");
+    CHECK(ViewerController::formatDimensions(sz, 1) == "150.0 × 200.0 × 25.0 cm", "Centimeters formatting");
+    CHECK(ViewerController::formatDimensions(sz, 2) == "1500 × 2000 × 250 mm", "Millimeters formatting");
+    CHECK(ViewerController::formatBoundsVec({1.0f, 0.0f, 0.0f}, 1).endsWith(" cm"), "Bounds vec suffix cm");
+
+    // Unit persistence round-trip
+    const fs::path iniPath = fs::temp_directory_path() / "pv_cpp_test_units.ini";
+    fs::remove(iniPath);
+    {
+        QSettings writer(QString::fromStdString(iniPath.u8string()), QSettings::IniFormat);
+        ViewerController::SettingsData s;
+        s.unitSystem = 2;
+        ViewerController::saveSettings(writer, s);
+    }
+    {
+        QSettings reader(QString::fromStdString(iniPath.u8string()), QSettings::IniFormat);
+        const auto loaded = ViewerController::loadSettings(reader);
+        CHECK(loaded.unitSystem == 2, "Loaded unitSystem persisted");
+    }
+    fs::remove(iniPath);
+
+    // Animation A-B loop & non-loop stop
+    bool stopped = false;
+    double t1 = ViewerController::advanceAnimationTime(1.8, 0.5, 2.0, true, false, 0.0, 2.0, stopped);
+    CHECK(!stopped && std::fabs(t1 - 0.3) < 1e-5, "Full clip loop wraps cleanly");
+    double t2 = ViewerController::advanceAnimationTime(1.8, 0.5, 2.0, false, false, 0.0, 2.0, stopped);
+    CHECK(stopped && std::fabs(t2 - 2.0) < 1e-5, "Non-loop stops at clip end");
+    double t3 = ViewerController::advanceAnimationTime(0.9, 0.25, 2.0, true, true, 0.5, 1.0, stopped);
+    CHECK(!stopped && std::fabs(t3 - 0.65) < 1e-5, "A-B loop wraps inside [0.5, 1.0]");
+    double t4 = ViewerController::advanceAnimationTime(0.2, 0.05, 2.0, true, true, 0.5, 1.0, stopped);
+    CHECK(!stopped && t4 >= 0.5 - 1e-5, "Time before A clamps into range");
+
+    // Synthetic GLB with 1 morph target (POSITION delta +2 along Y) + animated weights [0 -> 1]
+    std::vector<char> bin(88, 0);
+    const float positions[9] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    const float deltas[9] = {0.0f, 2.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 2.0f, 0.0f};
+    const float times[2] = {0.0f, 1.0f};
+    const float weights[2] = {0.0f, 1.0f};
+    std::memcpy(bin.data() + 0, positions, sizeof(positions));
+    std::memcpy(bin.data() + 36, deltas, sizeof(deltas));
+    std::memcpy(bin.data() + 72, times, sizeof(times));
+    std::memcpy(bin.data() + 80, weights, sizeof(weights));
+    const std::string binStr(bin.begin(), bin.end());
+
+    const std::string json =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],"
+        "\"nodes\":[{\"mesh\":0}],"
+        "\"meshes\":[{\"weights\":[0.25],\"extras\":{\"targetNames\":[\"Lift\"]},"
+        "\"primitives\":[{\"attributes\":{\"POSITION\":0},\"targets\":[{\"POSITION\":1}]}]}],"
+        "\"animations\":[{\"name\":\"LiftAnim\",\"samplers\":[{\"input\":2,\"output\":3}],"
+        "\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"weights\"}}]}],"
+        "\"accessors\":["
+        "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,2,0],\"max\":[0,2,0]},"
+        "{\"bufferView\":2,\"componentType\":5126,\"count\":2,\"type\":\"SCALAR\",\"min\":[0],\"max\":[1]},"
+        "{\"bufferView\":3,\"componentType\":5126,\"count\":2,\"type\":\"SCALAR\"}],"
+        "\"bufferViews\":["
+        "{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":72,\"byteLength\":8},"
+        "{\"buffer\":0,\"byteOffset\":80,\"byteLength\":8}],"
+        "\"buffers\":[{\"byteLength\":88}]}";
+
+    const fs::path glbPath = makeTempFile("morph.glb", makeGlbWithBin(json, binStr));
+    const auto morphRes = pv::ModelLoader::loadFromFile(glbPath.u8string());
+    fs::remove(glbPath);
+    CHECK(morphRes.ok && morphRes.model != nullptr, "Synthetic morph GLB loads");
+    if (morphRes.model) {
+        CHECK(morphRes.model->hasMorphTargets(), "Model reports morph targets");
+        const auto wNoAnim = morphRes.model->evaluateMorphWeights(0, -1, 0.0f, {});
+        CHECK(wNoAnim.size() == 1 && std::fabs(wNoAnim[0] - 0.25f) < 1e-5f, "Default morph weight loaded");
+        const auto wHalf = morphRes.model->evaluateMorphWeights(0, 0, 0.5f, {});
+        CHECK(wHalf.size() == 1 && std::fabs(wHalf[0] - 0.5f) < 1e-5f, "Animated morph weight interpolated at t=0.5");
+        const auto mv = morphRes.model->evaluateMorphedVertices(0, wHalf);
+        CHECK(!mv.empty() && std::fabs(mv[0].position.y - 1.0f) < 1e-5f, "Morphed vertex position = base + 0.5 * delta");
+        std::vector<std::vector<float>> ov{{1.0f}};
+        const auto wOv = morphRes.model->evaluateMorphWeights(0, 0, 0.5f, ov);
+        CHECK(wOv.size() == 1 && std::fabs(wOv[0] - 1.0f) < 1e-5f, "Override slider replaces animated weight");
+    }
+
+    // Honest FBX offline stub status
+    CHECK(!pv::FbxLoader::isAvailable(), "FbxLoader honestly reports unavailable without vendored ufbx");
+    const auto fbxStub = pv::FbxLoader::loadFromFile("dummy.fbx");
+    CHECK(!fbxStub.ok && fbxStub.error.find("ufbx") != std::string::npos, "FbxLoader explains missing ufbx honestly");
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -513,6 +605,7 @@ int main(int argc, char* argv[]) {
     testNodeVisibilityWalksAncestors();
     testPhase1SettingsAndHelpers();
     testPhase2LightingAndHdr();
+    testPhase3UnitsAnimationMorphAndFbx();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";

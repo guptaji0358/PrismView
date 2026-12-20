@@ -52,10 +52,12 @@ public:
         m_settings.showAxes = ctrl->showAxes();
         m_settings.wireframeOverlay = ctrl->wireframeOverlay();
         m_settings.showGroundShadow = ctrl->showGroundShadow();
+        m_settings.showBoundingBox = ctrl->showBoundingBox();
         m_settings.envIntensity = static_cast<float>(ctrl->envIntensity());
         m_settings.envRotationDeg = static_cast<float>(ctrl->envRotation());
         m_settings.showSkybox = ctrl->showSkybox();
         m_hiddenNodes = ctrl->hiddenNodeMask();
+        m_morphOverrides = ctrl->morphOverridesSnapshot();
         m_animationIndex = ctrl->currentAnimationIndex();
         m_animationTime = ctrl->animationTime();
 
@@ -116,7 +118,8 @@ public:
                 s,
                 m_hiddenNodes,
                 m_animationIndex,
-                m_animationTime);
+                m_animationTime,
+                m_morphOverrides);
         };
 
         if (m_pendingCapture.pending) {
@@ -162,6 +165,7 @@ private:
     pv::OrbitCamera m_camera;
     pv::RenderSettings m_settings;
     std::vector<bool> m_hiddenNodes;
+    std::vector<std::vector<float>> m_morphOverrides;
     int m_animationIndex = 0;
     float m_animationTime = 0.0f;
     ViewportItem::CaptureRequest m_pendingCapture;

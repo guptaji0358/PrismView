@@ -460,6 +460,8 @@ void Renderer::shutdown() {
     if (m_axesVao) { glDeleteVertexArrays(1, &m_axesVao); m_axesVao = 0; }
     if (m_quadVbo) { glDeleteBuffers(1, &m_quadVbo); m_quadVbo = 0; }
     if (m_quadVao) { glDeleteVertexArrays(1, &m_quadVao); m_quadVao = 0; }
+    if (m_bboxVbo) { glDeleteBuffers(1, &m_bboxVbo); m_bboxVbo = 0; }
+    if (m_bboxVao) { glDeleteVertexArrays(1, &m_bboxVao); m_bboxVao = 0; }
     if (m_emptyVao) { glDeleteVertexArrays(1, &m_emptyVao); m_emptyVao = 0; }
     m_pbrShader.reset();
     m_lineShader.reset();
@@ -535,7 +537,55 @@ void Renderer::buildAuxGeometry() {
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
     glBindVertexArray(0);
 
+    glGenVertexArrays(1, &m_bboxVao);
+    glGenBuffers(1, &m_bboxVbo);
+    glBindVertexArray(m_bboxVao);
+    glBindBuffer(GL_ARRAY_BUFFER, m_bboxVbo);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(24 * 6 * sizeof(float)), nullptr, GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
+    glBindVertexArray(0);
+
     glGenVertexArrays(1, &m_emptyVao);
+}
+
+void Renderer::renderBoundingBox(const QMatrix4x4& viewProj, const AABB& bounds) {
+    if (!m_lineShader || !m_bboxVao || !m_bboxVbo || !bounds.valid()) return;
+    const Vec3 mn = bounds.min;
+    const Vec3 mx = bounds.max;
+    const Vec3 c[8] = {
+        {mn.x, mn.y, mn.z}, {mx.x, mn.y, mn.z},
+        {mx.x, mx.y, mn.z}, {mn.x, mx.y, mn.z},
+        {mn.x, mn.y, mx.z}, {mx.x, mn.y, mx.z},
+        {mx.x, mx.y, mx.z}, {mn.x, mx.y, mx.z}
+    };
+    const int edges[12][2] = {
+        {0,1}, {1,2}, {2,3}, {3,0},
+        {4,5}, {5,6}, {6,7}, {7,4},
+        {0,4}, {1,5}, {2,6}, {3,7}
+    };
+    float verts[24 * 6];
+    const float r = PV_THEME_ACCENT_R;
+    const float g = PV_THEME_ACCENT_G;
+    const float b = PV_THEME_ACCENT_B;
+    int idx = 0;
+    for (int e = 0; e < 12; ++e) {
+        const Vec3& a = c[edges[e][0]];
+        const Vec3& d = c[edges[e][1]];
+        verts[idx++] = a.x; verts[idx++] = a.y; verts[idx++] = a.z; verts[idx++] = r; verts[idx++] = g; verts[idx++] = b;
+        verts[idx++] = d.x; verts[idx++] = d.y; verts[idx++] = d.z; verts[idx++] = r; verts[idx++] = g; verts[idx++] = b;
+    }
+
+    m_lineShader->bind();
+    m_lineShader->setUniformValue("uViewProj", viewProj);
+    glBindVertexArray(m_bboxVao);
+    glBindBuffer(GL_ARRAY_BUFFER, m_bboxVbo);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(verts), verts);
+    glDrawArrays(GL_LINES, 0, 24);
+    glBindVertexArray(0);
+    m_lineShader->release();
 }
 
 void Renderer::releaseEnvironment() {
@@ -727,13 +777,17 @@ void Renderer::uploadScene(const SceneModel& model) {
 
     // Upload meshes
     m_gpuMeshes.reserve(model.meshes.size());
-    for (const auto& mesh : model.meshes) {
+    for (size_t mi = 0; mi < model.meshes.size(); ++mi) {
+        const auto& mesh = model.meshes[mi];
         if (mesh.vertices.empty() || mesh.indices.empty()) continue;
         GpuMesh gpu;
         gpu.indexCount = static_cast<GLsizei>(mesh.indices.size());
+        gpu.meshIndex = static_cast<int>(mi);
         gpu.materialIndex = mesh.materialIndex;
         gpu.nodeIndex = mesh.nodeIndex;
         gpu.skinIndex = mesh.skinIndex;
+        gpu.hasMorphs = !mesh.morphTargets.empty();
+        gpu.lastMorphWeights.assign(mesh.morphTargets.size(), 0.0f);
 
         glGenVertexArrays(1, &gpu.vao);
         glGenBuffers(1, &gpu.vbo);
@@ -741,7 +795,10 @@ void Renderer::uploadScene(const SceneModel& model) {
 
         glBindVertexArray(gpu.vao);
         glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(Vertex)), mesh.vertices.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(Vertex)),
+                     mesh.vertices.data(),
+                     gpu.hasMorphs ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
 
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ebo);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(uint32_t)), mesh.indices.data(), GL_STATIC_DRAW);
@@ -794,7 +851,8 @@ void Renderer::render(
     const RenderSettings& settings,
     const std::vector<bool>& hiddenNodes,
     int animationIndex,
-    float animationTimeSec) {
+    float animationTimeSec,
+    const std::vector<std::vector<float>>& morphOverrides) {
     if (!m_initialized || width <= 0 || height <= 0) return;
 
     glViewport(0, 0, width, height);
@@ -966,6 +1024,30 @@ void Renderer::render(
         }
     };
 
+    // Update dynamic morphed vertex buffers only when weights actually changed
+    for (auto& gpu : m_gpuMeshes) {
+        if (!gpu.hasMorphs || gpu.meshIndex < 0) continue;
+        const std::vector<float> weights = model->evaluateMorphWeights(gpu.meshIndex, animationIndex, animationTimeSec, morphOverrides);
+        bool changed = (weights.size() != gpu.lastMorphWeights.size());
+        if (!changed) {
+            for (size_t i = 0; i < weights.size(); ++i) {
+                if (std::fabs(weights[i] - gpu.lastMorphWeights[i]) > 1e-5f) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (changed) {
+            const std::vector<Vertex> morphed = model->evaluateMorphedVertices(gpu.meshIndex, weights);
+            if (!morphed.empty()) {
+                glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
+                glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(morphed.size() * sizeof(Vertex)), morphed.data());
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+            }
+            gpu.lastMorphWeights = weights;
+        }
+    }
+
     drawMeshes(false);
     if (settings.wireframeOverlay && settings.shadingMode != ShadingMode::Wireframe) {
         drawMeshes(true);
@@ -980,6 +1062,10 @@ void Renderer::render(
     glBindTexture(GL_TEXTURE_2D, 0);
     m_pbrShader->release();
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+    if (settings.showBoundingBox && model->bounds.valid()) {
+        renderBoundingBox(viewProj, model->bounds);
+    }
 }
 
 } // namespace pv

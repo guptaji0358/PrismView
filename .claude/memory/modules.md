@@ -6,7 +6,8 @@
 - `build.ps1` — Runs `scripts/generate_theme.py`, builds Rust `pv_core`, configures/builds CMake+Ninja, optionally runs Rust/C++/Python tests.
 - `run.bat` — Rebuilds via `build.ps1`, sets Qt/MinGW `PATH`, launches `build\bin\PrismView.exe` forwarding CLI args.
 - `scripts/check_env.ps1` — Prints availability of Rust, CMake, Ninja, MinGW, Qt 6.12.1, Python, Git.
-- `scripts/generate_theme.py` — Stdlib Python generator converting `app/themes/prism_dark.json` into `app/qml/Theme.qml` (singleton) and `engine/include/pv_theme_tokens.h` (pure C99 header).
+- `scripts/generate_theme.py` — Stdlib Python generator converting all `app/themes/*.json` presets (`prism_dark`, `midnight_amber`, `prism_light`) into live-switchable `app/qml/Theme.qml` (singleton, guarding `^on[A-Z]`) and `engine/include/pv_theme_tokens.h` (pure C99 defaults from `prism_dark.json`).
+- `scripts/package_windows.ps1` — Uses `windeployqt.exe` + MinGW runtime DLL copy to build portable `dist/PrismView/` (ignored by Git).
 
 ## `core/` (Rust Core Library)
 
@@ -18,27 +19,28 @@
 
 - `engine/CMakeLists.txt` — Static library `pv_engine` linking Qt6 modules and `pv_core`.
 - `engine/include/MathTypes.h` — Independent `Vec2`, `Vec3`, `Vec4`, `Quat` (with slerp), column-major `Mat4`, `AABB`.
-- `engine/include/SceneData.h` — `Vertex`, `TextureData`, `MaterialData` (incl. `AlphaMode` Opaque/Mask/Blend + `alphaCutoff`), `MeshData`, `SceneNode`, `AnimationChannel`, `AnimationClip`, `SceneModel` (stats, bounds, `evaluateNodeWorldMatrices`, `clear`).
+- `engine/include/SceneData.h` — `Vertex` (incl. `joints`/`weights`), `MorphTarget`, `TextureData`, `MaterialData` (`AlphaMode`, `alphaCutoff`), `MeshData`, `SkinData` (`kMaxSkinJoints = 64`), `SceneNode`, `AnimationChannel` (TRS + `Weights`), `AnimationClip`, `SceneModel` (`evaluateNodeWorldMatrices`, `evaluateSkinJointMatrices`, `evaluateMorphWeights`, `evaluateMorphedVertices`, `isNodeHidden`, `clear`).
 - `engine/include/CoreBridge.h`, `engine/src/CoreBridge.cpp` — RAII C++ wrapper over `pv_core.h`.
-- `engine/include/OrbitCamera.h`, `engine/src/OrbitCamera.cpp` — Orbit, pan, zoom, reset, `fitToBounds`, 6 presets, perspective/ortho matrices.
-- `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to binary/ASCII STL, OBJ/MTL, and glTF 2.0/GLB loaders; includes `createProceduralTestCube()`.
-- `engine/include/Renderer.h`, `engine/src/Renderer.cpp` — OpenGL 3.3 Core shaders (PBR GGX, solid clay, wireframe, grid/axes), `uploadScene`, `releaseScene`, `render`; backdrop/grid/axis colors sourced from `pv_theme_tokens.h`.
-- `engine/include/ViewportItem.h`, `engine/src/ViewportItem.cpp` — `QQuickFramebufferObject` hosting `ViewportFboRenderer` with revision-based scene sync.
-- `engine/include/ViewerController.h`, `engine/src/ViewerController.cpp` — QML-facing `QObject` (properties, async load watcher, animation timer, camera & view controls).
+- `engine/include/OrbitCamera.h`, `engine/src/OrbitCamera.cpp` — Orbit, `rotateYaw`, pan, zoom, reset, `fitToBounds`, 7 presets (incl. `Bottom`), perspective/ortho matrices.
+- `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to STL, OBJ/MTL, glTF 2.0/GLB (skins, morph targets, alphaMode, emissive strength), `FbxLoader`, HDR loader (`stbi_loadf_from_memory`), and `createProceduralTestCube()`.
+- `engine/include/FbxLoader.h`, `engine/src/FbxLoader.cpp` — Honest offline stub for `.fbx` via `ufbx` (`PV_HAS_UFBX` compile hook).
+- `engine/include/Renderer.h`, `engine/src/Renderer.cpp` — OpenGL 3.3 Core shaders (PBR GGX, Solid, Wireframe, Wireframe Overlay, debug channels, exposure + lighting rig presets + `evaluateLightingRig`, HDR IBL + skybox, soft ground shadow, dynamic morph VBOs, BBox overlay, grid/axes).
+- `engine/include/ViewportItem.h`, `engine/src/ViewportItem.cpp` — `QQuickFramebufferObject` hosting `ViewportFboRenderer` with revision-based scene/HDR sync and render-thread PNG/clipboard screenshot capture (incl. transparent BG).
+- `engine/include/ViewerController.h`, `engine/src/ViewerController.cpp` — QML-facing `QObject` (properties, async load, turntable timer, animation frame step + A-B loop, morph overrides, unit formatting, `QSettings` INI persistence, screenshot dispatch).
 
 ## `app/` (Qt 6 / QML Executable)
 
 - `app/CMakeLists.txt` — `qt_add_executable(PrismView)`, `qt_add_qml_module(URI PrismViewApp)` with `Theme.qml` singleton and modular studio components, copies `pv_core.dll` post-build to `build/bin/`.
 - `app/main.cpp` — OpenGL 3.3 Core `QSurfaceFormat`, `PrismView` QML type registration, CLI arg support (`--smoke-quit-ms`, optional startup model path).
-- `app/themes/prism_dark.json` — Single-source-of-truth design tokens (palette, viewport colors, metrics, typography, motion).
-- `app/qml/Theme.qml` — Generated QML singleton exposing design tokens.
-- `app/qml/Main.qml` — Frameless custom-chrome shell with 8-direction resize handles, floating viewport HUD pill, parts popover, loading card, status chip, shortcuts, and drag-and-drop.
-- `app/qml/CustomTitleBar.qml`, `FloatingPanel.qml`, `StudioButton.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `InspectorDrawer.qml`, `AnimationDock.qml`, `EmptyStateOverlay.qml`, `ToastBanner.qml` — Bespoke non-Windows dark-studio UI components.
-- `app/qml/StudioIcon.qml` — Reusable 24×24 stroke icon (`name`, `size`, `color`); path data is inline in the file and drawn with `QtQuick.Shapes` (no SVG plugin needed). `StudioButton` (`iconName`), `StudioComboBox` (`iconName`) use it.
+- `app/themes/` — `prism_dark.json`, `midnight_amber.json`, `prism_light.json` design-token presets.
+- `app/qml/Theme.qml` — Generated live-switchable QML singleton exposing all theme presets.
+- `app/qml/Main.qml` — Frameless custom-chrome shell with HUD pill, Turntable / Lighting+HDR / Capture / Parts popovers, `OrientationGizmo`, loading card, status chip, shortcuts, and drag-and-drop.
+- `app/qml/CustomTitleBar.qml`, `FloatingPanel.qml`, `StudioButton.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `InspectorDrawer.qml`, `AnimationDock.qml`, `OrientationGizmo.qml`, `EmptyStateOverlay.qml`, `ToastBanner.qml` — Bespoke studio UI components.
+- `app/qml/StudioIcon.qml` — Reusable 24x24 stroke icon (`name`, `size`, `color`) rendered via `QtQuick.Shapes`.
 
 ## `third_party/` & `tests/`
 
 - `third_party/` — `cgltf.h` v1.14 (`LICENSE.cgltf`), `stb_image.h` (`LICENSE.stb_image`).
-- `tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (links `pv_engine`, Qt6 Core/Gui).
+- `tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (bridge, camera/Bottom/rotateYaw, OBJ/MTL, STL, GLB alpha/skin/emissive/morph, HDR loader, lighting rig, settings INI round-trip, units, A-B loop, `FbxLoader` stub).
 - `tests/python/generate_test_assets.py` — Generates `animated_cube.glb` (`TurntableSpin`) and `triangle.stl` into a temp directory.
 - `tests/python/test_smoke.py` — Pytest suite checking artifacts, running `pv_tests.exe`, and smoke-launching `PrismView.exe --smoke-quit-ms 1200`.

@@ -49,6 +49,12 @@ struct MaterialData {
     int metallicRoughnessTexture = -1;
 };
 
+struct MorphTarget {
+    std::string name;
+    std::vector<Vec3> positionDeltas;
+    std::vector<Vec3> normalDeltas;
+};
+
 struct MeshData {
     std::string name;
     std::vector<Vertex> vertices;
@@ -56,6 +62,8 @@ struct MeshData {
     int materialIndex = -1;
     int nodeIndex = -1;
     int skinIndex = -1; // -1 = rigid mesh placed by its node transform
+    std::vector<MorphTarget> morphTargets;
+    std::vector<float> defaultMorphWeights;
     AABB bounds;
 };
 
@@ -78,14 +86,16 @@ struct SceneNode {
 enum class AnimTargetPath {
     Translation,
     Rotation,
-    Scale
+    Scale,
+    Weights
 };
 
 struct AnimationChannel {
     int nodeIndex = -1;
     AnimTargetPath path = AnimTargetPath::Translation;
     std::vector<float> times;
-    std::vector<Vec4> values; // Vec3 stored in xyz for T/S; Quat in xyzw for R
+    std::vector<Vec4> values;        // Vec3 stored in xyz for T/S; Quat in xyzw for R
+    std::vector<float> weightValues; // Flattened weights (times.size() * weightCount) for Weights
 };
 
 struct AnimationClip {
@@ -290,6 +300,106 @@ struct SceneModel {
         return detail::resolveWorldMatrices(nodes, locals);
     }
 
+    bool hasMorphTargets() const {
+        for (const auto& mesh : meshes) {
+            if (!mesh.morphTargets.empty()) return true;
+        }
+        return false;
+    }
+
+    // Evaluates effective morph weights for one mesh (animation curve + optional overrides).
+    // Overrides use NaN to mean "no override; keep default/animated weight".
+    std::vector<float> evaluateMorphWeights(
+        int meshIndex,
+        int animationIndex,
+        float timeSec,
+        const std::vector<std::vector<float>>& overrides) const {
+        if (meshIndex < 0 || static_cast<size_t>(meshIndex) >= meshes.size()) return {};
+        const MeshData& mesh = meshes[static_cast<size_t>(meshIndex)];
+        const size_t tCount = mesh.morphTargets.size();
+        if (tCount == 0) return {};
+
+        std::vector<float> weights(tCount, 0.0f);
+        for (size_t i = 0; i < tCount && i < mesh.defaultMorphWeights.size(); ++i) {
+            weights[i] = mesh.defaultMorphWeights[i];
+        }
+
+        if (mesh.nodeIndex >= 0 && animationIndex >= 0 && static_cast<size_t>(animationIndex) < animations.size()) {
+            const auto& clip = animations[static_cast<size_t>(animationIndex)];
+            for (const auto& ch : clip.channels) {
+                if (ch.path != AnimTargetPath::Weights || ch.nodeIndex != mesh.nodeIndex) continue;
+                const size_t keyCount = ch.times.size();
+                if (keyCount == 0 || ch.weightValues.empty()) continue;
+                const size_t stride = ch.weightValues.size() / keyCount;
+                if (stride == 0) continue;
+
+                size_t i0 = 0, i1 = 0;
+                float alpha = 0.0f;
+                if (timeSec <= ch.times[0] || keyCount == 1) {
+                    i0 = i1 = 0;
+                } else if (timeSec >= ch.times[keyCount - 1]) {
+                    i0 = i1 = keyCount - 1;
+                } else {
+                    for (size_t k = 0; k + 1 < keyCount; ++k) {
+                        if (timeSec >= ch.times[k] && timeSec <= ch.times[k + 1]) {
+                            i0 = k;
+                            i1 = k + 1;
+                            const float denom = ch.times[i1] - ch.times[i0];
+                            alpha = (denom > 1e-6f) ? ((timeSec - ch.times[i0]) / denom) : 0.0f;
+                            break;
+                        }
+                    }
+                }
+                const size_t applyCount = std::min(tCount, stride);
+                for (size_t w = 0; w < applyCount; ++w) {
+                    const float w0 = ch.weightValues[i0 * stride + w];
+                    const float w1 = ch.weightValues[i1 * stride + w];
+                    weights[w] = w0 + (w1 - w0) * alpha;
+                }
+            }
+        }
+
+        if (static_cast<size_t>(meshIndex) < overrides.size()) {
+            const auto& ov = overrides[static_cast<size_t>(meshIndex)];
+            for (size_t i = 0; i < tCount && i < ov.size(); ++i) {
+                if (!std::isnan(ov[i])) {
+                    weights[i] = std::clamp(ov[i], -1.0f, 2.0f);
+                }
+            }
+        }
+        return weights;
+    }
+
+    std::vector<Vertex> evaluateMorphedVertices(int meshIndex, const std::vector<float>& weights) const {
+        if (meshIndex < 0 || static_cast<size_t>(meshIndex) >= meshes.size()) return {};
+        const MeshData& mesh = meshes[static_cast<size_t>(meshIndex)];
+        std::vector<Vertex> out = mesh.vertices;
+        const size_t tCount = std::min(mesh.morphTargets.size(), weights.size());
+        bool anyNormalDelta = false;
+        for (size_t t = 0; t < tCount; ++t) {
+            const float w = weights[t];
+            if (std::fabs(w) < 1e-6f) continue;
+            const MorphTarget& mt = mesh.morphTargets[t];
+            const size_t pCount = std::min(out.size(), mt.positionDeltas.size());
+            for (size_t v = 0; v < pCount; ++v) {
+                out[v].position += mt.positionDeltas[v] * w;
+            }
+            const size_t nCount = std::min(out.size(), mt.normalDeltas.size());
+            if (nCount > 0) {
+                anyNormalDelta = true;
+                for (size_t v = 0; v < nCount; ++v) {
+                    out[v].normal += mt.normalDeltas[v] * w;
+                }
+            }
+        }
+        if (anyNormalDelta) {
+            for (auto& v : out) {
+                v.normal = v.normal.normalized();
+            }
+        }
+        return out;
+    }
+
     void clear() {
         filePath.clear();
         fileName.clear();
@@ -300,6 +410,7 @@ struct SceneModel {
         textures.clear();
         nodes.clear();
         animations.clear();
+        skins.clear();
         warnings.clear();
         bounds = AABB{};
         stats = SceneStats{};

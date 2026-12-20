@@ -208,9 +208,85 @@ FloatingPanel {
             PropRow { label: "Textures"; value: String(viewer.textureCount); mono: true }
 
             SectionHeader { title: "BOUNDS"; iconName: "fit" }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                StudioButton {
+                    Layout.fillWidth: true
+                    text: viewer.showBoundingBox ? "BBox Overlay: On" : "BBox Overlay: Off"
+                    variant: viewer.showBoundingBox ? "surface" : "ghost"
+                    checked: viewer.showBoundingBox
+                    pill: true
+                    implicitHeight: 24
+                    enabled: viewer.hasModel
+                    tip: "Toggle 3D wireframe bounding box"
+                    onClicked: viewer.showBoundingBox = !viewer.showBoundingBox
+                }
+                StudioComboBox {
+                    implicitWidth: 74
+                    implicitHeight: 24
+                    model: ["m", "cm", "mm"]
+                    currentIndex: viewer.unitSystem
+                    onActivated: (idx) => viewer.unitSystem = idx
+                }
+            }
             PropRow { label: "Min (XYZ)"; value: viewer.boundsMinText; mono: true }
             PropRow { label: "Max (XYZ)"; value: viewer.boundsMaxText; mono: true }
             PropRow { label: "Dimensions"; value: viewer.dimensionsText; mono: true }
+
+            // Morph targets (view-only playback / slider preview)
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: viewer.hasMorphTargets
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SectionHeader { title: "MORPH TARGETS"; iconName: "morph"; Layout.fillWidth: true }
+                    StudioButton {
+                        text: "Reset"
+                        variant: "ghost"
+                        pill: true
+                        implicitHeight: 20
+                        horizontalPadding: 8
+                        font.pixelSize: Theme.sizeMicro
+                        onClicked: viewer.resetMorphWeights()
+                    }
+                }
+                Repeater {
+                    model: viewer.morphTargets
+                    ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: modelData.label
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeSmall
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: Number(modelData.weight).toFixed(2)
+                                color: Theme.text
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.sizeMicro
+                            }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            from: 0.0
+                            to: 1.0
+                            value: modelData.weight
+                            onMoved: viewer.setMorphWeightOverride(modelData.meshIndex, modelData.targetIndex, value)
+                        }
+                    }
+                }
+            }
 
             // Textures summary cards
             ColumnLayout {

@@ -64,6 +64,7 @@ struct RenderSettings {
     bool showAxes = true;
     bool wireframeOverlay = false;
     bool showGroundShadow = true;
+    bool showBoundingBox = false;
     bool transparentBg = false;
     float envIntensity = 1.0f;
     float envRotationDeg = 0.0f;
@@ -93,7 +94,8 @@ public:
         const RenderSettings& settings,
         const std::vector<bool>& hiddenNodes,
         int animationIndex,
-        float animationTimeSec);
+        float animationTimeSec,
+        const std::vector<std::vector<float>>& morphOverrides = {});
 
     size_t uploadedMeshCount() const { return m_gpuMeshes.size(); }
     size_t uploadedTextureCount() const { return m_gpuTextures.size(); }
@@ -104,9 +106,12 @@ private:
         GLuint vbo = 0;
         GLuint ebo = 0;
         GLsizei indexCount = 0;
+        int meshIndex = -1;
         int materialIndex = 0;
         int nodeIndex = -1;
         int skinIndex = -1;
+        bool hasMorphs = false;
+        std::vector<float> lastMorphWeights;
     };
 
     bool buildShaders();
@@ -115,6 +120,7 @@ private:
     void clearBackground(BackgroundPreset preset, bool transparentBg);
     void renderSkybox(const OrbitCamera& camera, float aspect, float envRotRad, float envIntensity, float exposureEv);
     void renderGroundShadow(const Mat4& viewProj, const AABB& bounds, const LightingRig& rig, BackgroundPreset bgPreset);
+    void renderBoundingBox(const QMatrix4x4& viewProj, const AABB& bounds);
 
     bool m_initialized = false;
     std::unique_ptr<QOpenGLShaderProgram> m_pbrShader;
@@ -137,6 +143,9 @@ private:
 
     GLuint m_quadVao = 0;
     GLuint m_quadVbo = 0;
+
+    GLuint m_bboxVao = 0;
+    GLuint m_bboxVbo = 0;
 
     GLuint m_emptyVao = 0;
 };

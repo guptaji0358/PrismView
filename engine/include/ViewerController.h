@@ -51,6 +51,10 @@ class ViewerController : public QObject {
     Q_PROPERTY(double lightAzimuth READ lightAzimuth WRITE setLightAzimuth NOTIFY lightingChanged)
     Q_PROPERTY(double lightElevation READ lightElevation WRITE setLightElevation NOTIFY lightingChanged)
     Q_PROPERTY(bool showGroundShadow READ showGroundShadow WRITE setShowGroundShadow NOTIFY viewSettingsChanged)
+    Q_PROPERTY(bool showBoundingBox READ showBoundingBox WRITE setShowBoundingBox NOTIFY viewSettingsChanged)
+    Q_PROPERTY(int unitSystem READ unitSystem WRITE setUnitSystem NOTIFY viewSettingsChanged)
+    Q_PROPERTY(bool hasMorphTargets READ hasMorphTargets NOTIFY modelChanged)
+    Q_PROPERTY(QVariantList morphTargets READ morphTargets NOTIFY morphChanged)
     Q_PROPERTY(bool hasEnvironment READ hasEnvironment NOTIFY lightingChanged)
     Q_PROPERTY(QString environmentName READ environmentName NOTIFY lightingChanged)
     Q_PROPERTY(double envIntensity READ envIntensity WRITE setEnvIntensity NOTIFY lightingChanged)
@@ -80,6 +84,12 @@ class ViewerController : public QObject {
     Q_PROPERTY(double playbackSpeed READ playbackSpeed WRITE setPlaybackSpeed NOTIFY animationChanged)
     Q_PROPERTY(double animationTime READ animationTime WRITE setAnimationTime NOTIFY animationChanged)
     Q_PROPERTY(double animationDuration READ animationDuration NOTIFY modelChanged)
+    Q_PROPERTY(double animationFps READ animationFps CONSTANT)
+    Q_PROPERTY(int currentFrame READ currentFrame NOTIFY animationChanged)
+    Q_PROPERTY(int totalFrames READ totalFrames NOTIFY modelChanged)
+    Q_PROPERTY(bool loopRangeEnabled READ loopRangeEnabled NOTIFY animationChanged)
+    Q_PROPERTY(double loopStart READ loopStart NOTIFY animationChanged)
+    Q_PROPERTY(double loopEnd READ loopEnd NOTIFY animationChanged)
 
 public:
     struct SettingsData {
@@ -88,6 +98,7 @@ public:
         bool showGrid = true;
         bool showAxes = true;
         bool inspectorOpen = true;
+        int unitSystem = 0; // 0 = m, 1 = cm, 2 = mm
         QString activeTheme = QStringLiteral("prism_dark");
     };
 
@@ -99,6 +110,17 @@ public:
     static void saveSettings(QSettings& settings, const SettingsData& data);
     static QString ensurePngPath(const QString& pathOrUrl);
     static QStringList deduplicateRecents(const QStringList& paths, int maxItems = 10);
+    static QString formatBoundsVec(const pv::Vec3& v, int unitSystem);
+    static QString formatDimensions(const pv::Vec3& size, int unitSystem);
+    static double advanceAnimationTime(
+        double curTime,
+        double dt,
+        double duration,
+        bool loop,
+        bool rangeEnabled,
+        double rangeStart,
+        double rangeEnd,
+        bool& stopped);
 
     // Called from QML
     Q_INVOKABLE void openModel(const QString& filePathOrUrl);
@@ -132,6 +154,14 @@ public:
     // Animation controls
     Q_INVOKABLE void togglePlayPause();
     Q_INVOKABLE void stopAnimation();
+    Q_INVOKABLE void stepFrame(int deltaFrames);
+    Q_INVOKABLE void setLoopPointA();
+    Q_INVOKABLE void setLoopPointB();
+    Q_INVOKABLE void clearLoopRange();
+
+    // Morph target preview controls (view-only playback; never edits source files)
+    Q_INVOKABLE void setMorphWeightOverride(int meshIndex, int targetIndex, double weight);
+    Q_INVOKABLE void resetMorphWeights();
 
     // Property getters
     bool hasModel() const { return m_activeModel != nullptr; }
@@ -172,6 +202,13 @@ public:
     void setLightElevation(double deg);
     bool showGroundShadow() const { return m_showGroundShadow; }
     void setShowGroundShadow(bool show);
+    bool showBoundingBox() const { return m_showBoundingBox; }
+    void setShowBoundingBox(bool show);
+    int unitSystem() const { return m_unitSystem; }
+    void setUnitSystem(int unit);
+    bool hasMorphTargets() const;
+    QVariantList morphTargets() const;
+    std::vector<std::vector<float>> morphOverridesSnapshot() const;
     bool hasEnvironment() const;
     QString environmentName() const;
     double envIntensity() const { return m_envIntensity; }
@@ -214,6 +251,12 @@ public:
     double animationTime() const { return m_animationTime; }
     void setAnimationTime(double t);
     double animationDuration() const;
+    double animationFps() const { return 30.0; }
+    int currentFrame() const;
+    int totalFrames() const;
+    bool loopRangeEnabled() const { return m_loopRangeEnabled; }
+    double loopStart() const { return m_loopStart; }
+    double loopEnd() const { return m_loopEnd; }
 
     // Render-thread snapshot helpers
     pv::OrbitCamera cameraSnapshot() const;
@@ -233,6 +276,7 @@ signals:
     void turntableChanged();
     void cameraChanged();
     void animationChanged();
+    void morphChanged();
     void recentFilesChanged();
     void requestViewportUpdate();
     void screenshotRequested(const QString& savePath, bool copyToClipboard, bool transparentBg);
@@ -273,6 +317,8 @@ private:
     double m_lightAzimuth = 35.0;
     double m_lightElevation = 48.0;
     bool m_showGroundShadow = true;
+    bool m_showBoundingBox = false;
+    int m_unitSystem = 0; // 0 = m, 1 = cm, 2 = mm
     double m_envIntensity = 1.0;
     double m_envRotation = 0.0;
     bool m_showSkybox = false;
@@ -282,6 +328,7 @@ private:
     bool m_inspectorOpen = true;
     QString m_activeTheme = QStringLiteral("prism_dark");
     std::vector<bool> m_hiddenNodes; // indexed by node; cleared on every model change
+    std::vector<std::vector<float>> m_morphOverrides; // NaN = use default/animation
 
     bool m_turntableEnabled = false;
     double m_turntableSpeed = 30.0; // degrees/sec
@@ -292,6 +339,9 @@ private:
     int m_currentAnimationIndex = 0;
     bool m_isPlaying = false;
     bool m_loopPlayback = true;
+    bool m_loopRangeEnabled = false;
+    double m_loopStart = 0.0;
+    double m_loopEnd = 0.0;
     double m_playbackSpeed = 1.0;
     double m_animationTime = 0.0;
     QTimer m_animTimer;

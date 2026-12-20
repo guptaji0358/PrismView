@@ -729,7 +729,7 @@ ApplicationWindow {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottomMargin: Theme.edgeMargin
-                    width: Math.min(720, viewportHost.width - (viewer.inspectorOpen ? Theme.inspectorWidth + 44 : 24))
+                    width: Math.min(900, viewportHost.width - (viewer.inspectorOpen ? Theme.inspectorWidth + 44 : 24))
                     visible: viewer.hasModel
                 }
 

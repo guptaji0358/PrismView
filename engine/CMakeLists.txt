@@ -4,12 +4,14 @@ add_library(pv_engine STATIC
     include/CoreBridge.h
     include/OrbitCamera.h
     include/ModelLoader.h
+    include/FbxLoader.h
     include/Renderer.h
     include/ViewportItem.h
     include/ViewerController.h
     src/CoreBridge.cpp
     src/OrbitCamera.cpp
     src/ModelLoader.cpp
+    src/FbxLoader.cpp
     src/Renderer.cpp
     src/ViewportItem.cpp
     src/ViewerController.cpp

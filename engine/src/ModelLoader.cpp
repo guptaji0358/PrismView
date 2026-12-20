@@ -1,5 +1,6 @@
 #include "ModelLoader.h"
 #include "CoreBridge.h"
+#include "FbxLoader.h"
 
 #define CGLTF_IMPLEMENTATION
 #include "cgltf.h"
@@ -703,7 +704,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
     };
 
     // Meshes attached to nodes (or fallback standalone meshes)
-    auto appendGltfMesh = [&](const cgltf_mesh& gm, int nodeIndex, int skinIndex) {
+    auto appendGltfMesh = [&](const cgltf_mesh& gm, int nodeIndex, int skinIndex, const cgltf_node* ownerNode) {
         for (cgltf_size p = 0; p < gm.primitives_count; ++p) {
             const cgltf_primitive& prim = gm.primitives[p];
             if (prim.type != cgltf_primitive_type_triangles) continue;
@@ -792,6 +793,54 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                 computeSmoothNormals(mesh);
             }
 
+            // Morph targets (blend shapes): read POSITION and NORMAL deltas
+            if (prim.targets_count > 0) {
+                mesh.morphTargets.reserve(prim.targets_count);
+                mesh.defaultMorphWeights.assign(prim.targets_count, 0.0f);
+                for (cgltf_size t = 0; t < prim.targets_count; ++t) {
+                    const cgltf_morph_target& gt = prim.targets[t];
+                    MorphTarget mt;
+                    if (gm.target_names && t < gm.target_names_count && gm.target_names[t]) {
+                        mt.name = gm.target_names[t];
+                    } else {
+                        mt.name = "Target_" + std::to_string(t);
+                    }
+                    const cgltf_accessor* dPos = nullptr;
+                    const cgltf_accessor* dNorm = nullptr;
+                    for (cgltf_size a = 0; a < gt.attributes_count; ++a) {
+                        if (gt.attributes[a].type == cgltf_attribute_type_position) dPos = gt.attributes[a].data;
+                        else if (gt.attributes[a].type == cgltf_attribute_type_normal) dNorm = gt.attributes[a].data;
+                    }
+                    if (dPos) {
+                        mt.positionDeltas.resize(mesh.vertices.size(), {0.0f, 0.0f, 0.0f});
+                        const cgltf_size c = std::min<cgltf_size>(dPos->count, mesh.vertices.size());
+                        for (cgltf_size v = 0; v < c; ++v) {
+                            float d[3] = {0, 0, 0};
+                            cgltf_accessor_read_float(dPos, v, d, 3);
+                            mt.positionDeltas[v] = {d[0], d[1], d[2]};
+                        }
+                    }
+                    if (dNorm) {
+                        mt.normalDeltas.resize(mesh.vertices.size(), {0.0f, 0.0f, 0.0f});
+                        const cgltf_size c = std::min<cgltf_size>(dNorm->count, mesh.vertices.size());
+                        for (cgltf_size v = 0; v < c; ++v) {
+                            float d[3] = {0, 0, 0};
+                            cgltf_accessor_read_float(dNorm, v, d, 3);
+                            mt.normalDeltas[v] = {d[0], d[1], d[2]};
+                        }
+                    }
+                    mesh.morphTargets.push_back(std::move(mt));
+                }
+                if (gm.weights && gm.weights_count > 0) {
+                    const cgltf_size wc = std::min<cgltf_size>(gm.weights_count, mesh.defaultMorphWeights.size());
+                    for (cgltf_size w = 0; w < wc; ++w) mesh.defaultMorphWeights[w] = gm.weights[w];
+                }
+                if (ownerNode && ownerNode->weights && ownerNode->weights_count > 0) {
+                    const cgltf_size wc = std::min<cgltf_size>(ownerNode->weights_count, mesh.defaultMorphWeights.size());
+                    for (cgltf_size w = 0; w < wc; ++w) mesh.defaultMorphWeights[w] = ownerNode->weights[w];
+                }
+            }
+
             model.meshes.push_back(std::move(mesh));
         }
     };
@@ -801,12 +850,12 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         if (data->nodes[i].mesh) {
             anyNodeMesh = true;
             const int skinIndex = data->nodes[i].skin ? skinIndexOf(data->nodes[i].skin) : -1;
-            appendGltfMesh(*data->nodes[i].mesh, static_cast<int>(i), skinIndex);
+            appendGltfMesh(*data->nodes[i].mesh, static_cast<int>(i), skinIndex, &data->nodes[i]);
         }
     }
     if (!anyNodeMesh) {
         for (cgltf_size i = 0; i < data->meshes_count; ++i) {
-            appendGltfMesh(data->meshes[i], -1, -1);
+            appendGltfMesh(data->meshes[i], -1, -1, nullptr);
         }
     }
 
@@ -826,21 +875,42 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
             if (gc.target_path == cgltf_animation_path_type_translation) ch.path = AnimTargetPath::Translation;
             else if (gc.target_path == cgltf_animation_path_type_rotation) ch.path = AnimTargetPath::Rotation;
             else if (gc.target_path == cgltf_animation_path_type_scale) ch.path = AnimTargetPath::Scale;
+            else if (gc.target_path == cgltf_animation_path_type_weights) ch.path = AnimTargetPath::Weights;
             else continue;
 
-            const cgltf_size count = std::min(gc.sampler->input->count, gc.sampler->output->count);
-            ch.times.resize(count);
-            ch.values.resize(count);
-            for (cgltf_size k = 0; k < count; ++k) {
-                float tVal = 0.0f;
-                cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
-                ch.times[k] = tVal;
-                clip.duration = std::max(clip.duration, tVal);
+            if (ch.path == AnimTargetPath::Weights) {
+                const cgltf_size keyCount = gc.sampler->input->count;
+                const cgltf_size totalOut = gc.sampler->output->count;
+                if (keyCount == 0 || totalOut < keyCount) continue;
+                const cgltf_size stride = totalOut / keyCount;
+                ch.times.resize(keyCount);
+                ch.weightValues.resize(keyCount * stride);
+                for (cgltf_size k = 0; k < keyCount; ++k) {
+                    float tVal = 0.0f;
+                    cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
+                    ch.times[k] = tVal;
+                    clip.duration = std::max(clip.duration, tVal);
+                    for (cgltf_size w = 0; w < stride; ++w) {
+                        float wv = 0.0f;
+                        cgltf_accessor_read_float(gc.sampler->output, k * stride + w, &wv, 1);
+                        ch.weightValues[k * stride + w] = wv;
+                    }
+                }
+            } else {
+                const cgltf_size count = std::min(gc.sampler->input->count, gc.sampler->output->count);
+                ch.times.resize(count);
+                ch.values.resize(count);
+                for (cgltf_size k = 0; k < count; ++k) {
+                    float tVal = 0.0f;
+                    cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
+                    ch.times[k] = tVal;
+                    clip.duration = std::max(clip.duration, tVal);
 
-                float val[4] = {0, 0, 0, 1};
-                const cgltf_size numComp = (ch.path == AnimTargetPath::Rotation) ? 4 : 3;
-                cgltf_accessor_read_float(gc.sampler->output, k, val, numComp);
-                ch.values[k] = {val[0], val[1], val[2], val[3]};
+                    float val[4] = {0, 0, 0, 1};
+                    const cgltf_size numComp = (ch.path == AnimTargetPath::Rotation) ? 4 : 3;
+                    cgltf_accessor_read_float(gc.sampler->output, k, val, numComp);
+                    ch.values[k] = {val[0], val[1], val[2], val[3]};
+                }
             }
             if (!ch.times.empty()) {
                 clip.channels.push_back(std::move(ch));
@@ -889,6 +959,9 @@ LoadResult ModelLoader::loadFromFile(const std::string& utf8Path) {
         case PV_FORMAT_GLB:
         case PV_FORMAT_GLTF:
             res = loadGltf(model->filePath, *model);
+            break;
+        case PV_FORMAT_FBX:
+            res = FbxLoader::loadFromFile(model->filePath);
             break;
         default:
             return {false, nullptr, probe.message};
