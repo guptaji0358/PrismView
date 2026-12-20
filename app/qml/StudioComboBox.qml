@@ -9,13 +9,23 @@ ComboBox {
     hoverEnabled: true
     // Optional leading icon name (see StudioIcon.qml)
     property string iconName: ""
+    // Optional per-item icon names, index-aligned with `model`. Empty entries
+    // (or a short array) mean "no icon" for that row.
+    property var itemIcons: []
+
+    function itemIconAt(i) {
+        return (itemIcons && i >= 0 && itemIcons.length > i && itemIcons[i]) ? itemIcons[i] : ""
+    }
+
+    // Closed button shows the selected item's icon, falling back to iconName.
+    readonly property string closedIconName: itemIconAt(currentIndex) || iconName
 
     StudioIcon {
         x: 9
         z: 2
         anchors.verticalCenter: parent.verticalCenter
-        visible: combo.iconName.length > 0
-        name: combo.iconName
+        visible: combo.closedIconName.length > 0
+        name: combo.closedIconName
         size: 14
         color: combo.enabled ? (combo.hovered ? Theme.text : Theme.textMuted) : Theme.textDim
     }
@@ -30,7 +40,7 @@ ComboBox {
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
-            ctx.strokeStyle = combo.enabled ? (combo.hovered ? "#edf1f7" : "#8893aa") : "#58627a"
+            ctx.strokeStyle = combo.enabled ? (combo.hovered ? Theme.text : Theme.textMuted) : Theme.textDim
             ctx.lineWidth = 1.5
             ctx.lineCap = "round"
             ctx.lineJoin = "round"
@@ -46,10 +56,14 @@ ComboBox {
             function onHoveredChanged() { parent.requestPaint() }
             function onEnabledChanged() { parent.requestPaint() }
         }
+        Connections {
+            target: Theme
+            function onActiveThemeIdChanged() { parent.requestPaint() }
+        }
     }
 
     contentItem: Text {
-        leftPadding: combo.iconName.length > 0 ? 29 : 10
+        leftPadding: combo.closedIconName.length > 0 ? 29 : 10
         rightPadding: 24
         text: combo.displayText
         font: combo.font
@@ -70,7 +84,8 @@ ComboBox {
 
     popup: Popup {
         y: combo.height + 6
-        width: Math.max(combo.width, 128)
+        // Wide enough for icon + label + trailing check without clipping
+        width: Math.max(combo.width, 148)
         implicitHeight: contentItem.implicitHeight + 10
         padding: 5
 
@@ -101,20 +116,35 @@ ComboBox {
     }
 
     delegate: ItemDelegate {
+        id: entry
         width: ListView.view ? ListView.view.width : combo.width - 10
         height: 28
         highlighted: combo.highlightedIndex === index
 
+        readonly property string entryIcon: combo.itemIconAt(index)
+        readonly property bool emphasised: highlighted || hovered
+
         contentItem: Text {
-            leftPadding: 6
+            leftPadding: entry.entryIcon.length > 0 ? 28 : 6
             rightPadding: 24
             text: modelData
-            color: (highlighted || hovered) ? Theme.textOnAccent : Theme.text
+            color: entry.emphasised ? Theme.textOnAccent : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeBody
             font.weight: (combo.currentIndex === index) ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
+        }
+
+        StudioIcon {
+            z: 2
+            x: 6
+            anchors.verticalCenter: parent.verticalCenter
+            visible: entry.entryIcon.length > 0
+            name: entry.entryIcon
+            size: 13
+            color: entry.emphasised ? Theme.textOnAccent
+                 : (combo.currentIndex === index ? Theme.accentText : Theme.textMuted)
         }
 
         StudioIcon {
@@ -125,14 +155,14 @@ ComboBox {
             visible: combo.currentIndex === index
             name: "check"
             size: 12
-            color: (highlighted || hovered) ? Theme.textOnAccent : Theme.accentText
+            color: entry.emphasised ? Theme.textOnAccent : Theme.accentText
         }
 
         background: Rectangle {
             radius: Theme.radiusSmall
             color: (combo.currentIndex === index)
                 ? Theme.accentSoft
-                : (hovered || highlighted ? Theme.surfaceHover : "transparent")
+                : (entry.hovered || entry.highlighted ? Theme.surfaceHover : "transparent")
         }
     }
 }

@@ -3,9 +3,12 @@
 #include "OrbitCamera.h"
 #include "SceneData.h"
 
+#include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QImage>
 #include <QMutex>
 #include <QObject>
+#include <QSettings>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -40,12 +43,21 @@ class ViewerController : public QObject {
 
     // Viewport & rendering settings
     Q_PROPERTY(int shadingMode READ shadingMode WRITE setShadingMode NOTIFY viewSettingsChanged)
+    Q_PROPERTY(bool wireframeOverlay READ wireframeOverlay WRITE setWireframeOverlay NOTIFY viewSettingsChanged)
     Q_PROPERTY(int backgroundPreset READ backgroundPreset WRITE setBackgroundPreset NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool showAxes READ showAxes WRITE setShowAxes NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewSettingsChanged)
+    Q_PROPERTY(bool inspectorOpen READ inspectorOpen WRITE setInspectorOpen NOTIFY uiSettingsChanged)
+    Q_PROPERTY(QString activeTheme READ activeTheme WRITE setActiveTheme NOTIFY uiSettingsChanged)
     // Per-part visibility (mesh-bearing nodes): [{index, name, hidden}]
     Q_PROPERTY(QVariantList nodeVisibility READ nodeVisibility NOTIFY viewSettingsChanged)
+
+    // Turntable auto-rotate & camera orientation
+    Q_PROPERTY(bool turntableEnabled READ turntableEnabled WRITE setTurntableEnabled NOTIFY turntableChanged)
+    Q_PROPERTY(double turntableSpeed READ turntableSpeed WRITE setTurntableSpeed NOTIFY turntableChanged)
+    Q_PROPERTY(double cameraYaw READ cameraYaw NOTIFY cameraChanged)
+    Q_PROPERTY(double cameraPitch READ cameraPitch NOTIFY cameraChanged)
 
     // Animation playback
     Q_PROPERTY(bool hasAnimations READ hasAnimations NOTIFY modelChanged)
@@ -58,14 +70,35 @@ class ViewerController : public QObject {
     Q_PROPERTY(double animationDuration READ animationDuration NOTIFY modelChanged)
 
 public:
+    struct SettingsData {
+        QStringList recentFiles;
+        int backgroundPreset = 0;
+        bool showGrid = true;
+        bool showAxes = true;
+        bool inspectorOpen = true;
+        QString activeTheme = QStringLiteral("prism_dark");
+    };
+
     explicit ViewerController(QObject* parent = nullptr);
     ~ViewerController() override;
+
+    // Testable helpers (no GUI / %APPDATA% side effects)
+    static SettingsData loadSettings(QSettings& settings);
+    static void saveSettings(QSettings& settings, const SettingsData& data);
+    static QString ensurePngPath(const QString& pathOrUrl);
+    static QStringList deduplicateRecents(const QStringList& paths, int maxItems = 10);
 
     // Called from QML
     Q_INVOKABLE void openModel(const QString& filePathOrUrl);
     Q_INVOKABLE void loadReferenceCube();
     Q_INVOKABLE void closeModel();
     Q_INVOKABLE void clearError();
+    Q_INVOKABLE void clearRecentFiles();
+
+    // Screenshot / render capture (view-only)
+    Q_INVOKABLE void saveScreenshot(const QString& filePathOrUrl, bool transparentBg);
+    Q_INVOKABLE void copyScreenshotToClipboard(bool transparentBg);
+    void handleCapturedImage(const QImage& img, const QString& savePath, bool copyToClipboard);
 
     // Camera controls
     Q_INVOKABLE void orbit(float deltaX, float deltaY);
@@ -74,6 +107,7 @@ public:
     Q_INVOKABLE void resetCamera();
     Q_INVOKABLE void fitModel(float viewportWidth, float viewportHeight);
     Q_INVOKABLE void setCameraPreset(int presetIndex);
+    Q_INVOKABLE void setViewportDragging(bool dragging);
 
     // Part visibility (view-only; nothing in the file is changed)
     Q_INVOKABLE void setNodeHidden(int nodeIndex, bool hidden);
@@ -108,6 +142,8 @@ public:
 
     int shadingMode() const { return m_shadingMode; }
     void setShadingMode(int mode);
+    bool wireframeOverlay() const { return m_wireframeOverlay; }
+    void setWireframeOverlay(bool enabled);
     int backgroundPreset() const { return m_backgroundPreset; }
     void setBackgroundPreset(int preset);
     bool showGrid() const { return m_showGrid; }
@@ -118,6 +154,17 @@ public:
     QVariantList nodeVisibility() const;
     std::vector<bool> hiddenNodeMask() const { return m_hiddenNodes; }
     void setOrthographic(bool ortho);
+    bool inspectorOpen() const { return m_inspectorOpen; }
+    void setInspectorOpen(bool open);
+    QString activeTheme() const { return m_activeTheme; }
+    void setActiveTheme(const QString& themeId);
+
+    bool turntableEnabled() const { return m_turntableEnabled; }
+    void setTurntableEnabled(bool enabled);
+    double turntableSpeed() const { return m_turntableSpeed; }
+    void setTurntableSpeed(double degPerSec);
+    double cameraYaw() const;
+    double cameraPitch() const;
 
     bool hasAnimations() const;
     QStringList animationNames() const;
@@ -143,9 +190,13 @@ signals:
     void errorChanged();
     void statusChanged();
     void viewSettingsChanged();
+    void uiSettingsChanged();
+    void turntableChanged();
+    void cameraChanged();
     void animationChanged();
     void recentFilesChanged();
     void requestViewportUpdate();
+    void screenshotRequested(const QString& savePath, bool copyToClipboard, bool transparentBg);
 
 private:
     struct AsyncLoadOutcome {
@@ -157,6 +208,10 @@ private:
 
     void applyLoadedModel(std::shared_ptr<pv::SceneModel> model);
     void onAnimationTick();
+    void onTurntableTick();
+    void syncTurntableTimer();
+    void persistCurrentSettings() const;
+    void restorePersistedSettings();
     QString normalizePath(const QString& pathOrUrl) const;
 
     mutable QMutex m_mutex;
@@ -170,10 +225,19 @@ private:
     QString m_statusMessage = "Ready — Open a 3D model (GLB, glTF, OBJ, STL) or drag & drop.";
 
     int m_shadingMode = 0;      // MaterialPreview
+    bool m_wireframeOverlay = false;
     int m_backgroundPreset = 0; // DarkStudio
     bool m_showGrid = true;
     bool m_showAxes = true;
+    bool m_inspectorOpen = true;
+    QString m_activeTheme = QStringLiteral("prism_dark");
     std::vector<bool> m_hiddenNodes; // indexed by node; cleared on every model change
+
+    bool m_turntableEnabled = false;
+    double m_turntableSpeed = 30.0; // degrees/sec
+    bool m_viewportDragging = false;
+    QTimer m_turntableTimer;
+    QElapsedTimer m_turntableClock;
 
     int m_currentAnimationIndex = 0;
     bool m_isPlaying = false;

@@ -273,7 +273,22 @@ FloatingPanel {
                 spacing: 4
                 visible: viewer.recentFiles.length > 0
 
-                SectionHeader { title: "RECENT FILES"; iconName: "open" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SectionHeader { title: "RECENT FILES"; iconName: "open"; Layout.fillWidth: true }
+                    StudioButton {
+                        text: "Clear"
+                        iconName: "trash"
+                        variant: "ghost"
+                        pill: true
+                        implicitHeight: 20
+                        horizontalPadding: 8
+                        font.pixelSize: Theme.sizeMicro
+                        tip: "Clear recent files list"
+                        onClicked: viewer.clearRecentFiles()
+                    }
+                }
                 Repeater {
                     model: viewer.recentFiles
                     StudioButton {

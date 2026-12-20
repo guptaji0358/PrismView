@@ -19,6 +19,7 @@ qt_add_qml_module(PrismView
         qml/CustomTitleBar.qml
         qml/InspectorDrawer.qml
         qml/AnimationDock.qml
+        qml/OrientationGizmo.qml
         qml/EmptyStateOverlay.qml
         qml/ToastBanner.qml
         qml/Main.qml

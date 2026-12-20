@@ -45,7 +45,9 @@ public:
         bool showAxes,
         const std::vector<bool>& hiddenNodes,
         int animationIndex,
-        float animationTimeSec);
+        float animationTimeSec,
+        bool wireframeOverlay = false,
+        bool transparentBg = false);
 
     size_t uploadedMeshCount() const { return m_gpuMeshes.size(); }
     size_t uploadedTextureCount() const { return m_gpuTextures.size(); }
@@ -63,7 +65,7 @@ private:
 
     bool buildShaders();
     void buildGridAndAxes();
-    void clearBackground(BackgroundPreset preset);
+    void clearBackground(BackgroundPreset preset, bool transparentBg);
 
     bool m_initialized = false;
     std::unique_ptr<QOpenGLShaderProgram> m_pbrShader;

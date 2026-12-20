@@ -23,6 +23,7 @@ FloatingPanel {
 
         // Minimal wireframe prism emblem
         Canvas {
+            id: emblemCanvas
             Layout.alignment: Qt.AlignHCenter
             width: 58
             height: 58
@@ -62,6 +63,10 @@ FloatingPanel {
                 ctx.moveTo(29, 29)
                 ctx.lineTo(29, 48)
                 ctx.stroke()
+            }
+            Connections {
+                target: Theme
+                function onActiveThemeIdChanged() { emblemCanvas.requestPaint() }
             }
         }
 

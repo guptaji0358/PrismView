@@ -59,6 +59,7 @@ Rectangle {
 
         // Custom geometric Prism brand mark
         Canvas {
+            id: brandCanvas
             width: 22
             height: 22
             Layout.alignment: Qt.AlignVCenter
@@ -91,6 +92,10 @@ Rectangle {
                 ctx.moveTo(11, 11)
                 ctx.lineTo(11, 20)
                 ctx.stroke()
+            }
+            Connections {
+                target: Theme
+                function onActiveThemeIdChanged() { brandCanvas.requestPaint() }
             }
         }
 
@@ -189,6 +194,22 @@ Rectangle {
         }
 
         Item { Layout.fillWidth: true }
+
+        // Live theme switcher
+        StudioComboBox {
+            implicitWidth: 148
+            implicitHeight: 26
+            iconName: "theme"
+            model: Theme.themeLabels
+            // One icon per entry in Theme.themeIds: prism_dark, midnight_amber, prism_light
+            itemIcons: ["moon", "stars", "sun"]
+            currentIndex: Math.max(0, Theme.themeIds.indexOf(viewer.activeTheme))
+            onActivated: (idx) => {
+                if (idx >= 0 && idx < Theme.themeIds.length) {
+                    viewer.activeTheme = Theme.themeIds[idx]
+                }
+            }
+        }
 
         // Inspector toggle
         StudioButton {

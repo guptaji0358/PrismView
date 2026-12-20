@@ -12,6 +12,12 @@ void OrbitCamera::orbit(float deltaX, float deltaY) {
     m_pitchDeg = std::clamp(m_pitchDeg + deltaY * kSensitivity, -89.0f, 89.0f);
 }
 
+void OrbitCamera::rotateYaw(float deltaDeg) {
+    m_yawDeg += deltaDeg;
+    if (m_yawDeg > 180.0f) m_yawDeg -= 360.0f;
+    if (m_yawDeg < -180.0f) m_yawDeg += 360.0f;
+}
+
 void OrbitCamera::pan(float deltaX, float deltaY, float viewportHeight) {
     const float h = std::max(viewportHeight, 1.0f);
     const float worldPerPixel = (2.0f * m_distance * std::tan(degToRad(m_fovDeg) * 0.5f)) / h;
@@ -81,6 +87,10 @@ void OrbitCamera::applyPreset(CameraPreset preset) {
         case CameraPreset::Top:
             m_yawDeg = 0.0f;
             m_pitchDeg = 88.5f;
+            break;
+        case CameraPreset::Bottom:
+            m_yawDeg = 0.0f;
+            m_pitchDeg = -88.5f;
             break;
         case CameraPreset::Isometric:
         default:

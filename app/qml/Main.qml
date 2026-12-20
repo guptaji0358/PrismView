@@ -17,8 +17,18 @@ ApplicationWindow {
         : "PrismView — 3D Model Viewer"
     color: Theme.bg
 
-    property bool inspectorOpen: true
     property bool dragHovering: false
+    property bool captureTransparentBg: false
+
+    Component.onCompleted: Theme.activeThemeId = viewer.activeTheme
+    Connections {
+        target: viewer
+        function onUiSettingsChanged() {
+            if (Theme.activeThemeId !== viewer.activeTheme) {
+                Theme.activeThemeId = viewer.activeTheme
+            }
+        }
+    }
 
     // Keyboard shortcuts
     Shortcut { sequence: "Ctrl+O"; onActivated: openDialog.open() }
@@ -27,13 +37,14 @@ ApplicationWindow {
     Shortcut { sequence: "F"; onActivated: viewer.fitModel(viewport.width, viewport.height) }
     Shortcut { sequence: "G"; onActivated: viewer.showGrid = !viewer.showGrid }
     Shortcut { sequence: "Space"; onActivated: viewer.togglePlayPause() }
-    Shortcut { sequence: "I"; onActivated: inspectorOpen = !inspectorOpen }
+    Shortcut { sequence: "I"; onActivated: viewer.inspectorOpen = !viewer.inspectorOpen }
     Shortcut { sequence: "0"; onActivated: viewer.setCameraPreset(0) }
     Shortcut { sequence: "1"; onActivated: viewer.setCameraPreset(1) }
     Shortcut { sequence: "2"; onActivated: viewer.setCameraPreset(2) }
     Shortcut { sequence: "3"; onActivated: viewer.setCameraPreset(3) }
     Shortcut { sequence: "4"; onActivated: viewer.setCameraPreset(4) }
     Shortcut { sequence: "5"; onActivated: viewer.setCameraPreset(5) }
+    Shortcut { sequence: "6"; onActivated: viewer.setCameraPreset(6) }
 
     FileDialog {
         id: openDialog
@@ -46,6 +57,15 @@ ApplicationWindow {
             "All Files (*.*)"
         ]
         onAccepted: viewer.openModel(selectedFile.toString())
+    }
+
+    FileDialog {
+        id: saveScreenshotDialog
+        title: "Save Viewport Screenshot"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "png"
+        nameFilters: ["PNG Image (*.png)"]
+        onAccepted: viewer.saveScreenshot(selectedFile.toString(), window.captureTransparentBg)
     }
 
     // Outer frameless shell with subtle crisp border
@@ -66,9 +86,9 @@ ApplicationWindow {
             CustomTitleBar {
                 Layout.fillWidth: true
                 targetWindow: window
-                inspectorOpen: window.inspectorOpen
+                inspectorOpen: viewer.inspectorOpen
                 onOpenRequested: openDialog.open()
-                onToggleInspector: window.inspectorOpen = !window.inspectorOpen
+                onToggleInspector: viewer.inspectorOpen = !viewer.inspectorOpen
             }
 
             // Edge-to-edge 3D viewport stage with floating glass chrome
@@ -96,8 +116,16 @@ ApplicationWindow {
                         lastX = mouse.x
                         lastY = mouse.y
                         dragging = true
+                        viewer.setViewportDragging(true)
                     }
-                    onReleased: { dragging = false }
+                    onReleased: {
+                        dragging = false
+                        viewer.setViewportDragging(false)
+                    }
+                    onCanceled: {
+                        dragging = false
+                        viewer.setViewportDragging(false)
+                    }
                     onPositionChanged: (mouse) => {
                         if (!dragging) return
                         const dx = mouse.x - lastX
@@ -156,7 +184,7 @@ ApplicationWindow {
                     anchors.margins: Theme.edgeMargin
                     height: Theme.hudHeight
                     radius: Theme.radiusPill
-                    width: Math.min(hudRow.implicitWidth + 16, viewportHost.width - (window.inspectorOpen ? Theme.inspectorWidth + 44 : 24))
+                    width: Math.min(hudRow.implicitWidth + 16, viewportHost.width - (viewer.inspectorOpen ? Theme.inspectorWidth + 132 : 124))
 
                     RowLayout {
                         id: hudRow
@@ -164,12 +192,24 @@ ApplicationWindow {
                         spacing: 4
 
                         StudioComboBox {
-                            implicitWidth: 142
+                            implicitWidth: 132
                             implicitHeight: 26
                             iconName: "shading"
                             model: ["Material PBR", "Solid Clay", "Wireframe"]
+                            itemIcons: ["shading", "cube", "wireframe"]
                             currentIndex: viewer.shadingMode
                             onActivated: (idx) => viewer.shadingMode = idx
+                        }
+
+                        StudioButton {
+                            text: "Wire"
+                            iconName: "wireframe"
+                            pill: true
+                            implicitHeight: 26
+                            enabled: viewer.shadingMode !== 2
+                            checked: viewer.wireframeOverlay
+                            tip: "Overlay wireframe edges on PBR / Solid shading"
+                            onClicked: viewer.wireframeOverlay = !viewer.wireframeOverlay
                         }
 
                         StudioButton {
@@ -185,10 +225,11 @@ ApplicationWindow {
                         Rectangle { width: 1; height: 18; color: Theme.border; Layout.leftMargin: 2; Layout.rightMargin: 2 }
 
                         StudioComboBox {
-                            implicitWidth: 104
+                            implicitWidth: 100
                             implicitHeight: 26
                             iconName: "camera"
-                            model: ["Iso", "Front", "Back", "Left", "Right", "Top"]
+                            model: ["Iso", "Front", "Back", "Left", "Right", "Top", "Bottom"]
+                            itemIcons: ["cube", "view_front", "view_back", "view_left", "view_right", "view_top", "view_bottom"]
                             currentIndex: 0
                             onActivated: (idx) => viewer.setCameraPreset(idx)
                         }
@@ -208,6 +249,17 @@ ApplicationWindow {
                             implicitHeight: 26
                             tip: "Reset camera (R)"
                             onClicked: viewer.resetCamera()
+                        }
+
+                        StudioButton {
+                            id: spinBtn
+                            text: "Spin"
+                            iconName: "turntable"
+                            pill: true
+                            implicitHeight: 26
+                            checked: viewer.turntableEnabled || spinPopup.visible
+                            tip: "Turntable auto-rotate (pauses while dragging)"
+                            onClicked: spinPopup.visible ? spinPopup.close() : spinPopup.open()
                         }
 
                         Rectangle { width: 1; height: 18; color: Theme.border; Layout.leftMargin: 2; Layout.rightMargin: 2 }
@@ -244,14 +296,160 @@ ApplicationWindow {
                         }
 
                         StudioComboBox {
-                            implicitWidth: 132
+                            implicitWidth: 126
                             implicitHeight: 26
                             iconName: "background"
                             model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]
+                            itemIcons: ["moon", "swatch", "stars", "sun"]
                             currentIndex: viewer.backgroundPreset
                             onActivated: (idx) => viewer.backgroundPreset = idx
                         }
+
+                        StudioButton {
+                            id: captureBtn
+                            iconName: "snapshot"
+                            pill: true
+                            implicitWidth: 30
+                            implicitHeight: 26
+                            horizontalPadding: 0
+                            checked: capturePopup.visible
+                            tip: "Capture viewport screenshot (PNG / clipboard)"
+                            onClicked: capturePopup.visible ? capturePopup.close() : capturePopup.open()
+                        }
                     }
+                }
+
+                // Turntable popover
+                Popup {
+                    id: spinPopup
+                    parent: spinBtn
+                    x: 0
+                    y: spinBtn.height + 10
+                    width: 224
+                    padding: 12
+
+                    background: FloatingPanel {
+                        color: Theme.surface
+                        border.color: Theme.borderStrong
+                    }
+
+                    contentItem: ColumnLayout {
+                        spacing: 8
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "TURNTABLE"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeMicro
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.1
+                                Layout.fillWidth: true
+                            }
+                            StudioButton {
+                                text: viewer.turntableEnabled ? "On" : "Off"
+                                pill: true
+                                implicitHeight: 22
+                                horizontalPadding: 10
+                                checked: viewer.turntableEnabled
+                                variant: viewer.turntableEnabled ? "accent" : "surface"
+                                onClicked: viewer.turntableEnabled = !viewer.turntableEnabled
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Speed"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeSmall
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: Math.round(viewer.turntableSpeed) + "°/s"
+                                color: Theme.text
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.sizeSmall
+                            }
+                        }
+                        StudioSlider {
+                            Layout.fillWidth: true
+                            from: 5
+                            to: 120
+                            value: viewer.turntableSpeed
+                            onMoved: viewer.turntableSpeed = value
+                        }
+                    }
+                }
+
+                // Screenshot capture popover
+                Popup {
+                    id: capturePopup
+                    parent: captureBtn
+                    x: captureBtn.width - width
+                    y: captureBtn.height + 10
+                    width: 224
+                    padding: 12
+
+                    background: FloatingPanel {
+                        color: Theme.surface
+                        border.color: Theme.borderStrong
+                    }
+
+                    contentItem: ColumnLayout {
+                        spacing: 8
+                        Text {
+                            text: "CAPTURE VIEWPORT"
+                            color: Theme.textMuted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sizeMicro
+                            font.weight: Font.Bold
+                            font.letterSpacing: 1.1
+                        }
+                        StudioButton {
+                            Layout.fillWidth: true
+                            text: window.captureTransparentBg ? "Transparent BG: On" : "Transparent BG: Off"
+                            variant: window.captureTransparentBg ? "surface" : "ghost"
+                            checked: window.captureTransparentBg
+                            pill: true
+                            implicitHeight: 26
+                            onClicked: window.captureTransparentBg = !window.captureTransparentBg
+                        }
+                        StudioButton {
+                            Layout.fillWidth: true
+                            text: "Save PNG…"
+                            iconName: "snapshot"
+                            variant: "accent"
+                            pill: true
+                            implicitHeight: 28
+                            onClicked: {
+                                capturePopup.close()
+                                saveScreenshotDialog.open()
+                            }
+                        }
+                        StudioButton {
+                            Layout.fillWidth: true
+                            text: "Copy to Clipboard"
+                            iconName: "copy"
+                            variant: "surface"
+                            pill: true
+                            implicitHeight: 28
+                            onClicked: {
+                                capturePopup.close()
+                                viewer.copyScreenshotToClipboard(window.captureTransparentBg)
+                            }
+                        }
+                    }
+                }
+
+                // Interactive corner Orientation Gizmo
+                OrientationGizmo {
+                    anchors.top: parent.top
+                    anchors.right: viewer.inspectorOpen ? inspector.left : parent.right
+                    anchors.margins: Theme.edgeMargin
+                    yawDeg: viewer.cameraYaw
+                    pitchDeg: viewer.cameraPitch
+                    onPresetClicked: (presetIdx) => viewer.setCameraPreset(presetIdx)
                 }
 
                 // Parts visibility popover
@@ -338,7 +536,7 @@ ApplicationWindow {
                     anchors.topMargin: Theme.edgeMargin
                     anchors.rightMargin: Theme.edgeMargin
                     anchors.bottomMargin: Theme.edgeMargin
-                    open: window.inspectorOpen
+                    open: viewer.inspectorOpen
                 }
 
                 // Floating Bottom Animation Dock
@@ -347,7 +545,7 @@ ApplicationWindow {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottomMargin: Theme.edgeMargin
-                    width: Math.min(720, viewportHost.width - (window.inspectorOpen ? Theme.inspectorWidth + 44 : 24))
+                    width: Math.min(720, viewportHost.width - (viewer.inspectorOpen ? Theme.inspectorWidth + 44 : 24))
                     visible: viewer.hasModel
                 }
 
@@ -397,7 +595,7 @@ ApplicationWindow {
                 // Empty State Overlay
                 EmptyStateOverlay {
                     anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: window.inspectorOpen ? -Theme.inspectorWidth / 2 : 0
+                    anchors.horizontalCenterOffset: viewer.inspectorOpen ? -Theme.inspectorWidth / 2 : 0
                     visible: !viewer.hasModel && !viewer.isLoading && viewer.errorMessage.length === 0
                     dragActive: window.dragHovering
                     onOpenRequested: openDialog.open()
@@ -406,7 +604,7 @@ ApplicationWindow {
                 // Loading Overlay
                 FloatingPanel {
                     anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: window.inspectorOpen ? -Theme.inspectorWidth / 2 : 0
+                    anchors.horizontalCenterOffset: viewer.inspectorOpen ? -Theme.inspectorWidth / 2 : 0
                     width: 260
                     height: 92
                     color: Theme.surface
@@ -435,7 +633,7 @@ ApplicationWindow {
                 ToastBanner {
                     anchors.top: hudBar.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.horizontalCenterOffset: window.inspectorOpen ? -Theme.inspectorWidth / 2 : 0
+                    anchors.horizontalCenterOffset: viewer.inspectorOpen ? -Theme.inspectorWidth / 2 : 0
                     anchors.topMargin: 12
                     width: Math.min(parent.width - 64, 540)
                     message: viewer.errorMessage

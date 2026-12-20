@@ -1,7 +1,9 @@
 #include "CoreBridge.h"
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
+#include "ViewerController.h"
 
+#include <QSettings>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -412,6 +414,54 @@ static void testNodeVisibilityWalksAncestors() {
     CHECK(!model.isNodeHidden(-1, hidden), "No node means not hidden");
 }
 
+static void testPhase1SettingsAndHelpers() {
+    std::cout << "Running testPhase1SettingsAndHelpers...\n";
+    // Camera Bottom preset and rotateYaw
+    pv::OrbitCamera cam;
+    cam.applyPreset(pv::CameraPreset::Bottom);
+    CHECK(cam.pitchDegrees() < -80.0f, "Bottom camera preset sets negative pitch");
+    const float yaw0 = cam.yawDegrees();
+    cam.rotateYaw(45.0f);
+    CHECK(std::fabs(cam.yawDegrees() - (yaw0 + 45.0f)) < 1e-4f, "rotateYaw advances yaw accurately");
+
+    // Screenshot path normalization
+    CHECK(ViewerController::ensurePngPath("C:/tmp/shot") == "C:/tmp/shot.png", "ensurePngPath appends .png");
+    CHECK(ViewerController::ensurePngPath("C:/tmp/shot.PNG") == "C:/tmp/shot.PNG", "ensurePngPath preserves .PNG");
+    CHECK(ViewerController::ensurePngPath("").isEmpty(), "ensurePngPath handles empty string");
+
+    // Recent file deduplication and max cap
+    QStringList many;
+    for (int i = 0; i < 15; ++i) many << QString("C:/m%1.glb").arg(i);
+    many << "c:/m3.glb"; // case-insensitive duplicate
+    const QStringList deduped = ViewerController::deduplicateRecents(many, 10);
+    CHECK(deduped.size() == 10, "deduplicateRecents caps at 10");
+
+    // Settings INI round-trip in temp directory (never touches %APPDATA%)
+    const fs::path iniPath = fs::temp_directory_path() / "pv_cpp_test_settings.ini";
+    fs::remove(iniPath);
+    {
+        QSettings writer(QString::fromStdString(iniPath.u8string()), QSettings::IniFormat);
+        ViewerController::SettingsData s;
+        s.recentFiles = {"C:/a.glb", "C:/b.obj", "c:/A.GLB"};
+        s.backgroundPreset = 2;
+        s.showGrid = false;
+        s.showAxes = false;
+        s.inspectorOpen = false;
+        s.activeTheme = "midnight_amber";
+        ViewerController::saveSettings(writer, s);
+    }
+    {
+        QSettings reader(QString::fromStdString(iniPath.u8string()), QSettings::IniFormat);
+        const ViewerController::SettingsData loaded = ViewerController::loadSettings(reader);
+        CHECK(loaded.recentFiles.size() == 2, "Loaded recents deduplicated");
+        CHECK(loaded.backgroundPreset == 2, "Loaded backgroundPreset matches");
+        CHECK(!loaded.showGrid && !loaded.showAxes, "Loaded grid/axes flags match");
+        CHECK(!loaded.inspectorOpen, "Loaded inspectorOpen matches");
+        CHECK(loaded.activeTheme == "midnight_amber", "Loaded activeTheme matches");
+    }
+    fs::remove(iniPath);
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -423,6 +473,7 @@ int main(int argc, char* argv[]) {
     testGltfAlphaModeAndImageCache();
     testGltfSkinAndEmissiveStrength();
     testNodeVisibilityWalksAncestors();
+    testPhase1SettingsAndHelpers();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";

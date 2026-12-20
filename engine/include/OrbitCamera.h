@@ -10,7 +10,8 @@ enum class CameraPreset {
     Back,
     Left,
     Right,
-    Top
+    Top,
+    Bottom
 };
 
 class OrbitCamera {
@@ -18,6 +19,7 @@ public:
     OrbitCamera();
 
     void orbit(float deltaX, float deltaY);
+    void rotateYaw(float deltaDeg);
     void pan(float deltaX, float deltaY, float viewportHeight);
     void zoom(float wheelSteps);
     void reset();

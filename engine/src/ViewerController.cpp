@@ -2,25 +2,40 @@
 #include "CoreBridge.h"
 #include "ModelLoader.h"
 
+#include <QClipboard>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
+#include <cmath>
 
 namespace {
+constexpr int kMaxRecentFiles = 10;
+
 QString fmtVec3(const pv::Vec3& v) {
     return QString("%1, %2, %3")
         .arg(v.x, 0, 'f', 2)
         .arg(v.y, 0, 'f', 2)
         .arg(v.z, 0, 'f', 2);
 }
+
+QSettings makeAppSettings() {
+    return QSettings(QSettings::IniFormat, QSettings::UserScope,
+                     QStringLiteral("PrismView"), QStringLiteral("PrismView"));
+}
 } // namespace
 
 ViewerController::ViewerController(QObject* parent)
     : QObject(parent) {
+    restorePersistedSettings();
+
     m_animTimer.setInterval(16);
     connect(&m_animTimer, &QTimer::timeout, this, &ViewerController::onAnimationTick);
+
+    m_turntableTimer.setInterval(16);
+    connect(&m_turntableTimer, &QTimer::timeout, this, &ViewerController::onTurntableTick);
 
     connect(&m_loadWatcher, &QFutureWatcher<AsyncLoadOutcome>::finished, this, [this]() {
         const AsyncLoadOutcome out = m_loadWatcher.result();
@@ -41,6 +56,7 @@ ViewerController::ViewerController(QObject* parent)
 
         if (!out.model->filePath.empty()) {
             pv::CoreBridge::addRecentFile(out.model->filePath);
+            persistCurrentSettings();
             emit recentFilesChanged();
         }
         applyLoadedModel(out.model);
@@ -53,6 +69,89 @@ ViewerController::~ViewerController() {
         m_loadWatcher.waitForFinished();
     }
     m_animTimer.stop();
+    m_turntableTimer.stop();
+}
+
+QStringList ViewerController::deduplicateRecents(const QStringList& paths, int maxItems) {
+    QStringList result;
+    const int limit = std::max(0, maxItems);
+    for (const QString& raw : paths) {
+        const QString trimmed = raw.trimmed();
+        if (trimmed.isEmpty()) continue;
+        bool exists = false;
+        for (const QString& item : result) {
+            if (item.compare(trimmed, Qt::CaseInsensitive) == 0) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            result.append(trimmed);
+            if (result.size() >= limit) break;
+        }
+    }
+    return result;
+}
+
+ViewerController::SettingsData ViewerController::loadSettings(QSettings& settings) {
+    SettingsData data;
+    data.recentFiles = deduplicateRecents(settings.value(QStringLiteral("recentFiles")).toStringList(), kMaxRecentFiles);
+    data.backgroundPreset = std::clamp(settings.value(QStringLiteral("view/backgroundPreset"), 0).toInt(), 0, 3);
+    data.showGrid = settings.value(QStringLiteral("view/showGrid"), true).toBool();
+    data.showAxes = settings.value(QStringLiteral("view/showAxes"), true).toBool();
+    data.inspectorOpen = settings.value(QStringLiteral("ui/inspectorOpen"), true).toBool();
+    const QString theme = settings.value(QStringLiteral("ui/activeTheme"), QStringLiteral("prism_dark")).toString().trimmed();
+    data.activeTheme = theme.isEmpty() ? QStringLiteral("prism_dark") : theme;
+    return data;
+}
+
+void ViewerController::saveSettings(QSettings& settings, const SettingsData& data) {
+    settings.setValue(QStringLiteral("recentFiles"), deduplicateRecents(data.recentFiles, kMaxRecentFiles));
+    settings.setValue(QStringLiteral("view/backgroundPreset"), std::clamp(data.backgroundPreset, 0, 3));
+    settings.setValue(QStringLiteral("view/showGrid"), data.showGrid);
+    settings.setValue(QStringLiteral("view/showAxes"), data.showAxes);
+    settings.setValue(QStringLiteral("ui/inspectorOpen"), data.inspectorOpen);
+    settings.setValue(QStringLiteral("ui/activeTheme"), data.activeTheme.trimmed().isEmpty() ? QStringLiteral("prism_dark") : data.activeTheme);
+    settings.sync();
+}
+
+QString ViewerController::ensurePngPath(const QString& pathOrUrl) {
+    QString p = pathOrUrl.trimmed();
+    if (p.startsWith(QStringLiteral("file:"), Qt::CaseInsensitive)) {
+        p = QDir::toNativeSeparators(QUrl(p).toLocalFile()).trimmed();
+    }
+    if (p.isEmpty()) return {};
+    if (!p.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)) {
+        p += QStringLiteral(".png");
+    }
+    return p;
+}
+
+void ViewerController::restorePersistedSettings() {
+    QSettings settings = makeAppSettings();
+    const SettingsData data = loadSettings(settings);
+    m_backgroundPreset = data.backgroundPreset;
+    m_showGrid = data.showGrid;
+    m_showAxes = data.showAxes;
+    m_inspectorOpen = data.inspectorOpen;
+    m_activeTheme = data.activeTheme;
+
+    pv::CoreBridge::clearRecentFiles();
+    for (auto it = data.recentFiles.crbegin(); it != data.recentFiles.crend(); ++it) {
+        pv::CoreBridge::addRecentFile(it->toUtf8().toStdString());
+    }
+}
+
+void ViewerController::persistCurrentSettings() const {
+    QSettings settings = makeAppSettings();
+    SettingsData data;
+    data.recentFiles = recentFiles();
+    data.backgroundPreset = m_backgroundPreset;
+    data.showGrid = m_showGrid;
+    data.showAxes = m_showAxes;
+    data.inspectorOpen = m_inspectorOpen;
+    data.activeTheme = m_activeTheme;
+    saveSettings(settings, data);
 }
 
 QString ViewerController::normalizePath(const QString& pathOrUrl) const {
@@ -124,6 +223,8 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
     emit modelChanged();
     emit animationChanged();
     emit statusChanged();
+    emit cameraChanged();
+    syncTurntableTimer();
     emit requestViewportUpdate();
 }
 
@@ -183,6 +284,7 @@ void ViewerController::closeModel() {
     emit modelChanged();
     emit animationChanged();
     emit statusChanged();
+    syncTurntableTimer();
     emit requestViewportUpdate();
 }
 
@@ -193,11 +295,60 @@ void ViewerController::clearError() {
     }
 }
 
+void ViewerController::clearRecentFiles() {
+    pv::CoreBridge::clearRecentFiles();
+    persistCurrentSettings();
+    emit recentFilesChanged();
+}
+
+void ViewerController::saveScreenshot(const QString& filePathOrUrl, bool transparentBg) {
+    const QString targetPath = ensurePngPath(filePathOrUrl);
+    if (targetPath.isEmpty()) {
+        m_errorMessage = QStringLiteral("Invalid screenshot output path.");
+        emit errorChanged();
+        return;
+    }
+    emit screenshotRequested(targetPath, false, transparentBg);
+}
+
+void ViewerController::copyScreenshotToClipboard(bool transparentBg) {
+    emit screenshotRequested(QString(), true, transparentBg);
+}
+
+void ViewerController::handleCapturedImage(const QImage& img, const QString& savePath, bool copyToClipboard) {
+    if (img.isNull()) {
+        m_errorMessage = QStringLiteral("Failed to capture viewport image.");
+        emit errorChanged();
+        return;
+    }
+    if (copyToClipboard) {
+        if (QClipboard* cb = QGuiApplication::clipboard()) {
+            cb->setImage(img);
+            m_statusMessage = QStringLiteral("Viewport screenshot copied to clipboard.");
+            emit statusChanged();
+        }
+    }
+    if (!savePath.isEmpty()) {
+        const QFileInfo fi(savePath);
+        if (!fi.dir().exists()) {
+            fi.dir().mkpath(QStringLiteral("."));
+        }
+        if (img.save(savePath, "PNG")) {
+            m_statusMessage = QString("Saved screenshot: %1").arg(fi.fileName());
+            emit statusChanged();
+        } else {
+            m_errorMessage = QString("Failed to write PNG file: %1").arg(savePath);
+            emit errorChanged();
+        }
+    }
+}
+
 void ViewerController::orbit(float deltaX, float deltaY) {
     {
         QMutexLocker lock(&m_mutex);
         m_camera.orbit(deltaX, deltaY);
     }
+    emit cameraChanged();
     emit requestViewportUpdate();
 }
 
@@ -206,6 +357,7 @@ void ViewerController::pan(float deltaX, float deltaY, float viewportHeight) {
         QMutexLocker lock(&m_mutex);
         m_camera.pan(deltaX, deltaY, viewportHeight);
     }
+    emit cameraChanged();
     emit requestViewportUpdate();
 }
 
@@ -214,6 +366,7 @@ void ViewerController::zoom(float wheelSteps) {
         QMutexLocker lock(&m_mutex);
         m_camera.zoom(wheelSteps);
     }
+    emit cameraChanged();
     emit requestViewportUpdate();
 }
 
@@ -226,6 +379,7 @@ void ViewerController::resetCamera() {
             m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
         }
     }
+    emit cameraChanged();
     emit requestViewportUpdate();
 }
 
@@ -243,6 +397,7 @@ void ViewerController::fitModel(float viewportWidth, float viewportHeight) {
             m_camera.reset();
         }
     }
+    emit cameraChanged();
     emit requestViewportUpdate();
 }
 
@@ -251,6 +406,41 @@ void ViewerController::setCameraPreset(int presetIndex) {
         QMutexLocker lock(&m_mutex);
         m_camera.applyPreset(static_cast<pv::CameraPreset>(presetIndex));
     }
+    emit cameraChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setViewportDragging(bool dragging) {
+    if (m_viewportDragging == dragging) return;
+    m_viewportDragging = dragging;
+    syncTurntableTimer();
+}
+
+void ViewerController::syncTurntableTimer() {
+    const bool shouldRun = m_turntableEnabled && hasModel() && !m_viewportDragging;
+    if (shouldRun) {
+        if (!m_turntableTimer.isActive()) {
+            m_turntableClock.restart();
+            m_turntableTimer.start();
+        }
+    } else if (m_turntableTimer.isActive()) {
+        m_turntableTimer.stop();
+    }
+}
+
+void ViewerController::onTurntableTick() {
+    if (!m_turntableEnabled || !hasModel() || m_viewportDragging) {
+        m_turntableTimer.stop();
+        return;
+    }
+    const qint64 elapsedMs = m_turntableClock.restart();
+    const float dt = std::clamp(static_cast<float>(elapsedMs) / 1000.0f, 0.0f, 0.1f);
+    if (dt <= 0.0f) return;
+    {
+        QMutexLocker lock(&m_mutex);
+        m_camera.rotateYaw(static_cast<float>(m_turntableSpeed) * dt);
+    }
+    emit cameraChanged();
     emit requestViewportUpdate();
 }
 
@@ -407,9 +597,18 @@ void ViewerController::setShadingMode(int mode) {
     emit requestViewportUpdate();
 }
 
+void ViewerController::setWireframeOverlay(bool enabled) {
+    if (m_wireframeOverlay == enabled) return;
+    m_wireframeOverlay = enabled;
+    emit viewSettingsChanged();
+    emit requestViewportUpdate();
+}
+
 void ViewerController::setBackgroundPreset(int preset) {
-    if (m_backgroundPreset == preset) return;
-    m_backgroundPreset = preset;
+    const int clamped = std::clamp(preset, 0, 3);
+    if (m_backgroundPreset == clamped) return;
+    m_backgroundPreset = clamped;
+    persistCurrentSettings();
     emit viewSettingsChanged();
     emit requestViewportUpdate();
 }
@@ -417,6 +616,7 @@ void ViewerController::setBackgroundPreset(int preset) {
 void ViewerController::setShowGrid(bool show) {
     if (m_showGrid == show) return;
     m_showGrid = show;
+    persistCurrentSettings();
     emit viewSettingsChanged();
     emit requestViewportUpdate();
 }
@@ -424,8 +624,48 @@ void ViewerController::setShowGrid(bool show) {
 void ViewerController::setShowAxes(bool show) {
     if (m_showAxes == show) return;
     m_showAxes = show;
+    persistCurrentSettings();
     emit viewSettingsChanged();
     emit requestViewportUpdate();
+}
+
+void ViewerController::setInspectorOpen(bool open) {
+    if (m_inspectorOpen == open) return;
+    m_inspectorOpen = open;
+    persistCurrentSettings();
+    emit uiSettingsChanged();
+}
+
+void ViewerController::setActiveTheme(const QString& themeId) {
+    const QString cleaned = themeId.trimmed();
+    if (cleaned.isEmpty() || m_activeTheme == cleaned) return;
+    m_activeTheme = cleaned;
+    persistCurrentSettings();
+    emit uiSettingsChanged();
+}
+
+void ViewerController::setTurntableEnabled(bool enabled) {
+    if (m_turntableEnabled == enabled) return;
+    m_turntableEnabled = enabled;
+    syncTurntableTimer();
+    emit turntableChanged();
+}
+
+void ViewerController::setTurntableSpeed(double degPerSec) {
+    const double clamped = std::clamp(degPerSec, 5.0, 120.0);
+    if (std::abs(m_turntableSpeed - clamped) < 1e-3) return;
+    m_turntableSpeed = clamped;
+    emit turntableChanged();
+}
+
+double ViewerController::cameraYaw() const {
+    QMutexLocker lock(&m_mutex);
+    return static_cast<double>(m_camera.yawDegrees());
+}
+
+double ViewerController::cameraPitch() const {
+    QMutexLocker lock(&m_mutex);
+    return static_cast<double>(m_camera.pitchDegrees());
 }
 
 void ViewerController::setOrthographic(bool ortho) {
