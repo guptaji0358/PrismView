@@ -9,7 +9,7 @@ FloatingPanel {
     width: 390
     height: 256
     radius: 16
-    color: dragActive ? "#f0141c2e" : Theme.overlayScrim
+    color: dragActive ? Theme.scrimActive : Theme.overlayScrim
     border.color: dragActive ? Theme.accent : Theme.borderStrong
     border.width: dragActive ? 2 : 1
 
@@ -93,6 +93,7 @@ FloatingPanel {
 
             StudioButton {
                 text: "Open Model…"
+                iconName: "open_file"
                 variant: "accent"
                 pill: true
                 implicitHeight: 34
@@ -102,6 +103,7 @@ FloatingPanel {
 
             StudioButton {
                 text: "Try Sample Cube"
+                iconName: "cube"
                 variant: "surface"
                 pill: true
                 implicitHeight: 34

@@ -19,6 +19,15 @@ OUT_C_HEADER = ROOT / "engine" / "include" / "pv_theme_tokens.h"
 
 HEX_RGB_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 HEX_ARGB_RE = re.compile(r"^#[0-9a-fA-F]{8}$")
+QML_SIGNAL_NAME_RE = re.compile(r"^on[A-Z]")
+
+
+def _validate_qml_name(section: str, key: str) -> None:
+    if QML_SIGNAL_NAME_RE.match(key):
+        raise ValueError(
+            f"Theme token '{section}.{key}' starts with 'on' + uppercase letter, "
+            "which QML treats as a signal handler instead of a property."
+        )
 
 
 def _validate_hex(key: str, value: str, allow_alpha: bool = True) -> str:
@@ -63,6 +72,7 @@ def generate_qml(theme: dict) -> str:
         "    // Colors",
     ]
     for k, v in colors.items():
+        _validate_qml_name("colors", k)
         hv = _validate_hex(f"colors.{k}", v, allow_alpha=True)
         lines.append(f'    readonly property color {k}: "{hv}"')
 

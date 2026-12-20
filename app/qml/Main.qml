@@ -164,8 +164,9 @@ ApplicationWindow {
                         spacing: 4
 
                         StudioComboBox {
-                            implicitWidth: 118
+                            implicitWidth: 142
                             implicitHeight: 26
+                            iconName: "shading"
                             model: ["Material PBR", "Solid Clay", "Wireframe"]
                             currentIndex: viewer.shadingMode
                             onActivated: (idx) => viewer.shadingMode = idx
@@ -173,6 +174,7 @@ ApplicationWindow {
 
                         StudioButton {
                             text: viewer.orthographic ? "Ortho" : "Persp"
+                            iconName: viewer.orthographic ? "ortho" : "persp"
                             pill: true
                             implicitHeight: 26
                             checked: viewer.orthographic
@@ -183,8 +185,9 @@ ApplicationWindow {
                         Rectangle { width: 1; height: 18; color: Theme.border; Layout.leftMargin: 2; Layout.rightMargin: 2 }
 
                         StudioComboBox {
-                            implicitWidth: 82
+                            implicitWidth: 104
                             implicitHeight: 26
+                            iconName: "camera"
                             model: ["Iso", "Front", "Back", "Left", "Right", "Top"]
                             currentIndex: 0
                             onActivated: (idx) => viewer.setCameraPreset(idx)
@@ -192,6 +195,7 @@ ApplicationWindow {
 
                         StudioButton {
                             text: "Fit"
+                            iconName: "fit"
                             pill: true
                             implicitHeight: 26
                             tip: "Fit model in viewport (F)"
@@ -199,6 +203,7 @@ ApplicationWindow {
                         }
                         StudioButton {
                             text: "Reset"
+                            iconName: "reset"
                             pill: true
                             implicitHeight: 26
                             tip: "Reset camera (R)"
@@ -209,6 +214,7 @@ ApplicationWindow {
 
                         StudioButton {
                             text: "Grid"
+                            iconName: "grid"
                             pill: true
                             implicitHeight: 26
                             checked: viewer.showGrid
@@ -217,6 +223,7 @@ ApplicationWindow {
                         }
                         StudioButton {
                             text: "Axes"
+                            iconName: "axes"
                             pill: true
                             implicitHeight: 26
                             checked: viewer.showAxes
@@ -227,6 +234,7 @@ ApplicationWindow {
                         StudioButton {
                             id: partsBtn
                             text: "Parts"
+                            iconName: "parts"
                             pill: true
                             implicitHeight: 26
                             enabled: viewer.hasModel && viewer.nodeVisibility.length > 0
@@ -236,8 +244,9 @@ ApplicationWindow {
                         }
 
                         StudioComboBox {
-                            implicitWidth: 108
+                            implicitWidth: 132
                             implicitHeight: 26
+                            iconName: "background"
                             model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]
                             currentIndex: viewer.backgroundPreset
                             onActivated: (idx) => viewer.backgroundPreset = idx
@@ -307,6 +316,7 @@ ApplicationWindow {
                                     }
                                     StudioButton {
                                         text: modelData.hidden ? "Show" : "Hide"
+                                        iconName: modelData.hidden ? "eye" : "eye_off"
                                         variant: modelData.hidden ? "surface" : "ghost"
                                         pill: true
                                         implicitHeight: 22

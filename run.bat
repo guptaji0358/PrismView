@@ -6,6 +6,9 @@ set "MINGW_BIN=C:\Qt\Tools\mingw1510_64\bin"
 set "QT_BIN=C:\Qt\6.12.1\mingw_64\bin"
 set "APP_EXE=%ROOT%build\bin\PrismView.exe"
 
+echo === Checking for running PrismView instance ===
+taskkill /F /IM PrismView.exe >nul 2>&1
+
 echo === Rebuilding PrismView ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%build.ps1"
 if errorlevel 1 (

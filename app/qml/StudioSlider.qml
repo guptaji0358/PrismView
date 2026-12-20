@@ -40,7 +40,7 @@ Slider {
         width: slider.pressed ? 14 : (slider.hovered ? 13 : 11)
         height: width
         radius: width / 2
-        color: slider.enabled ? "#ffffff" : Theme.textDim
+        color: slider.enabled ? Theme.textOnAccent : Theme.textDim
         border.color: slider.enabled ? Theme.accent : Theme.border
         border.width: 2
         visible: slider.enabled

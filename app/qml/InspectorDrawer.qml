@@ -16,8 +16,15 @@ FloatingPanel {
     component SectionHeader: RowLayout {
         property string title: ""
         property color titleColor: Theme.textMuted
+        property string iconName: ""
         Layout.fillWidth: true
         spacing: 6
+        StudioIcon {
+            visible: iconName.length > 0
+            name: iconName
+            size: 12
+            color: titleColor
+        }
         Text {
             text: title
             color: titleColor
@@ -70,7 +77,7 @@ FloatingPanel {
             width: 5
             contentItem: Rectangle {
                 radius: 3
-                color: parent.pressed ? Theme.accent : (parent.hovered ? Theme.borderStrong : "#3a455e")
+                color: parent.pressed ? Theme.accent : (parent.hovered ? Theme.borderStrong : Theme.scrollThumb)
             }
             background: Item {}
         }
@@ -82,6 +89,12 @@ FloatingPanel {
             // Title badge
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 8
+                StudioIcon {
+                    name: "inspector"
+                    size: 18
+                    color: Theme.accentText
+                }
                 Text {
                     text: "Inspector"
                     color: Theme.text
@@ -174,17 +187,17 @@ FloatingPanel {
                 }
             }
 
-            SectionHeader { title: "ASSET" }
+            SectionHeader { title: "ASSET"; iconName: "file" }
             PropRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "—" }
             PropRow { label: "Format"; value: viewer.formatLabel; mono: true }
             PropRow { label: "File Size"; value: viewer.fileSizeFormatted; mono: true }
 
-            SectionHeader { title: "STRUCTURE" }
+            SectionHeader { title: "STRUCTURE"; iconName: "parts" }
             PropRow { label: "Meshes"; value: String(viewer.meshCount); mono: true }
             PropRow { label: "Materials"; value: String(viewer.materialCount); mono: true }
             PropRow { label: "Textures"; value: String(viewer.textureCount); mono: true }
 
-            SectionHeader { title: "BOUNDS" }
+            SectionHeader { title: "BOUNDS"; iconName: "fit" }
             PropRow { label: "Min (XYZ)"; value: viewer.boundsMinText; mono: true }
             PropRow { label: "Max (XYZ)"; value: viewer.boundsMaxText; mono: true }
             PropRow { label: "Dimensions"; value: viewer.dimensionsText; mono: true }
@@ -195,7 +208,7 @@ FloatingPanel {
                 spacing: 6
                 visible: viewer.textureSummaries.length > 0
 
-                SectionHeader { title: "TEXTURES" }
+                SectionHeader { title: "TEXTURES"; iconName: "background" }
                 Repeater {
                     model: viewer.textureSummaries
                     Rectangle {
@@ -226,13 +239,13 @@ FloatingPanel {
                 spacing: 6
                 visible: viewer.warnings.length > 0
 
-                SectionHeader { title: "WARNINGS"; titleColor: Theme.warn }
+                SectionHeader { title: "WARNINGS"; titleColor: Theme.warn; iconName: "alert" }
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: warnCol.implicitHeight + 14
                     radius: Theme.radiusControl
-                    color: "#22f0b04c"
-                    border.color: "#55f0b04c"
+                    color: Theme.warnSoft
+                    border.color: Theme.warnBorder
                     border.width: 1
                     ColumnLayout {
                         id: warnCol
@@ -260,7 +273,7 @@ FloatingPanel {
                 spacing: 4
                 visible: viewer.recentFiles.length > 0
 
-                SectionHeader { title: "RECENT FILES" }
+                SectionHeader { title: "RECENT FILES"; iconName: "open" }
                 Repeater {
                     model: viewer.recentFiles
                     StudioButton {
@@ -270,14 +283,28 @@ FloatingPanel {
                         horizontalPadding: 8
                         tip: modelData
                         onClicked: viewer.openModel(modelData)
-                        contentItem: Text {
-                            text: modelData.split(/[\\/]/).pop()
-                            color: parent.hovered ? "#ffffff" : "#b7d4ff"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sizeSmall
-                            elide: Text.ElideMiddle
-                            verticalAlignment: Text.AlignVCenter
-                            horizontalAlignment: Text.AlignLeft
+                        contentItem: Item {
+                            StudioIcon {
+                                id: recentIcon
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "file"
+                                size: 13
+                                color: parent.parent.hovered ? Theme.textOnAccent : Theme.accentText
+                            }
+                            Text {
+                                anchors.left: recentIcon.right
+                                anchors.leftMargin: 6
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.split(/[\\/]/).pop()
+                                color: parent.parent.hovered ? Theme.textOnAccent : Theme.accentText
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeSmall
+                                elide: Text.ElideMiddle
+                                verticalAlignment: Text.AlignVCenter
+                                horizontalAlignment: Text.AlignLeft
+                            }
                         }
                     }
                 }

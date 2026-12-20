@@ -33,6 +33,13 @@ QtObject {
     readonly property color windowCloseHover: "#d93b52"
     readonly property color overlayScrim: "#cc090b10"
     readonly property color hintBg: "#c80d111a"
+    readonly property color textOnAccent: "#ffffff"
+    readonly property color accentText: "#b7d4ff"
+    readonly property color accentPressed: "#4384eb"
+    readonly property color warnSoft: "#22f0b04c"
+    readonly property color warnBorder: "#55f0b04c"
+    readonly property color scrollThumb: "#3a455e"
+    readonly property color scrimActive: "#f0141c2e"
 
     // Metrics
     readonly property int radiusWindow: 10

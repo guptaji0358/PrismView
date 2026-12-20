@@ -79,7 +79,7 @@ Rectangle {
                 ctx.closePath()
                 ctx.fill()
 
-                ctx.strokeStyle = "#ffffff"
+                ctx.strokeStyle = Theme.textOnAccent
                 ctx.globalAlpha = 0.85
                 ctx.lineWidth = 1.2
                 ctx.beginPath()
@@ -113,6 +113,7 @@ Rectangle {
         // Quick file actions
         StudioButton {
             text: "Open"
+            iconName: "open"
             variant: "surface"
             implicitHeight: 26
             tip: "Open 3D model (Ctrl+O)"
@@ -120,6 +121,7 @@ Rectangle {
         }
         StudioButton {
             text: "Sample Cube"
+            iconName: "cube"
             variant: "ghost"
             implicitHeight: 26
             tip: "Load built-in reference cube"
@@ -127,6 +129,7 @@ Rectangle {
         }
         StudioButton {
             text: "Close"
+            iconName: "close_model"
             variant: "ghost"
             implicitHeight: 26
             enabled: viewer.hasModel
@@ -139,7 +142,7 @@ Rectangle {
         // Active document pill in center-right
         Rectangle {
             visible: viewer.hasModel
-            height: 24
+            implicitHeight: 24
             radius: Theme.radiusPill
             color: Theme.surfaceAlt
             border.color: Theme.border
@@ -176,7 +179,7 @@ Rectangle {
                         id: fmtLbl
                         anchors.centerIn: parent
                         text: viewer.formatLabel
-                        color: "#b7d4ff"
+                        color: Theme.accentText
                         font.family: Theme.fontMono
                         font.pixelSize: 9
                         font.bold: true
@@ -189,7 +192,8 @@ Rectangle {
 
         // Inspector toggle
         StudioButton {
-            text: bar.inspectorOpen ? "Inspector" : "Inspector"
+            text: "Inspector"
+            iconName: "inspector"
             variant: "surface"
             implicitHeight: 26
             checked: bar.inspectorOpen
@@ -198,8 +202,8 @@ Rectangle {
         }
 
         Rectangle {
-            width: 1
-            height: 18
+            implicitWidth: 1
+            implicitHeight: 18
             color: Theme.border
             Layout.leftMargin: 2
             Layout.rightMargin: 2
@@ -215,16 +219,8 @@ Rectangle {
                 horizontalPadding: 0
                 variant: "ghost"
                 tip: "Minimize"
+                iconName: "minimize"
                 onClicked: if (bar.targetWindow) bar.targetWindow.showMinimized()
-                contentItem: Item {
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 10
-                        height: 1.5
-                        radius: 1
-                        color: parent.parent.hovered ? "#ffffff" : Theme.textMuted
-                    }
-                }
             }
 
             StudioButton {
@@ -241,17 +237,7 @@ Rectangle {
                         bar.targetWindow.showMaximized()
                     }
                 }
-                contentItem: Item {
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 9
-                        height: 9
-                        radius: 2
-                        color: "transparent"
-                        border.color: parent.parent.hovered ? "#ffffff" : Theme.textMuted
-                        border.width: 1.4
-                    }
-                }
+                iconName: (bar.targetWindow && bar.targetWindow.visibility === Window.Maximized) ? "restore" : "maximize"
             }
 
             StudioButton {
@@ -261,26 +247,7 @@ Rectangle {
                 variant: "danger"
                 tip: "Close PrismView"
                 onClicked: if (bar.targetWindow) bar.targetWindow.close()
-                contentItem: Canvas {
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        ctx.strokeStyle = parent.hovered ? "#ffffff" : Theme.textMuted
-                        ctx.lineWidth = 1.5
-                        ctx.lineCap = "round"
-                        var cx = width / 2, cy = height / 2, d = 4.2
-                        ctx.beginPath()
-                        ctx.moveTo(cx - d, cy - d)
-                        ctx.lineTo(cx + d, cy + d)
-                        ctx.moveTo(cx + d, cy - d)
-                        ctx.lineTo(cx - d, cy + d)
-                        ctx.stroke()
-                    }
-                    Connections {
-                        target: parent
-                        function onHoveredChanged() { parent.requestPaint() }
-                    }
-                }
+                iconName: "window_close"
             }
         }
     }

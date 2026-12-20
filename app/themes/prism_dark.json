@@ -26,7 +26,14 @@
     "dangerText": "#ffd7dd",
     "windowCloseHover": "#d93b52",
     "overlayScrim": "#cc090b10",
-    "hintBg": "#c80d111a"
+    "hintBg": "#c80d111a",
+    "textOnAccent": "#ffffff",
+    "accentText": "#b7d4ff",
+    "accentPressed": "#4384eb",
+    "warnSoft": "#22f0b04c",
+    "warnBorder": "#55f0b04c",
+    "scrollThumb": "#3a455e",
+    "scrimActive": "#f0141c2e"
   },
   "viewport": {
     "bgDarkStudio": "#0e1118",

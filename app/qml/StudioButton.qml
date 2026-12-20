@@ -7,6 +7,9 @@ Button {
     property string variant: "ghost"
     property bool pill: false
     property string tip: ""
+    // Optional icon name (see StudioIcon.qml); shown before the label
+    property string iconName: ""
+    property real iconSize: 14
 
     implicitHeight: 28
     padding: 0
@@ -23,7 +26,7 @@ Button {
 
     readonly property color _baseBg: {
         if (checked) return Theme.accentSoft
-        if (variant === "accent") return pressed ? "#4384eb" : (hovered ? Theme.accentHover : Theme.accent)
+        if (variant === "accent") return pressed ? Theme.accentPressed : (hovered ? Theme.accentHover : Theme.accent)
         if (variant === "surface") return pressed ? Theme.surfacePressed : (hovered ? Theme.surfaceHover : Theme.surfaceAlt)
         if (variant === "danger") return hovered ? Theme.windowCloseHover : "transparent"
         return pressed ? Theme.surfacePressed : (hovered ? Theme.surfaceHover : "transparent")
@@ -39,21 +42,42 @@ Button {
 
     readonly property color _textColor: {
         if (!enabled) return Theme.textDim
-        if (variant === "accent") return "#ffffff"
-        if (variant === "danger" && hovered) return "#ffffff"
-        if (checked) return "#b7d4ff"
-        return hovered ? "#ffffff" : Theme.text
+        if (variant === "accent") return Theme.textOnAccent
+        if (variant === "danger" && hovered) return Theme.textOnAccent
+        if (checked) return Theme.accentText
+        return hovered ? Theme.textOnAccent : Theme.text
     }
 
-    contentItem: Text {
-        text: control.text
-        font: control.font
-        color: control._textColor
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: Math.max(contentRow.implicitHeight, 16)
 
-        Behavior on color { ColorAnimation { duration: Theme.fastMs } }
+        Row {
+            id: contentRow
+            anchors.centerIn: parent
+            spacing: control.text.length > 0 && control.iconName.length > 0 ? 6 : 0
+
+            StudioIcon {
+                visible: control.iconName.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                name: control.iconName
+                size: control.iconSize
+                color: control._textColor
+            }
+
+            Text {
+                visible: control.text.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: control.text
+                font: control.font
+                color: control._textColor
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+
+                Behavior on color { ColorAnimation { duration: Theme.fastMs } }
+            }
+        }
     }
 
     background: Rectangle {

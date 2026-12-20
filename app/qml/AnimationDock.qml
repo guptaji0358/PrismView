@@ -15,6 +15,7 @@ FloatingPanel {
 
         StudioButton {
             text: viewer.isPlaying ? "Pause" : "Play"
+            iconName: viewer.isPlaying ? "pause" : "play"
             variant: viewer.hasAnimations ? "accent" : "surface"
             pill: true
             implicitWidth: 62
@@ -26,6 +27,7 @@ FloatingPanel {
 
         StudioButton {
             text: "Stop"
+            iconName: "stop"
             variant: "ghost"
             pill: true
             implicitHeight: 30
@@ -65,6 +67,7 @@ FloatingPanel {
 
         StudioButton {
             text: "Loop"
+            iconName: "loop"
             variant: "ghost"
             pill: true
             implicitHeight: 28
@@ -74,8 +77,9 @@ FloatingPanel {
         }
 
         StudioComboBox {
-            implicitWidth: 68
+            implicitWidth: 92
             implicitHeight: 28
+            iconName: "speed"
             enabled: viewer.hasAnimations
             model: ["0.25x", "0.5x", "1.0x", "1.5x", "2.0x"]
             currentIndex: 2

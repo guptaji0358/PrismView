@@ -7,6 +7,18 @@ ComboBox {
     font.family: Theme.fontFamily
     font.pixelSize: Theme.sizeBody
     hoverEnabled: true
+    // Optional leading icon name (see StudioIcon.qml)
+    property string iconName: ""
+
+    StudioIcon {
+        x: 9
+        z: 2
+        anchors.verticalCenter: parent.verticalCenter
+        visible: combo.iconName.length > 0
+        name: combo.iconName
+        size: 14
+        color: combo.enabled ? (combo.hovered ? Theme.text : Theme.textMuted) : Theme.textDim
+    }
 
     indicator: Canvas {
         x: combo.width - width - 8
@@ -37,7 +49,7 @@ ComboBox {
     }
 
     contentItem: Text {
-        leftPadding: 10
+        leftPadding: combo.iconName.length > 0 ? 29 : 10
         rightPadding: 24
         text: combo.displayText
         font: combo.font
@@ -95,13 +107,25 @@ ComboBox {
 
         contentItem: Text {
             leftPadding: 6
+            rightPadding: 24
             text: modelData
-            color: (highlighted || hovered) ? "#ffffff" : Theme.text
+            color: (highlighted || hovered) ? Theme.textOnAccent : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeBody
             font.weight: (combo.currentIndex === index) ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
+        }
+
+        StudioIcon {
+            z: 2
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            visible: combo.currentIndex === index
+            name: "check"
+            size: 12
+            color: (highlighted || hovered) ? Theme.textOnAccent : Theme.accentText
         }
 
         background: Rectangle {

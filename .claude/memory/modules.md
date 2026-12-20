@@ -34,6 +34,7 @@
 - `app/qml/Theme.qml` — Generated QML singleton exposing design tokens.
 - `app/qml/Main.qml` — Frameless custom-chrome shell with 8-direction resize handles, floating viewport HUD pill, parts popover, loading card, status chip, shortcuts, and drag-and-drop.
 - `app/qml/CustomTitleBar.qml`, `FloatingPanel.qml`, `StudioButton.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `InspectorDrawer.qml`, `AnimationDock.qml`, `EmptyStateOverlay.qml`, `ToastBanner.qml` — Bespoke non-Windows dark-studio UI components.
+- `app/qml/StudioIcon.qml` — Reusable 24×24 stroke icon (`name`, `size`, `color`); path data is inline in the file and drawn with `QtQuick.Shapes` (no SVG plugin needed). `StudioButton` (`iconName`), `StudioComboBox` (`iconName`) use it.
 
 ## `third_party/` & `tests/`
 
