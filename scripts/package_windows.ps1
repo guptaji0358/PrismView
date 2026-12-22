@@ -38,6 +38,12 @@ New-Item -ItemType Directory -Force -Path $OutPath | Out-Null
 Copy-Item $AppExeSrc (Join-Path $OutPath "PrismView.exe") -Force
 Copy-Item $CoreDllSrc (Join-Path $OutPath "pv_core.dll") -Force
 
+# File-type icons used by register_file_types.ps1 (DefaultIcon paths point here).
+$IconOut = Join-Path $OutPath "icons"
+New-Item -ItemType Directory -Force -Path $IconOut | Out-Null
+Copy-Item (Join-Path $Root "app\resources\filetypes\*.ico") $IconOut -Force
+Copy-Item (Join-Path $Root "app\resources\icons\prismview.ico") $IconOut -Force
+
 $modeFlag = if ($Config -eq "Debug") { "--debug" } else { "--release" }
 & $WindeployQt $modeFlag --qmldir $QmlDir --no-translations --compiler-runtime (Join-Path $OutPath "PrismView.exe")
 if ($LASTEXITCODE -ne 0) {
