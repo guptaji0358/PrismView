@@ -49,6 +49,14 @@ static void testCoreBridge() {
     const auto recents = pv::CoreBridge::recentFiles();
     CHECK(recents.size() == 2 && recents[0] == "b.glb", "Recent files ordering");
     pv::CoreBridge::clearRecentFiles();
+
+    CHECK(pv::CoreBridge::resolveRelativePath("C:/models", "tex/diffuse.png") == "C:/models/tex/diffuse.png",
+          "resolveRelativePath allows valid nested relative path");
+    CHECK(pv::CoreBridge::resolveRelativePath("C:/models", "../secret.png").empty(),
+          "resolveRelativePath blocks parent directory traversal");
+    CHECK(pv::CoreBridge::resolveRelativePath("C:/models", "C:/Windows/win.ini").empty(),
+          "resolveRelativePath blocks absolute Windows path");
+    CHECK(pv::kMaxSkinJoints == 128, "kMaxSkinJoints expanded to 128");
 }
 
 static void testCameraAndMath() {
@@ -142,10 +150,10 @@ static void testStlAsciiAndInvalidFiles() {
     const pv::LoadResult missingRes = pv::ModelLoader::loadFromFile("no_such_model_xyz.glb");
     CHECK(!missingRes.ok, "Missing file must fail cleanly");
 
-    // Planned FBX format
+    // Corrupt FBX header must fail cleanly with FBX error
     const fs::path fbxPath = makeTempFile("planned.fbx", "Kaydara FBX Binary  \0\x1a\0");
     const pv::LoadResult fbxRes = pv::ModelLoader::loadFromFile(fbxPath.u8string());
-    CHECK(!fbxRes.ok && fbxRes.error.find("FBX") != std::string::npos, "FBX reports honest planned message");
+    CHECK(!fbxRes.ok && fbxRes.error.find("FBX") != std::string::npos, "Truncated FBX fails cleanly with FBX message");
     fs::remove(fbxPath);
 }
 
@@ -586,10 +594,88 @@ static void testPhase3UnitsAnimationMorphAndFbx() {
         CHECK(wOv.size() == 1 && std::fabs(wOv[0] - 1.0f) < 1e-5f, "Override slider replaces animated weight");
     }
 
-    // Honest FBX offline stub status
-    CHECK(!pv::FbxLoader::isAvailable(), "FbxLoader honestly reports unavailable without vendored ufbx");
-    const auto fbxStub = pv::FbxLoader::loadFromFile("dummy.fbx");
-    CHECK(!fbxStub.ok && fbxStub.error.find("ufbx") != std::string::npos, "FbxLoader explains missing ufbx honestly");
+    // Vendored ufbx FBX loader availability & minimal ASCII FBX triangle load
+    CHECK(pv::FbxLoader::isAvailable(), "FbxLoader reports available with vendored ufbx");
+    const std::string asciiFbx =
+        "; FBX 7.4.0 project file\n"
+        "FBXHeaderExtension:  {\n"
+        "    FBXHeaderVersion: 1003\n"
+        "    FBXVersion: 7400\n"
+        "}\n"
+        "Objects:  {\n"
+        "    Geometry: 1, \"Geometry::Tri\", \"Mesh\" {\n"
+        "        Vertices: *9 {\n"
+        "            a: 0,0,0, 1,0,0, 0,1,0\n"
+        "        }\n"
+        "        PolygonVertexIndex: *3 {\n"
+        "            a: 0,1,-3\n"
+        "        }\n"
+        "        GeometryVersion: 124\n"
+        "    }\n"
+        "    Model: 2, \"Model::Tri\", \"Mesh\" {\n"
+        "        Version: 232\n"
+        "    }\n"
+        "}\n"
+        "Connections:  {\n"
+        "    C: \"OO\",2,0\n"
+        "    C: \"OO\",1,2\n"
+        "}\n";
+    const fs::path fbxTriPath = makeTempFile("tri.fbx", asciiFbx);
+    const auto fbxTriRes = pv::FbxLoader::loadFromFile(fbxTriPath.u8string());
+    fs::remove(fbxTriPath);
+    CHECK(fbxTriRes.ok && fbxTriRes.model != nullptr, "Minimal ASCII FBX triangle loads via ufbx");
+    if (fbxTriRes.model) {
+        CHECK(fbxTriRes.model->stats.triangleCount == 1, "ASCII FBX triangle has 1 triangle");
+        CHECK(fbxTriRes.model->stats.vertexCount == 3, "ASCII FBX triangle has 3 vertices");
+    }
+}
+
+static void testTangentsShadowAndTelemetry() {
+    std::cout << "Running testTangentsShadowAndTelemetry...\n";
+
+    // Precomputed vertex tangents: XY plane triangle with standard UV mapping -> T = +X, handedness = +1
+    pv::MeshData mesh;
+    mesh.vertices.resize(3);
+    mesh.vertices[0].position = {0.0f, 0.0f, 0.0f}; mesh.vertices[0].normal = {0.0f, 0.0f, 1.0f}; mesh.vertices[0].uv = {0.0f, 0.0f};
+    mesh.vertices[1].position = {1.0f, 0.0f, 0.0f}; mesh.vertices[1].normal = {0.0f, 0.0f, 1.0f}; mesh.vertices[1].uv = {1.0f, 0.0f};
+    mesh.vertices[2].position = {0.0f, 1.0f, 0.0f}; mesh.vertices[2].normal = {0.0f, 0.0f, 1.0f}; mesh.vertices[2].uv = {0.0f, 1.0f};
+    mesh.indices = {0, 1, 2};
+    pv::computeMeshTangents(mesh);
+    for (int i = 0; i < 3; ++i) {
+        const pv::Vec4& t = mesh.vertices[i].tangent;
+        const float len = std::sqrt(t.x * t.x + t.y * t.y + t.z * t.z);
+        CHECK(std::fabs(len - 1.0f) < 1e-4f, "Tangent is unit length");
+        CHECK(std::fabs(t.x - 1.0f) < 1e-4f && std::fabs(t.y) < 1e-4f && std::fabs(t.z) < 1e-4f, "Tangent aligns with +X");
+        CHECK(std::fabs(t.w - 1.0f) < 1e-4f || std::fabs(t.w + 1.0f) < 1e-4f, "Tangent handedness is +/-1");
+    }
+
+    // Degenerate UV fallback still produces unit orthogonal tangent
+    pv::MeshData deg;
+    deg.vertices.resize(3);
+    deg.vertices[0].position = {0.0f, 0.0f, 0.0f}; deg.vertices[0].normal = {0.0f, 1.0f, 0.0f}; deg.vertices[0].uv = {0.5f, 0.5f};
+    deg.vertices[1].position = {1.0f, 0.0f, 0.0f}; deg.vertices[1].normal = {0.0f, 1.0f, 0.0f}; deg.vertices[1].uv = {0.5f, 0.5f};
+    deg.vertices[2].position = {0.0f, 0.0f, 1.0f}; deg.vertices[2].normal = {0.0f, 1.0f, 0.0f}; deg.vertices[2].uv = {0.5f, 0.5f};
+    deg.indices = {0, 1, 2};
+    pv::computeMeshTangents(deg);
+    const pv::Vec4& dt = deg.vertices[0].tangent;
+    const float dlen = std::sqrt(dt.x * dt.x + dt.y * dt.y + dt.z * dt.z);
+    CHECK(std::fabs(dlen - 1.0f) < 1e-4f, "Degenerate UV tangent fallback is unit length");
+    CHECK(std::fabs(dt.y) < 1e-4f, "Degenerate UV tangent fallback orthogonal to +Y normal");
+
+    // Directional light shadow matrix maps bounds center inside NDC [-1, 1]
+    pv::AABB bounds;
+    bounds.expand(pv::Vec3{-1.0f, -1.0f, -1.0f});
+    bounds.expand(pv::Vec3{ 1.0f,  1.0f,  1.0f});
+    const pv::Mat4 lvp = pv::Renderer::computeDirectionalLightMatrix(bounds, {0.5f, 0.8f, 0.4f});
+    const pv::Vec3 ndcCenter = lvp.transformPoint(bounds.center());
+    CHECK(std::isfinite(ndcCenter.x) && std::isfinite(ndcCenter.y) && std::isfinite(ndcCenter.z), "Light matrix produces finite NDC");
+    CHECK(std::fabs(ndcCenter.x) < 1.0f && std::fabs(ndcCenter.y) < 1.0f && std::fabs(ndcCenter.z) < 1.0f, "Bounds center inside light NDC");
+
+    // CPU memory telemetry on SceneModel
+    pv::SceneModel model;
+    model.meshes.push_back(mesh);
+    model.recomputeStatsAndBounds();
+    CHECK(model.stats.estimatedCpuMemoryBytes >= 3 * sizeof(pv::Vertex) + 3 * sizeof(uint32_t), "CPU memory telemetry reports mesh bytes");
 }
 
 int main(int argc, char* argv[]) {
@@ -606,6 +692,7 @@ int main(int argc, char* argv[]) {
     testPhase1SettingsAndHelpers();
     testPhase2LightingAndHdr();
     testPhase3UnitsAnimationMorphAndFbx();
+    testTangentsShadowAndTelemetry();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";

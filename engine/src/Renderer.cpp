@@ -2,6 +2,7 @@
 #include "pv_theme_tokens.h"
 
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <QVector4D>
@@ -19,25 +20,31 @@ layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;
 layout(location = 3) in ivec4 aJoints;
 layout(location = 4) in vec4 aWeights;
+layout(location = 5) in vec4 aTangent;
 
-uniform mat4 uJoints[64];   // skin palette: jointWorld * inverseBind (mesh space)
+uniform mat4 uJoints[128];  // skin palette: jointWorld * inverseBind (mesh space)
 uniform int uSkinned;
 
 uniform mat4 uModel;
 uniform mat4 uViewProj;
+uniform mat4 uLightSpaceMatrix;
 
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
+out vec4 vWorldTangent;
 out vec2 vUv;
+out vec4 vLightSpacePos;
 
 void main() {
     vec4 localPos = vec4(aPos, 1.0);
     vec3 localNormal = aNormal;
+    vec3 localTangent = aTangent.xyz;
     if (uSkinned != 0) {
         mat4 skin = aWeights.x * uJoints[aJoints.x] + aWeights.y * uJoints[aJoints.y]
                   + aWeights.z * uJoints[aJoints.z] + aWeights.w * uJoints[aJoints.w];
         localPos = skin * localPos;
         localNormal = mat3(skin) * aNormal;
+        localTangent = mat3(skin) * aTangent.xyz;
     }
     vec4 worldPos = uModel * localPos;
     vWorldPos = worldPos.xyz;
@@ -48,7 +55,11 @@ void main() {
     vec3 nWorld = normalMat * localNormal;
     float nLen = length(nWorld);
     vWorldNormal = (nLen > 1e-12) ? nWorld / nLen : vec3(0.0, 1.0, 0.0);
+    vec3 tWorld = m3 * localTangent;
+    float tLen = length(tWorld);
+    vWorldTangent = vec4((tLen > 1e-12) ? tWorld / tLen : vec3(0.0), aTangent.w);
     vUv = aUv;
+    vLightSpacePos = uLightSpaceMatrix * worldPos;
     gl_Position = uViewProj * worldPos;
 }
 )";
@@ -57,7 +68,9 @@ const char* kPbrFragmentShader = R"(
 #version 330 core
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
+in vec4 vWorldTangent;
 in vec2 vUv;
+in vec4 vLightSpacePos;
 
 out vec4 FragColor;
 
@@ -99,6 +112,10 @@ uniform float uEnvIntensity;
 uniform float uEnvRotRad;
 uniform float uEnvMaxLod;
 
+// Optional directional PCF shadow map (key light)
+uniform int uHasShadowMap;
+uniform sampler2D uShadowMap;
+
 const float PI = 3.14159265359;
 
 vec2 dirToEquirectUv(vec3 d, float rotRad) {
@@ -107,21 +124,53 @@ vec2 dirToEquirectUv(vec3 d, float rotRad) {
     return vec2(phi * 0.15915494 + 0.5, 0.5 - theta * 0.31830989);
 }
 
-// Cotangent-frame normal mapping. P must be the fragment's WORLD position so that
-// dFdx/dFdy yield the surface-space derivatives needed for the TBN basis.
-vec3 perturbNormal(vec3 N, vec3 P, vec2 uv) {
+// 3x3 PCF soft shadow factor for the directional key light (1.0 = lit, 0.0 = shadowed).
+float computeShadowFactor(vec4 lightSpacePos, vec3 N, vec3 L) {
+    if (uHasShadowMap == 0) return 1.0;
+    vec3 projCoords = lightSpacePos.xyz / max(lightSpacePos.w, 1e-6);
+    projCoords = projCoords * 0.5 + 0.5;
+    if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0) {
+        return 1.0;
+    }
+    float bias = max(0.0025 * (1.0 - max(dot(N, L), 0.0)), 0.0005);
+    vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
+    float shadow = 0.0;
+    for (int x = -1; x <= 1; ++x) {
+        for (int y = -1; y <= 1; ++y) {
+            float pcfDepth = texture(uShadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+            shadow += (projCoords.z - bias > pcfDepth) ? 1.0 : 0.0;
+        }
+    }
+    return 1.0 - (shadow / 9.0) * 0.82;
+}
+
+// Normal mapping: prefers precomputed orthogonalized vertex tangents (MikkTSpace-compatible),
+// falling back to a screen-space cotangent frame if tangents are degenerate.
+vec3 perturbNormal(vec3 N, vec3 P, vec2 uv, vec4 worldTangent) {
     vec3 mapN = texture(uNormalTex, uv).xyz * 2.0 - 1.0;
-    // Screen-space derivatives of world position and UV give the surface tangent directions.
+    vec3 T = worldTangent.xyz;
+    float tLenSq = dot(T, T);
+    if (tLenSq > 1e-6 && abs(worldTangent.w) > 0.5) {
+        T = T - N * dot(N, T);
+        float orthoLenSq = dot(T, T);
+        if (orthoLenSq > 1e-6) {
+            T *= inversesqrt(orthoLenSq);
+            vec3 B = cross(N, T) * (worldTangent.w < 0.0 ? -1.0 : 1.0);
+            vec3 res = normalize(mat3(T, B, N) * mapN);
+            return res;
+        }
+    }
+    // Fallback: screen-space derivatives of world position and UV
     vec3 dp1 = dFdx(P);
     vec3 dp2 = dFdy(P);
     vec2 duv1 = dFdx(uv);
     vec2 duv2 = dFdy(uv);
     vec3 dp2perp = cross(dp2, N);
     vec3 dp1perp = cross(N, dp1);
-    vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
-    vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
-    float invMax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-16));
-    mat3 TBN = mat3(T * invMax, B * invMax, N);
+    vec3 dT = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 dB = dp2perp * duv1.y + dp1perp * duv2.y;
+    float invMax = inversesqrt(max(max(dot(dT, dT), dot(dB, dB)), 1e-16));
+    mat3 TBN = mat3(dT * invMax, dB * invMax, N);
     vec3 result = TBN * mapN;
     float rLen = length(result);
     return (rLen > 1e-8) ? result / rLen : N;
@@ -204,7 +253,7 @@ void main() {
     }
 
     if (uHasNormalTex != 0) {
-        N = perturbNormal(N, vWorldPos, vUv);
+        N = perturbNormal(N, vWorldPos, vUv, vWorldTangent);
     }
 
     // Read-only debug inspection channels
@@ -234,9 +283,10 @@ void main() {
     vec3 albedo = pow(max(baseSample.rgb, vec3(0.0)), vec3(1.0));
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
 
+    float keyShadow = computeShadowFactor(vLightSpacePos, N, uKeyDir);
     vec3 Lo = vec3(0.0);
     // 3-point studio lighting rig (driven by lighting preset + azimuth/elevation)
-    Lo += evalDirLight(N, V, uKeyDir, uKeyColor, albedo, metallic, roughness, F0);
+    Lo += evalDirLight(N, V, uKeyDir, uKeyColor, albedo, metallic, roughness, F0) * keyShadow;
     Lo += evalDirLight(N, V, uFillDir, uFillColor, albedo, metallic, roughness, F0);
     Lo += evalDirLight(N, V, uRimDir, uRimColor, albedo, metallic, roughness, F0);
 
@@ -337,6 +387,34 @@ void main() {
     float alpha = clamp((contact * 0.78 + castSoft * 0.55) * uOpacity, 0.0, 0.72);
     if (alpha < 0.004) discard;
     FragColor = vec4(uShadowColor, alpha);
+}
+)";
+
+const char* kShadowDepthVertexShader = R"(
+#version 330 core
+layout(location = 0) in vec3 aPos;
+layout(location = 3) in ivec4 aJoints;
+layout(location = 4) in vec4 aWeights;
+
+uniform mat4 uJoints[128];
+uniform int uSkinned;
+uniform mat4 uModel;
+uniform mat4 uLightSpaceMatrix;
+
+void main() {
+    vec4 localPos = vec4(aPos, 1.0);
+    if (uSkinned != 0) {
+        mat4 skin = aWeights.x * uJoints[aJoints.x] + aWeights.y * uJoints[aJoints.y]
+                  + aWeights.z * uJoints[aJoints.z] + aWeights.w * uJoints[aJoints.w];
+        localPos = skin * localPos;
+    }
+    gl_Position = uLightSpaceMatrix * uModel * localPos;
+}
+)";
+
+const char* kShadowDepthFragmentShader = R"(
+#version 330 core
+void main() {
 }
 )";
 
@@ -446,6 +524,7 @@ bool Renderer::initialize() {
     }
     buildGridAndAxes();
     buildAuxGeometry();
+    buildShadowMap();
     m_initialized = true;
     return true;
 }
@@ -454,6 +533,7 @@ void Renderer::shutdown() {
     if (!m_initialized) return;
     releaseScene();
     releaseEnvironment();
+    releaseShadowMap();
     if (m_gridVbo) { glDeleteBuffers(1, &m_gridVbo); m_gridVbo = 0; }
     if (m_gridVao) { glDeleteVertexArrays(1, &m_gridVao); m_gridVao = 0; }
     if (m_axesVbo) { glDeleteBuffers(1, &m_axesVbo); m_axesVbo = 0; }
@@ -466,6 +546,7 @@ void Renderer::shutdown() {
     m_pbrShader.reset();
     m_lineShader.reset();
     m_shadowShader.reset();
+    m_shadowDepthShader.reset();
     m_skyboxShader.reset();
     m_initialized = false;
 }
@@ -506,6 +587,14 @@ bool Renderer::buildShaders() {
         !m_shadowShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kShadowFragmentShader) ||
         !m_shadowShader->link()) {
         qWarning() << "Shadow shader failed:" << m_shadowShader->log();
+        return false;
+    }
+
+    m_shadowDepthShader = std::make_unique<QOpenGLShaderProgram>();
+    if (!m_shadowDepthShader->addShaderFromSourceCode(QOpenGLShader::Vertex, kShadowDepthVertexShader) ||
+        !m_shadowDepthShader->addShaderFromSourceCode(QOpenGLShader::Fragment, kShadowDepthFragmentShader) ||
+        !m_shadowDepthShader->link()) {
+        qWarning() << "Shadow depth shader failed:" << m_shadowDepthShader->log();
         return false;
     }
 
@@ -592,6 +681,8 @@ void Renderer::releaseEnvironment() {
     if (!m_initialized) {
         m_envTexture = 0;
         m_envMaxLod = 0.0f;
+        m_envGpuBytes = 0;
+        m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
         return;
     }
     if (m_envTexture) {
@@ -599,6 +690,8 @@ void Renderer::releaseEnvironment() {
         m_envTexture = 0;
     }
     m_envMaxLod = 0.0f;
+    m_envGpuBytes = 0;
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
 }
 
 void Renderer::uploadEnvironment(const EnvironmentMap& env) {
@@ -617,6 +710,120 @@ void Renderer::uploadEnvironment(const EnvironmentMap& env) {
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
     m_envMaxLod = std::floor(std::log2(static_cast<float>(std::max(env.width, env.height))));
+    // GL_RGBA16F = 8 bytes/pixel, mip chain adds ~1/3 overhead.
+    m_envGpuBytes = static_cast<uint64_t>(static_cast<double>(env.width) * static_cast<double>(env.height) * 8.0 * 1.3333);
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+}
+
+void Renderer::buildShadowMap() {
+    releaseShadowMap();
+    // initialize() runs inside the first render() call while Qt's viewport FBO is bound.
+    // Restore that binding instead of unbinding to 0, which would send later frames
+    // to the window's default framebuffer (clipped sliver / missing model).
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+    GLint prevTex = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTex);
+    glGenFramebuffers(1, &m_shadowFbo);
+    glGenTextures(1, &m_shadowDepthTex);
+    glBindTexture(GL_TEXTURE_2D, m_shadowDepthTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, m_shadowMapSize, m_shadowMapSize, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    const float borderColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, m_shadowFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, m_shadowDepthTex, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevTex));
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        qWarning() << "Shadow map FBO incomplete:" << status;
+        releaseShadowMap();
+        return;
+    }
+    m_shadowGpuBytes = static_cast<uint64_t>(m_shadowMapSize) * static_cast<uint64_t>(m_shadowMapSize) * 4ull;
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+}
+
+void Renderer::releaseShadowMap() {
+    if (m_initialized) {
+        if (m_shadowFbo) { glDeleteFramebuffers(1, &m_shadowFbo); }
+        if (m_shadowDepthTex) { glDeleteTextures(1, &m_shadowDepthTex); }
+    }
+    m_shadowFbo = 0;
+    m_shadowDepthTex = 0;
+    m_shadowGpuBytes = 0;
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+}
+
+Mat4 Renderer::computeDirectionalLightMatrix(const AABB& bounds, const Vec3& keyDir) {
+    const Vec3 center = bounds.valid() ? bounds.center() : Vec3{0.0f, 0.0f, 0.0f};
+    const float radius = std::max(bounds.valid() ? bounds.radius() : 1.5f, 0.5f);
+    const float extent = radius * 1.45f;
+    const Vec3 dir = (keyDir.lengthSquared() > 1e-6f) ? keyDir.normalized() : Vec3{0.5f, 0.75f, 0.5f}.normalized();
+    const Vec3 eye = center + dir * (radius * 2.6f);
+    const Vec3 up = (std::fabs(dir.y) > 0.96f) ? Vec3{0.0f, 0.0f, 1.0f} : Vec3{0.0f, 1.0f, 0.0f};
+    const Mat4 lightView = Mat4::lookAt(eye, center, up);
+    const Mat4 lightProj = Mat4::ortho(-extent, extent, -extent, extent, 0.05f, radius * 6.0f);
+    return Mat4::multiply(lightProj, lightView);
+}
+
+void Renderer::renderShadowMap(
+    const SceneModel& model,
+    const std::vector<Mat4>& worldMatrices,
+    const std::vector<bool>& hiddenNodes,
+    const Mat4& lightViewProj) {
+    if (!m_shadowFbo || !m_shadowDepthTex || !m_shadowDepthShader) return;
+
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+    GLint prevViewport[4] = {0, 0, 0, 0};
+    glGetIntegerv(GL_VIEWPORT, prevViewport);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, m_shadowFbo);
+    glViewport(0, 0, m_shadowMapSize, m_shadowMapSize);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(1.5f, 2.0f);
+
+    m_shadowDepthShader->bind();
+    m_shadowDepthShader->setUniformValue("uLightSpaceMatrix", toQMatrix(lightViewProj));
+
+    for (const auto& gpu : m_gpuMeshes) {
+        if (model.isNodeHidden(gpu.nodeIndex, hiddenNodes)) continue;
+        Mat4 modelMat = Mat4::identity();
+        if (gpu.skinIndex < 0 && gpu.nodeIndex >= 0 && static_cast<size_t>(gpu.nodeIndex) < worldMatrices.size()) {
+            modelMat = worldMatrices[gpu.nodeIndex];
+        }
+        m_shadowDepthShader->setUniformValue("uModel", toQMatrix(modelMat));
+
+        const std::vector<Mat4> palette = model.evaluateSkinJointMatrices(gpu.skinIndex, worldMatrices);
+        const bool skinned = !palette.empty() && palette.size() <= kMaxSkinJoints;
+        m_shadowDepthShader->setUniformValue("uSkinned", skinned ? 1 : 0);
+        if (skinned) {
+            std::vector<QMatrix4x4> qPalette;
+            qPalette.reserve(palette.size());
+            for (const Mat4& jm : palette) qPalette.push_back(toQMatrix(jm));
+            m_shadowDepthShader->setUniformValueArray("uJoints", qPalette.data(), static_cast<int>(qPalette.size()));
+        }
+
+        glBindVertexArray(gpu.vao);
+        glDrawElements(GL_TRIANGLES, gpu.indexCount, GL_UNSIGNED_INT, nullptr);
+    }
+
+    glBindVertexArray(0);
+    m_shadowDepthShader->release();
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 }
 
 void Renderer::renderSkybox(const OrbitCamera& camera, float aspect, float envRotRad, float envIntensity, float exposureEv) {
@@ -737,9 +944,15 @@ void Renderer::buildGridAndAxes() {
 }
 
 void Renderer::releaseScene() {
+    m_pendingSource.reset();
+    m_nextPendingMesh = 0;
+    m_nextPendingTexture = 0;
     if (!m_initialized) {
         m_gpuMeshes.clear();
         m_gpuTextures.clear();
+        m_meshGpuBytes = 0;
+        m_textureGpuBytes = 0;
+        m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
         return;
     }
     for (auto& mesh : m_gpuMeshes) {
@@ -753,15 +966,21 @@ void Renderer::releaseScene() {
         glDeleteTextures(static_cast<GLsizei>(m_gpuTextures.size()), m_gpuTextures.data());
         m_gpuTextures.clear();
     }
+    m_meshGpuBytes = 0;
+    m_textureGpuBytes = 0;
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
 }
 
-void Renderer::uploadScene(const SceneModel& model) {
-    if (!m_initialized) return;
+void Renderer::uploadScene(std::shared_ptr<const SceneModel> modelPtr) {
+    if (!m_initialized || !modelPtr) return;
     releaseScene();
+    const SceneModel& model = *modelPtr;
 
-    // Upload textures
+    // Every texture gets a 1x1 white placeholder now so material slots are valid
+    // immediately; the real pixels are streamed in by uploadPendingTextures().
+    static const uint8_t kPlaceholderPixel[4] = {255, 255, 255, 255};
     m_gpuTextures.reserve(model.textures.size());
-    for (const auto& tex : model.textures) {
+    for (size_t ti = 0; ti < model.textures.size(); ++ti) {
         GLuint id = 0;
         glGenTextures(1, &id);
         glBindTexture(GL_TEXTURE_2D, id);
@@ -769,17 +988,22 @@ void Renderer::uploadScene(const SceneModel& model) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, tex.width, tex.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, tex.pixels.data());
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, kPlaceholderPixel);
         glGenerateMipmap(GL_TEXTURE_2D);
         m_gpuTextures.push_back(id);
     }
     glBindTexture(GL_TEXTURE_2D, 0);
-
-    // Upload meshes
+    m_pendingSource = modelPtr;
+    m_nextPendingTexture = 0;
+    m_nextPendingMesh = 0;
     m_gpuMeshes.reserve(model.meshes.size());
-    for (size_t mi = 0; mi < model.meshes.size(); ++mi) {
-        const auto& mesh = model.meshes[mi];
-        if (mesh.vertices.empty() || mesh.indices.empty()) continue;
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+}
+
+uint64_t Renderer::uploadMesh(const SceneModel& model, size_t mi) {
+    const auto& mesh = model.meshes[mi];
+    if (mesh.vertices.empty() || mesh.indices.empty()) return 0;
+    {
         GpuMesh gpu;
         gpu.indexCount = static_cast<GLsizei>(mesh.indices.size());
         gpu.meshIndex = static_cast<int>(mi);
@@ -813,10 +1037,51 @@ void Renderer::uploadScene(const SceneModel& model) {
         glVertexAttribIPointer(3, 4, GL_UNSIGNED_SHORT, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, joints)));
         glEnableVertexAttribArray(4);
         glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, weights)));
+        glEnableVertexAttribArray(5);
+        glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, tangent)));
 
+        m_meshGpuBytes += static_cast<uint64_t>(mesh.vertices.size()) * sizeof(Vertex)
+                        + static_cast<uint64_t>(mesh.indices.size()) * sizeof(uint32_t);
         m_gpuMeshes.push_back(gpu);
     }
     glBindVertexArray(0);
+    return static_cast<uint64_t>(mesh.vertices.size()) * sizeof(Vertex)
+         + static_cast<uint64_t>(mesh.indices.size()) * sizeof(uint32_t);
+}
+
+void Renderer::uploadPendingResources(int maxTextures, uint64_t meshBudgetBytes) {
+    if (!m_initialized || !m_pendingSource) return;
+    const SceneModel& model = *m_pendingSource;
+
+    // One kind of work per frame so a frame never stacks a mesh chunk on a texture
+    // upload: meshes first (within the byte budget), then textures.
+    const bool meshTurn = m_nextPendingMesh < model.meshes.size();
+    if (meshTurn) {
+        uint64_t meshBytes = 0;
+        while (m_nextPendingMesh < model.meshes.size() && (meshBytes == 0 || meshBytes < meshBudgetBytes)) {
+            meshBytes += uploadMesh(model, m_nextPendingMesh);
+            ++m_nextPendingMesh;
+        }
+    }
+
+    const auto& textures = model.textures;
+    int uploaded = 0;
+    while (!meshTurn && uploaded < maxTextures && m_nextPendingTexture < textures.size()) {
+        const auto& tex = textures[m_nextPendingTexture];
+        glBindTexture(GL_TEXTURE_2D, m_gpuTextures[m_nextPendingTexture]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, tex.width, tex.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, tex.pixels.data());
+        glGenerateMipmap(GL_TEXTURE_2D);
+        m_textureGpuBytes += static_cast<uint64_t>(static_cast<double>(tex.width) * static_cast<double>(tex.height) * 4.0 * 1.3333);
+        ++m_nextPendingTexture;
+        ++uploaded;
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (m_nextPendingMesh >= model.meshes.size() && m_nextPendingTexture >= textures.size()) {
+        m_pendingSource.reset();
+        m_nextPendingMesh = 0;
+        m_nextPendingTexture = 0;
+    }
+    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
 }
 
 void Renderer::clearBackground(BackgroundPreset preset, bool transparentBg) {
@@ -854,6 +1119,8 @@ void Renderer::render(
     float animationTimeSec,
     const std::vector<std::vector<float>>& morphOverrides) {
     if (!m_initialized || width <= 0 || height <= 0) return;
+    QElapsedTimer frameTimer;
+    frameTimer.start();
 
     glViewport(0, 0, width, height);
     glEnable(GL_DEPTH_TEST);
@@ -895,7 +1162,40 @@ void Renderer::render(
     }
 
     if (!model || m_gpuMeshes.empty() || !m_pbrShader) {
+        m_lastFrameMs = static_cast<double>(frameTimer.nsecsElapsed()) * 1e-6;
         return;
+    }
+
+    const std::vector<Mat4> worldMatrices = model->evaluateNodeWorldMatrices(animationIndex, animationTimeSec);
+
+    // Update dynamic morphed vertex buffers before shadow + main passes
+    for (auto& gpu : m_gpuMeshes) {
+        if (!gpu.hasMorphs || gpu.meshIndex < 0) continue;
+        const std::vector<float> weights = model->evaluateMorphWeights(gpu.meshIndex, animationIndex, animationTimeSec, morphOverrides);
+        bool changed = (weights.size() != gpu.lastMorphWeights.size());
+        if (!changed) {
+            for (size_t i = 0; i < weights.size(); ++i) {
+                if (std::fabs(weights[i] - gpu.lastMorphWeights[i]) > 1e-5f) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (changed) {
+            const std::vector<Vertex> morphed = model->evaluateMorphedVertices(gpu.meshIndex, weights);
+            if (!morphed.empty()) {
+                glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
+                glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(morphed.size() * sizeof(Vertex)), morphed.data());
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+            }
+            gpu.lastMorphWeights = weights;
+        }
+    }
+
+    const bool useShadowMap = (m_shadowFbo != 0 && m_shadowDepthTex != 0 && settings.showGroundShadow && settings.shadingMode == ShadingMode::MaterialPreview);
+    const Mat4 lightSpaceMat = computeDirectionalLightMatrix(model->bounds, rig.keyDir);
+    if (useShadowMap) {
+        renderShadowMap(*model, worldMatrices, hiddenNodes, lightSpaceMat);
     }
 
     // Soft ground contact shadow plane under model bounds
@@ -903,13 +1203,13 @@ void Renderer::render(
         renderGroundShadow(viewProjMat, model->bounds, rig, settings.bgPreset);
     }
 
-    const std::vector<Mat4> worldMatrices = model->evaluateNodeWorldMatrices(animationIndex, animationTimeSec);
     const Vec3 eye = camera.eyePosition();
 
     glPolygonMode(GL_FRONT_AND_BACK, (settings.shadingMode == ShadingMode::Wireframe) ? GL_LINE : GL_FILL);
 
     m_pbrShader->bind();
     m_pbrShader->setUniformValue("uViewProj", viewProj);
+    m_pbrShader->setUniformValue("uLightSpaceMatrix", toQMatrix(lightSpaceMat));
     m_pbrShader->setUniformValue("uCamPos", QVector3D(eye.x, eye.y, eye.z));
     m_pbrShader->setUniformValue("uShadingMode", static_cast<int>(settings.shadingMode));
     m_pbrShader->setUniformValue("uDebugMode", static_cast<int>(settings.debugMode));
@@ -921,6 +1221,8 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uNormalTex", 1);
     m_pbrShader->setUniformValue("uMetalRoughTex", 2);
     m_pbrShader->setUniformValue("uEnvTex", 3);
+    m_pbrShader->setUniformValue("uShadowMap", 4);
+    m_pbrShader->setUniformValue("uHasShadowMap", useShadowMap ? 1 : 0);
     m_pbrShader->setUniformValue("uHasEnvMap", (m_envTexture != 0) ? 1 : 0);
     m_pbrShader->setUniformValue("uEnvIntensity", settings.envIntensity);
     m_pbrShader->setUniformValue("uEnvRotRad", envRotRad);
@@ -939,6 +1241,10 @@ void Renderer::render(
     if (m_envTexture != 0) {
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, m_envTexture);
+    }
+    if (useShadowMap) {
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, m_shadowDepthTex);
     }
 
     const auto drawMeshes = [&](bool overlayPass) {
@@ -1024,30 +1330,6 @@ void Renderer::render(
         }
     };
 
-    // Update dynamic morphed vertex buffers only when weights actually changed
-    for (auto& gpu : m_gpuMeshes) {
-        if (!gpu.hasMorphs || gpu.meshIndex < 0) continue;
-        const std::vector<float> weights = model->evaluateMorphWeights(gpu.meshIndex, animationIndex, animationTimeSec, morphOverrides);
-        bool changed = (weights.size() != gpu.lastMorphWeights.size());
-        if (!changed) {
-            for (size_t i = 0; i < weights.size(); ++i) {
-                if (std::fabs(weights[i] - gpu.lastMorphWeights[i]) > 1e-5f) {
-                    changed = true;
-                    break;
-                }
-            }
-        }
-        if (changed) {
-            const std::vector<Vertex> morphed = model->evaluateMorphedVertices(gpu.meshIndex, weights);
-            if (!morphed.empty()) {
-                glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
-                glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(morphed.size() * sizeof(Vertex)), morphed.data());
-                glBindBuffer(GL_ARRAY_BUFFER, 0);
-            }
-            gpu.lastMorphWeights = weights;
-        }
-    }
-
     drawMeshes(false);
     if (settings.wireframeOverlay && settings.shadingMode != ShadingMode::Wireframe) {
         drawMeshes(true);
@@ -1058,6 +1340,10 @@ void Renderer::render(
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
+    if (useShadowMap) {
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     m_pbrShader->release();
@@ -1066,6 +1352,7 @@ void Renderer::render(
     if (settings.showBoundingBox && model->bounds.valid()) {
         renderBoundingBox(viewProj, model->bounds);
     }
+    m_lastFrameMs = static_cast<double>(frameTimer.nsecsElapsed()) * 1e-6;
 }
 
 } // namespace pv

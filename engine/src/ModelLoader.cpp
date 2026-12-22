@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <climits>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -68,7 +69,12 @@ bool readAllBytes(const std::string& pathStr, std::vector<uint8_t>& out, std::st
     return true;
 }
 
+constexpr size_t kMaxHdrFileBytes = 256ull * 1024ull * 1024ull; // 256 MiB safety cap for HDRI loads
+
 bool decodeImageFromMemory(const uint8_t* data, size_t size, const std::string& name, bool srgb, TextureData& out) {
+    if (!data || size == 0 || size > static_cast<size_t>(INT_MAX)) {
+        return false;
+    }
     int w = 0, h = 0, comp = 0;
     unsigned char* pixels = stbi_load_from_memory(data, static_cast<int>(size), &w, &h, &comp, 4);
     if (!pixels || w <= 0 || h <= 0) {
@@ -517,6 +523,7 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
         if (!hasNormalsByMat[matIdx]) {
             computeFlatNormalsIfMissing(mesh);
         }
+        computeMeshTangents(mesh);
         model.meshes.push_back(std::move(mesh));
     }
 
@@ -576,9 +583,13 @@ int loadGltfTexture(
             }
         } else {
             const std::string resolved = CoreBridge::resolveRelativePath(baseDir, img->uri);
-            std::string warn;
-            ok = decodeImageFromFile(resolved, srgb, out, warn);
-            if (!ok) model.warnings.push_back(warn);
+            if (resolved.empty()) {
+                model.warnings.push_back("Rejected unsafe or invalid external texture path: " + std::string(img->uri));
+            } else {
+                std::string warn;
+                ok = decodeImageFromFile(resolved, srgb, out, warn);
+                if (!ok) model.warnings.push_back(warn);
+            }
         }
     }
 
@@ -792,6 +803,9 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
             if (!normAcc) {
                 computeSmoothNormals(mesh);
             }
+            if (!tanAcc && uvAcc) {
+                computeMeshTangents(mesh);
+            }
 
             // Morph targets (blend shapes): read POSITION and NORMAL deltas
             if (prim.targets_count > 0) {
@@ -978,10 +992,25 @@ HdrLoadResult ModelLoader::loadHdrEnvironment(const std::string& utf8Path) {
     if (utf8Path.empty()) {
         return {false, nullptr, "HDR file path is empty."};
     }
+    std::error_code ec;
+    const auto hdrSize = fs::file_size(fs::u8path(utf8Path), ec);
+    if (ec) {
+        return {false, nullptr, "Failed to inspect HDR file size: " + utf8Path};
+    }
+    if (hdrSize == 0) {
+        return {false, nullptr, "HDR file is empty."};
+    }
+    if (hdrSize > kMaxHdrFileBytes) {
+        return {false, nullptr, "HDR file exceeds the 256 MiB safety limit."};
+    }
+
     std::vector<uint8_t> bytes;
     std::string err;
     if (!readAllBytes(utf8Path, bytes, err)) {
         return {false, nullptr, err};
+    }
+    if (bytes.size() > static_cast<size_t>(INT_MAX)) {
+        return {false, nullptr, "HDR file is too large to decode."};
     }
 
     int w = 0;

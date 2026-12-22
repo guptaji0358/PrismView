@@ -84,7 +84,7 @@ FloatingPanel {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
-            text: "Supports GLB, glTF 2.0, Wavefront OBJ, and STL meshes.\nRead-only studio inspection with PBR lighting & animation."
+            text: "Supports GLB, glTF 2.0, Autodesk FBX, Wavefront OBJ, and STL meshes.\nRead-only studio inspection with PBR lighting & animation."
             color: Theme.textMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeBody

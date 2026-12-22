@@ -66,6 +66,7 @@ FloatingPanel {
             implicitHeight: 28
             enabled: viewer.hasAnimations
             model: viewer.hasAnimations ? viewer.animationNames : ["No Animations"]
+            itemIcons: viewer.hasAnimations ? (viewer.animationNames || []).map(() => "clip") : ["none"]
             currentIndex: viewer.currentAnimationIndex
             onActivated: (idx) => viewer.currentAnimationIndex = idx
         }
@@ -167,6 +168,7 @@ FloatingPanel {
             iconName: "speed"
             enabled: viewer.hasAnimations
             model: ["0.25x", "0.5x", "1.0x", "1.5x", "2.0x"]
+            itemIcons: ["speed", "speed", "speed", "speed", "speed"]
             currentIndex: 2
             onActivated: (idx) => {
                 const speeds = [0.25, 0.5, 1.0, 1.5, 2.0]

@@ -62,6 +62,11 @@ fn to_c_string(s: &str) -> *mut c_char {
     CString::new(sanitized).map(|c| c.into_raw()).unwrap_or(ptr::null_mut())
 }
 
+fn set_c_string(slot: &mut *mut c_char, s: &str) {
+    unsafe { pv_string_free(*slot) };
+    *slot = to_c_string(s);
+}
+
 fn format_label(fmt: PvModelFormat) -> &'static str {
     match fmt {
         PvModelFormat::Unknown => "Unknown",
@@ -89,22 +94,19 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
     let trimmed = path_str.trim();
     if trimmed.is_empty() {
         probe.status = PvStatus::InvalidArgument;
-        unsafe { pv_string_free(probe.message) };
-        probe.message = to_c_string("File path is empty.");
+        set_c_string(&mut probe.message, "File path is empty.");
         return probe;
     }
 
     let path = Path::new(trimmed);
     if !path.exists() {
         probe.status = PvStatus::FileNotFound;
-        unsafe { pv_string_free(probe.message) };
-        probe.message = to_c_string("File does not exist.");
+        set_c_string(&mut probe.message, "File does not exist.");
         return probe;
     }
     if !path.is_file() {
         probe.status = PvStatus::InvalidArgument;
-        unsafe { pv_string_free(probe.message) };
-        probe.message = to_c_string("Path is not a regular file.");
+        set_c_string(&mut probe.message, "Path is not a regular file.");
         return probe;
     }
 
@@ -112,8 +114,7 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
         Ok(m) => m,
         Err(e) => {
             probe.status = PvStatus::IoError;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string(&format!("Unable to read file metadata: {e}"));
+            set_c_string(&mut probe.message, &format!("Unable to read file metadata: {e}"));
             return probe;
         }
     };
@@ -136,15 +137,13 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
 
     if file_size == 0 {
         probe.status = PvStatus::CorruptFile;
-        unsafe { pv_string_free(probe.message) };
-        probe.message = to_c_string("File is empty (0 bytes).");
+        set_c_string(&mut probe.message, "File is empty (0 bytes).");
         return probe;
     }
 
     if file_size > MAX_SUPPORTED_FILE_BYTES {
         probe.status = PvStatus::FileTooLarge;
-        unsafe { pv_string_free(probe.message) };
-        probe.message = to_c_string("File exceeds the 2 GiB safety limit.");
+        set_c_string(&mut probe.message, "File exceeds the 2 GiB safety limit.");
         return probe;
     }
 
@@ -153,8 +152,7 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
         Ok(n) => n,
         Err(e) => {
             probe.status = PvStatus::IoError;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string(&format!("Unable to open file for reading: {e}"));
+            set_c_string(&mut probe.message, &format!("Unable to open file for reading: {e}"));
             return probe;
         }
     };
@@ -188,15 +186,13 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
     };
 
     probe.format = fmt;
-    unsafe { pv_string_free(probe.format_label) };
-    probe.format_label = to_c_string(format_label(fmt));
+    set_c_string(&mut probe.format_label, format_label(fmt));
 
     match fmt {
         PvModelFormat::Glb => {
             if head.len() < 12 {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("Truncated GLB header (fewer than 12 bytes).");
+                set_c_string(&mut probe.message, "Truncated GLB header (fewer than 12 bytes).");
                 return probe;
             }
             let magic = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
@@ -204,90 +200,76 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
             let declared_len = u32::from_le_bytes([head[8], head[9], head[10], head[11]]) as u64;
             if magic != GLB_MAGIC {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("Invalid GLB magic signature.");
+                set_c_string(&mut probe.message, "Invalid GLB magic signature.");
                 return probe;
             }
             if version != 2 {
                 probe.status = PvStatus::UnsupportedFormat;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string(&format!("Unsupported GLB version {version}; only glTF 2.0 is supported."));
+                set_c_string(&mut probe.message, &format!("Unsupported GLB version {version}; only glTF 2.0 is supported."));
                 return probe;
             }
             if declared_len > file_size {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("GLB declared length exceeds actual file size.");
+                set_c_string(&mut probe.message, "GLB declared length exceeds actual file size.");
                 return probe;
             }
             probe.is_supported = 1;
             probe.status = PvStatus::Ok;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("Valid glTF 2.0 binary header.");
+            set_c_string(&mut probe.message, "Valid glTF 2.0 binary header.");
         }
         PvModelFormat::Gltf => {
             let trimmed_head = head.iter().position(|b| !b.is_ascii_whitespace()).map(|i| &head[i..]).unwrap_or(&[]);
             if !trimmed_head.starts_with(b"{") {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("glTF file does not start with a JSON object.");
+                set_c_string(&mut probe.message, "glTF file does not start with a JSON object.");
                 return probe;
             }
             probe.is_supported = 1;
             probe.status = PvStatus::Ok;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("Valid glTF 2.0 JSON header.");
+            set_c_string(&mut probe.message, "Valid glTF 2.0 JSON header.");
         }
         PvModelFormat::Obj => {
             probe.is_supported = 1;
             probe.status = PvStatus::Ok;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("Wavefront OBJ ready to load.");
+            set_c_string(&mut probe.message, "Wavefront OBJ ready to load.");
         }
         PvModelFormat::StlBinary => {
             if file_size < 84 || head.len() < 84 {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("Truncated binary STL header (fewer than 84 bytes).");
+                set_c_string(&mut probe.message, "Truncated binary STL header (fewer than 84 bytes).");
                 return probe;
             }
             let tri_count = u32::from_le_bytes([head[80], head[81], head[82], head[83]]);
             if tri_count > STL_MAX_REASONABLE_TRIS {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("Binary STL triangle count exceeds safety limit.");
+                set_c_string(&mut probe.message, "Binary STL triangle count exceeds safety limit.");
                 return probe;
             }
             let expected_size = 84u64.saturating_add((tri_count as u64).saturating_mul(50));
             if file_size < expected_size {
                 probe.status = PvStatus::CorruptFile;
-                unsafe { pv_string_free(probe.message) };
-                probe.message = to_c_string("Binary STL file is shorter than declared triangle count.");
+                set_c_string(&mut probe.message, "Binary STL file is shorter than declared triangle count.");
                 return probe;
             }
             probe.expected_triangles_hint = tri_count;
             probe.is_supported = 1;
             probe.status = PvStatus::Ok;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("Valid binary STL header.");
+            set_c_string(&mut probe.message, "Valid binary STL header.");
         }
         PvModelFormat::StlAscii => {
             probe.is_supported = 1;
             probe.status = PvStatus::Ok;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("ASCII STL ready to load.");
+            set_c_string(&mut probe.message, "ASCII STL ready to load.");
         }
         PvModelFormat::Fbx => {
-            probe.is_supported = 0;
-            probe.status = PvStatus::PlannedFormat;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("FBX import is planned for a future milestone (via ufbx). Currently supported: GLB, glTF, OBJ, STL.");
+            probe.is_supported = 1;
+            probe.status = PvStatus::Ok;
+            set_c_string(&mut probe.message, "Autodesk FBX ready to load.");
         }
         PvModelFormat::Unknown => {
             probe.is_supported = 0;
             probe.status = PvStatus::UnsupportedFormat;
-            unsafe { pv_string_free(probe.message) };
-            probe.message = to_c_string("Unsupported file format. Supported formats: GLB, glTF, OBJ, STL.");
+            set_c_string(&mut probe.message, "Unsupported file format. Supported formats: GLB, glTF, OBJ, STL.");
         }
     }
 
@@ -432,6 +414,45 @@ pub extern "C" fn pv_format_bytes(bytes: u64) -> *mut c_char {
     to_c_string(&format_bytes_rust(bytes))
 }
 
+fn resolve_relative_path_safe(base_dir: &str, rel: &str) -> String {
+    let rel_clean = rel.trim().replace('\\', "/");
+    if rel_clean.is_empty() {
+        return String::new();
+    }
+    // Reject absolute paths, Windows drive prefixes (e.g., C:...), and UNC paths.
+    let rel_path = Path::new(&rel_clean);
+    if rel_path.is_absolute()
+        || rel_clean.starts_with('/')
+        || (rel_clean.len() >= 2 && rel_clean.as_bytes()[1] == b':')
+    {
+        return String::new();
+    }
+    // Normalize relative components and reject any ".." that escapes the base directory.
+    let mut normalized: Vec<&str> = Vec::new();
+    for part in rel_clean.split('/') {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." {
+            if normalized.pop().is_none() {
+                return String::new();
+            }
+        } else {
+            normalized.push(part);
+        }
+    }
+    if normalized.is_empty() {
+        return String::new();
+    }
+    let rel_norm = normalized.join("/");
+    let base_trimmed = base_dir.trim();
+    if base_trimmed.is_empty() {
+        return rel_norm;
+    }
+    let joined: PathBuf = Path::new(base_trimmed).join(rel_norm);
+    joined.to_string_lossy().replace('\\', "/")
+}
+
 #[no_mangle]
 pub extern "C" fn pv_resolve_relative_path(
     base_dir_utf8: *const c_char,
@@ -441,17 +462,12 @@ pub extern "C" fn pv_resolve_relative_path(
         return to_c_string("");
     }
     let rel = unsafe { CStr::from_ptr(rel_utf8) }.to_string_lossy();
-    let rel_clean = rel.trim().replace('\\', "/");
-    if rel_clean.is_empty() {
-        return to_c_string("");
-    }
-    let rel_path = Path::new(&rel_clean);
-    if rel_path.is_absolute() || base_dir_utf8.is_null() {
-        return to_c_string(&rel_clean);
-    }
-    let base = unsafe { CStr::from_ptr(base_dir_utf8) }.to_string_lossy();
-    let joined: PathBuf = Path::new(base.trim()).join(rel_path);
-    to_c_string(&joined.to_string_lossy().replace('\\', "/"))
+    let base = if base_dir_utf8.is_null() {
+        std::borrow::Cow::Borrowed("")
+    } else {
+        unsafe { CStr::from_ptr(base_dir_utf8) }.to_string_lossy()
+    };
+    to_c_string(&resolve_relative_path_safe(&base, &rel))
 }
 
 #[cfg(test)]
@@ -534,12 +550,12 @@ mod tests {
     }
 
     #[test]
-    fn probe_fbx_reports_planned() {
+    fn probe_fbx_is_supported() {
         let path = temp_file("sample.fbx", b"Kaydara FBX Binary  \0\x1a\0");
         let mut p = probe_path_internal(path.to_str().unwrap());
-        assert_eq!(p.status, PvStatus::PlannedFormat);
+        assert_eq!(p.status, PvStatus::Ok);
         assert_eq!(p.format, PvModelFormat::Fbx);
-        assert_eq!(p.is_supported, 0);
+        assert_eq!(p.is_supported, 1);
         let _ = fs::remove_file(path);
         unsafe { pv_file_probe_free(&mut p) };
     }
@@ -568,5 +584,16 @@ mod tests {
         assert_eq!(first, "model_12.obj");
         pv_recent_clear();
         assert_eq!(pv_recent_count(), 0);
+    }
+
+    #[test]
+    fn resolve_relative_path_blocks_traversal_and_absolute() {
+        assert_eq!(resolve_relative_path_safe("C:/models", "tex/diffuse.png"), "C:/models/tex/diffuse.png");
+        assert_eq!(resolve_relative_path_safe("C:/models", "tex/../diffuse.png"), "C:/models/diffuse.png");
+        assert_eq!(resolve_relative_path_safe("C:/models", "../secret.png"), "");
+        assert_eq!(resolve_relative_path_safe("C:/models", "tex/../../secret.png"), "");
+        assert_eq!(resolve_relative_path_safe("C:/models", "C:/Windows/win.ini"), "");
+        assert_eq!(resolve_relative_path_safe("C:/models", "/etc/passwd"), "");
+        assert_eq!(resolve_relative_path_safe("C:/models", ""), "");
     }
 }

@@ -11,18 +11,25 @@
 - [x] Automated Rust, C++, and Python smoke tests.
 
 ## Phase 1 — Format & Rendering Quality
-- [ ] Integrate `ufbx` (MIT/PD) for Autodesk FBX (`.fbx`) viewing.
-- [ ] Directional shadow mapping (PCF soft shadows) and optional ground contact plane.
-- [ ] Procedural / HDR equirectangular IBL environment lighting.
-- [ ] Precomputed vertex tangents (MikkTSpace-compatible) for normal maps.
+- [x] Soft ground contact/projected shadow plane & dynamic 3-point lighting rig (exposure EV, azimuth/elevation).
+- [x] Equirectangular `.hdr` IBL environment lighting (`stbi_loadf_from_memory`, `GL_RGBA16F` mip chain, optional skybox).
+- [x] Live JSON → Python → C/QML theme pipeline (`prism_dark`, `prism_light`, `midnight_amber`), turntable, wireframe overlay, orientation gizmo, and screenshots.
+- [x] Integrate `ufbx` (MIT/PD) for Autodesk FBX (`.fbx`) viewing (`third_party/ufbx.h`, `third_party/ufbx.c`, `FbxLoader.cpp`).
+- [x] Directional shadow mapping (PCF soft shadows, 2048×2048 depth FBO + 3×3 PCF on key light).
+- [x] Precomputed vertex tangents (MikkTSpace-compatible `computeMeshTangents` with Gram-Schmidt orthogonalization, handedness `w`, and `dFdx`/`dFdy` fallback).
 
 ## Phase 2 — Animation & Inspection Depth
-- [ ] GPU skeletal skinning (`JOINTS_0` / `WEIGHTS_0` / inverse bind matrices).
-- [ ] Morph target (blend shape) playback.
-- [ ] Per-mesh/material visibility toggles (read-only view state).
-- [ ] Bounding box wireframe overlay toggle.
+- [x] GPU skeletal skinning (`JOINTS_0` / `WEIGHTS_0` / inverse bind matrices, up to `kMaxSkinJoints = 128` with warning on overflow).
+- [x] Morph target (blend shape) playback (`POSITION`/`NORMAL` deltas, animated weights, slider overrides).
+- [x] Per-mesh/node visibility toggles (read-only view state, ancestor-aware).
+- [x] Bounding box wireframe overlay toggle & unit system selector (`m` / `cm` / `mm`).
+- [x] Animation frame stepping & A–B loop range controls.
 
-## Phase 3 — Desktop Polish & Packaging
-- [ ] Persistent settings & recent files (`QSettings` / JSON in `%APPDATA%`).
-- [ ] Windows installer / portable package via `windeployqt.exe`.
-- [ ] Large-asset profiling, memory telemetry, and progressive texture upload.
+## Phase 3 — Desktop Polish, Hardening & Packaging
+- [x] Persistent settings & recent files (`QSettings` INI in `%APPDATA%\PrismView\PrismView.ini`).
+- [x] Portable Windows bundle via `scripts/package_windows.ps1` (`windeployqt.exe` + MinGW runtime DLLs).
+- [x] Input safety hardening (`pv_resolve_relative_path` traversal/absolute-path guard; `INT_MAX` and HDR 256 MiB guards).
+- [x] CI workflow scaffold (`.github/workflows/ci.yml`).
+- [ ] Configure Git remote repository & verify CI run.
+- [ ] Windows installer / code signing.
+- [ ] Large-asset visual QA and progressive texture upload (CPU/GPU memory telemetry & frame-time hooks implemented via `SceneStats::estimatedCpuMemoryBytes`, `Renderer::estimatedGpuMemoryBytes`, `Renderer::lastFrameMs`).

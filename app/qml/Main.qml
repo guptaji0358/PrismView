@@ -50,8 +50,9 @@ ApplicationWindow {
         id: openDialog
         title: "Open 3D Model"
         nameFilters: [
-            "Supported 3D Models (*.glb *.gltf *.obj *.stl)",
+            "Supported 3D Models (*.glb *.gltf *.fbx *.obj *.stl)",
             "glTF 2.0 (*.glb *.gltf)",
+            "Autodesk FBX (*.fbx)",
             "Wavefront OBJ (*.obj)",
             "STL Mesh (*.stl)",
             "All Files (*.*)"

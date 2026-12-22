@@ -15,7 +15,10 @@ add_library(pv_engine STATIC
     src/Renderer.cpp
     src/ViewportItem.cpp
     src/ViewerController.cpp
+    ${CMAKE_SOURCE_DIR}/third_party/ufbx.c
 )
+
+target_compile_definitions(pv_engine PUBLIC PV_HAS_UFBX=1)
 
 target_include_directories(pv_engine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include

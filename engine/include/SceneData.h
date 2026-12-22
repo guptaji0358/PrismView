@@ -19,7 +19,7 @@ struct Vertex {
 };
 
 // Upper bound on joints per skin the renderer uploads as one uniform array.
-constexpr size_t kMaxSkinJoints = 64;
+constexpr size_t kMaxSkinJoints = 128;
 
 struct TextureData {
     std::string name;
@@ -111,7 +111,73 @@ struct SceneStats {
     size_t materialCount = 0;
     size_t textureCount = 0;
     size_t animationCount = 0;
+    uint64_t estimatedCpuMemoryBytes = 0;
 };
+
+// Computes orthogonalized, handedness-preserving vertex tangents (MikkTSpace-compatible
+// triangle UV-derivative accumulation + Gram-Schmidt orthonormalization).
+inline void computeMeshTangents(MeshData& mesh) {
+    const size_t vCount = mesh.vertices.size();
+    const size_t iCount = mesh.indices.size();
+    if (vCount == 0 || iCount < 3) return;
+
+    std::vector<Vec3> tan1(vCount, {0.0f, 0.0f, 0.0f});
+    std::vector<Vec3> tan2(vCount, {0.0f, 0.0f, 0.0f});
+
+    for (size_t i = 0; i + 2 < iCount; i += 3) {
+        const uint32_t i0 = mesh.indices[i];
+        const uint32_t i1 = mesh.indices[i + 1];
+        const uint32_t i2 = mesh.indices[i + 2];
+        if (i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
+
+        const Vertex& v0 = mesh.vertices[i0];
+        const Vertex& v1 = mesh.vertices[i1];
+        const Vertex& v2 = mesh.vertices[i2];
+
+        const Vec3 e1 = v1.position - v0.position;
+        const Vec3 e2 = v2.position - v0.position;
+        const float du1 = v1.uv.x - v0.uv.x;
+        const float dv1 = v1.uv.y - v0.uv.y;
+        const float du2 = v2.uv.x - v0.uv.x;
+        const float dv2 = v2.uv.y - v0.uv.y;
+
+        const float det = du1 * dv2 - du2 * dv1;
+        if (std::fabs(det) < 1e-12f) continue;
+        const float invDet = 1.0f / det;
+
+        const Vec3 sdir{
+            (dv2 * e1.x - dv1 * e2.x) * invDet,
+            (dv2 * e1.y - dv1 * e2.y) * invDet,
+            (dv2 * e1.z - dv1 * e2.z) * invDet
+        };
+        const Vec3 tdir{
+            (du1 * e2.x - du2 * e1.x) * invDet,
+            (du1 * e2.y - du2 * e1.y) * invDet,
+            (du1 * e2.z - du2 * e1.z) * invDet
+        };
+
+        tan1[i0] += sdir; tan1[i1] += sdir; tan1[i2] += sdir;
+        tan2[i0] += tdir; tan2[i1] += tdir; tan2[i2] += tdir;
+    }
+
+    for (size_t i = 0; i < vCount; ++i) {
+        const Vec3 n = mesh.vertices[i].normal.normalized();
+        const Vec3& t = tan1[i];
+        // Gram-Schmidt orthogonalize T against N
+        Vec3 ortho = t - n * Vec3::dot(n, t);
+        const float lenSq = ortho.lengthSquared();
+        if (lenSq < 1e-10f) {
+            // Degenerate UV / tangent: fall back to a deterministic orthonormal tangent
+            const Vec3 up = (std::fabs(n.y) < 0.99f) ? Vec3{0.0f, 1.0f, 0.0f} : Vec3{1.0f, 0.0f, 0.0f};
+            ortho = Vec3::cross(up, n).normalized();
+            mesh.vertices[i].tangent = {ortho.x, ortho.y, ortho.z, 1.0f};
+        } else {
+            ortho = ortho / std::sqrt(lenSq);
+            const float handedness = (Vec3::dot(Vec3::cross(n, ortho), tan2[i]) < 0.0f) ? -1.0f : 1.0f;
+            mesh.vertices[i].tangent = {ortho.x, ortho.y, ortho.z, handedness};
+        }
+    }
+}
 
 namespace detail {
 
@@ -226,6 +292,26 @@ struct SceneModel {
         stats.materialCount = materials.size();
         stats.textureCount = textures.size();
         stats.animationCount = animations.size();
+
+        uint64_t cpuBytes = 0;
+        for (const auto& mesh : meshes) {
+            cpuBytes += static_cast<uint64_t>(mesh.vertices.size()) * sizeof(Vertex);
+            cpuBytes += static_cast<uint64_t>(mesh.indices.size()) * sizeof(uint32_t);
+            for (const auto& mt : mesh.morphTargets) {
+                cpuBytes += static_cast<uint64_t>(mt.positionDeltas.size() + mt.normalDeltas.size()) * sizeof(Vec3);
+            }
+        }
+        for (const auto& tex : textures) {
+            cpuBytes += static_cast<uint64_t>(tex.pixels.size());
+        }
+        for (const auto& anim : animations) {
+            for (const auto& ch : anim.channels) {
+                cpuBytes += static_cast<uint64_t>(ch.times.size()) * sizeof(float);
+                cpuBytes += static_cast<uint64_t>(ch.values.size()) * sizeof(Vec4);
+                cpuBytes += static_cast<uint64_t>(ch.weightValues.size()) * sizeof(float);
+            }
+        }
+        stats.estimatedCpuMemoryBytes = cpuBytes;
     }
 
     std::vector<Mat4> evaluateNodeWorldMatrices(int animationIndex, float timeSec) const {

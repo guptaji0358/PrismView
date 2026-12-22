@@ -79,7 +79,13 @@ public:
     bool initialize();
     void shutdown();
 
-    void uploadScene(const SceneModel& model);
+    // uploadScene() only creates GL objects (texture placeholders); meshes and
+    // texture pixels are streamed in by uploadPendingResources(), once per frame.
+    static constexpr int kTextureUploadsPerFrame = 1;
+    static constexpr uint64_t kMeshUploadBytesPerFrame = 4ull * 1024ull * 1024ull;
+    void uploadScene(std::shared_ptr<const SceneModel> model);
+    void uploadPendingResources(int maxTextures, uint64_t meshBudgetBytes);
+    bool hasPendingUploads() const { return m_pendingSource != nullptr; }
     void releaseScene();
 
     void uploadEnvironment(const EnvironmentMap& env);
@@ -99,6 +105,11 @@ public:
 
     size_t uploadedMeshCount() const { return m_gpuMeshes.size(); }
     size_t uploadedTextureCount() const { return m_gpuTextures.size(); }
+    uint64_t estimatedGpuMemoryBytes() const { return m_estimatedGpuMemoryBytes; }
+    double lastFrameMs() const { return m_lastFrameMs; }
+    bool hasShadowMap() const { return m_shadowFbo != 0 && m_shadowDepthTex != 0; }
+
+    static Mat4 computeDirectionalLightMatrix(const AABB& bounds, const Vec3& keyDir);
 
 private:
     struct GpuMesh {
@@ -117,6 +128,13 @@ private:
     bool buildShaders();
     void buildGridAndAxes();
     void buildAuxGeometry();
+    void buildShadowMap();
+    void releaseShadowMap();
+    void renderShadowMap(
+        const SceneModel& model,
+        const std::vector<Mat4>& worldMatrices,
+        const std::vector<bool>& hiddenNodes,
+        const Mat4& lightViewProj);
     void clearBackground(BackgroundPreset preset, bool transparentBg);
     void renderSkybox(const OrbitCamera& camera, float aspect, float envRotRad, float envIntensity, float exposureEv);
     void renderGroundShadow(const Mat4& viewProj, const AABB& bounds, const LightingRig& rig, BackgroundPreset bgPreset);
@@ -126,13 +144,29 @@ private:
     std::unique_ptr<QOpenGLShaderProgram> m_pbrShader;
     std::unique_ptr<QOpenGLShaderProgram> m_lineShader;
     std::unique_ptr<QOpenGLShaderProgram> m_shadowShader;
+    std::unique_ptr<QOpenGLShaderProgram> m_shadowDepthShader;
     std::unique_ptr<QOpenGLShaderProgram> m_skyboxShader;
 
     std::vector<GpuMesh> m_gpuMeshes;
     std::vector<GLuint> m_gpuTextures;
+    uint64_t uploadMesh(const SceneModel& model, size_t meshIndex);
+    std::shared_ptr<const SceneModel> m_pendingSource;
+    size_t m_nextPendingMesh = 0;
+    size_t m_nextPendingTexture = 0;
 
     GLuint m_envTexture = 0;
     float m_envMaxLod = 0.0f;
+
+    GLuint m_shadowFbo = 0;
+    GLuint m_shadowDepthTex = 0;
+    int m_shadowMapSize = 2048;
+
+    uint64_t m_meshGpuBytes = 0;
+    uint64_t m_textureGpuBytes = 0;
+    uint64_t m_envGpuBytes = 0;
+    uint64_t m_shadowGpuBytes = 0;
+    uint64_t m_estimatedGpuMemoryBytes = 0;
+    double m_lastFrameMs = 0.0;
 
     GLuint m_gridVao = 0;
     GLuint m_gridVbo = 0;

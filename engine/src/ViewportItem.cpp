@@ -3,6 +3,7 @@
 #include "ViewerController.h"
 
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QMetaObject>
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLFramebufferObjectFormat>
@@ -90,7 +91,18 @@ public:
 
         if (m_sceneDirty) {
             if (m_pendingScene) {
-                m_renderer.uploadScene(*m_pendingScene);
+                QElapsedTimer uploadTimer;
+                uploadTimer.start();
+                m_renderer.uploadScene(m_pendingScene);
+                if (m_telemetry) {
+                    const double uploadMs = static_cast<double>(uploadTimer.nsecsElapsed()) * 1e-6;
+                    qInfo().noquote() << QStringLiteral("[telemetry] scene upload ms=%1 textures=%2 cpuBytes=%3 gpuBytes=%4")
+                                             .arg(uploadMs, 0, 'f', 2)
+                                             .arg(m_pendingScene->textures.size())
+                                             .arg(m_pendingScene->stats.estimatedCpuMemoryBytes)
+                                             .arg(m_renderer.estimatedGpuMemoryBytes());
+                    m_framesSinceUpload = 0;
+                }
             } else {
                 m_renderer.releaseScene();
             }
@@ -104,6 +116,28 @@ public:
                 m_renderer.releaseEnvironment();
             }
             m_envDirty = false;
+        }
+
+        if (m_renderer.hasPendingUploads()) {
+            QElapsedTimer chunkTimer;
+            chunkTimer.start();
+            m_renderer.uploadPendingResources(pv::Renderer::kTextureUploadsPerFrame,
+                                              pv::Renderer::kMeshUploadBytesPerFrame);
+            if (m_telemetry) {
+                qInfo().noquote() << QStringLiteral("[telemetry] upload chunk ms=%1 pending=%2")
+                                         .arg(static_cast<double>(chunkTimer.nsecsElapsed()) * 1e-6, 0, 'f', 2)
+                                         .arg(m_renderer.hasPendingUploads() ? 1 : 0);
+            }
+            if (m_renderer.hasPendingUploads() && m_item) {
+                // Keep frames coming until every mesh and texture is resident.
+                QPointer<ViewportItem> target = m_item;
+                QMetaObject::invokeMethod(
+                    target.data(),
+                    [target]() {
+                        if (target) target->update();
+                    },
+                    Qt::QueuedConnection);
+            }
         }
 
         const QSize sz = framebufferObject()->size();
@@ -148,9 +182,21 @@ public:
         }
 
         drawFrame(false);
+
+        if (m_telemetry && m_framesSinceUpload >= 0 && m_framesSinceUpload < kTelemetryFrameWindow) {
+            qInfo().noquote() << QStringLiteral("[telemetry] frame=%1 ms=%2 gpuMeshes=%3 pending=%4")
+                                     .arg(m_framesSinceUpload)
+                                     .arg(m_renderer.lastFrameMs(), 0, 'f', 2)
+                                     .arg(m_renderer.uploadedMeshCount())
+                                     .arg(m_renderer.hasPendingUploads() ? 1 : 0);
+            ++m_framesSinceUpload;
+        }
     }
 
 private:
+    static constexpr int kTelemetryFrameWindow = 120;
+    const bool m_telemetry = qEnvironmentVariableIsSet("PV_TELEMETRY");
+    int m_framesSinceUpload = -1;
     pv::Renderer m_renderer;
     QPointer<ViewportItem> m_item;
     bool m_initialized = false;
