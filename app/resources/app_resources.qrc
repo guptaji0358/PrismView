@@ -1,0 +1,7 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+  <qresource prefix="/icons">
+    <file alias="prismview.ico">icons/prismview.ico</file>
+    <file alias="prismview_256.png">icons/prismview_256.png</file>
+  </qresource>
+</RCC>
