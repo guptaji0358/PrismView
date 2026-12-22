@@ -25,6 +25,11 @@ qt_add_qml_module(PrismView
         qml/Main.qml
 )
 
+# Runtime window/taskbar icon (QIcon ":/icons/prismview.ico" and ":/icons/prismview_256.png").
+qt_add_resources(PrismView prismview_icons
+    FILES resources/app_resources.qrc
+)
+
 target_link_libraries(PrismView PRIVATE
     pv_engine
     Qt6::Core
@@ -34,6 +39,15 @@ target_link_libraries(PrismView PRIVATE
     Qt6::QuickControls2
     Qt6::OpenGL
 )
+
+if(WIN32)
+    # Embeds the .ico as the exe icon (File Explorer, Task Manager, shortcuts).
+    set(PV_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/prismview.ico")
+    configure_file(resources/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+    target_sources(PrismView PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+    # Shell32 for SetCurrentProcessExplicitAppUserModelID (taskbar grouping).
+    target_link_libraries(PrismView PRIVATE shell32)
+endif()
 
 set_target_properties(PrismView PROPERTIES
     WIN32_EXECUTABLE TRUE

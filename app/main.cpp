@@ -3,12 +3,19 @@
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSurfaceFormat>
 #include <QTimer>
+
+#ifdef Q_OS_WIN
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shobjidl.h>
+#endif
 
 int main(int argc, char* argv[]) {
     // Request OpenGL 3.3 Core Profile with 4x MSAA for crisp viewport rendering.
@@ -28,6 +35,14 @@ int main(int argc, char* argv[]) {
     app.setApplicationName(QStringLiteral("PrismView"));
     app.setOrganizationName(QStringLiteral("PrismView"));
     app.setApplicationVersion(QStringLiteral("0.1.0"));
+
+#ifdef Q_OS_WIN
+    // Stable AppUserModelID so the taskbar groups and pins PrismView with its own icon.
+    SetCurrentProcessExplicitAppUserModelID(L"PrismView.Viewer.1");
+#endif
+
+    // Global icon: inherited by every top-level window, dialog and message box.
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/prismview.ico")));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("PrismView — Native 3D Model Viewer"));

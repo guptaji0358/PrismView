@@ -18,6 +18,10 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
     Concurrent
 )
 
+if(WIN32)
+    enable_language(RC)
+endif()
+
 if(COMMAND qt_policy)
     qt_policy(SET QTP0001 NEW)
     qt_policy(SET QTP0004 NEW)
