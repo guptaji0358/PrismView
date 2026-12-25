@@ -23,10 +23,20 @@ Item {
     component PropRow: Item {
         property string label: ""
         property string value: ""
+        property string iconName: ""
         width: parent ? parent.width : 0
         height: 18
+        StudioIcon {
+            visible: parent.iconName.length > 0
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            name: parent.iconName
+            size: 12
+            color: Theme.textMuted
+        }
         Text {
             anchors.left: parent.left
+            anchors.leftMargin: parent.iconName.length > 0 ? 18 : 0
             anchors.verticalCenter: parent.verticalCenter
             text: parent.label.toUpperCase()
             color: Theme.textMuted
@@ -86,25 +96,26 @@ Item {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             Section { text: "MODEL" }
-            PropRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "—" }
-            PropRow { label: "Format"; value: viewer.formatLabel }
-            PropRow { label: "File size"; value: viewer.fileSizeFormatted }
-            PropRow { label: "Vertices"; value: viewer.vertexCount.toLocaleString() }
-            PropRow { label: "Triangles"; value: viewer.triangleCount.toLocaleString() }
-            PropRow { label: "Meshes"; value: String(viewer.meshCount) }
-            PropRow { label: "Materials"; value: String(viewer.materialCount) }
-            PropRow { label: "Textures"; value: String(viewer.textureCount) }
+            PropRow { label: "Name"; iconName: "tag"; value: viewer.hasModel ? viewer.modelName : "—" }
+            PropRow { label: "Format"; iconName: "format"; value: viewer.formatLabel }
+            PropRow { label: "File size"; iconName: "file"; value: viewer.fileSizeFormatted }
+            PropRow { label: "Vertices"; iconName: "vertex"; value: viewer.vertexCount.toLocaleString() }
+            PropRow { label: "Triangles"; iconName: "triangle"; value: viewer.triangleCount.toLocaleString() }
+            PropRow { label: "Meshes"; iconName: "mesh"; value: String(viewer.meshCount) }
+            PropRow { label: "Materials"; iconName: "material"; value: String(viewer.materialCount) }
+            PropRow { label: "Textures"; iconName: "texture"; value: String(viewer.textureCount) }
 
             Section { text: "BOUNDS" }
-            PropRow { label: "Min XYZ"; value: viewer.boundsMinText }
-            PropRow { label: "Max XYZ"; value: viewer.boundsMaxText }
-            PropRow { label: "Size"; value: viewer.dimensionsText }
+            PropRow { label: "Min XYZ"; iconName: "view_bottom"; value: viewer.boundsMinText }
+            PropRow { label: "Max XYZ"; iconName: "view_top"; value: viewer.boundsMaxText }
+            PropRow { label: "Size"; iconName: "size"; value: viewer.dimensionsText }
 
             Section { text: "DISPLAY" }
             Row {
                 spacing: 6
                 StudioButton {
                     text: "Bounds box"
+                    iconName: "cube"
                     checked: viewer.showBoundingBox
                     enabled: viewer.hasModel
                     onClicked: viewer.showBoundingBox = !viewer.showBoundingBox
@@ -113,6 +124,7 @@ Item {
                     width: drawer.width - 32 - 130 - 6
                     implicitHeight: 26
                     model: ["Meters", "Centimeters", "Millimeters"]
+                    iconName: "size"
                     currentIndex: viewer.unitSystem
                     onActivated: (idx) => viewer.unitSystem = idx
                 }
@@ -121,6 +133,7 @@ Item {
                 width: parent.width
                 implicitHeight: 26
                 iconName: "shading"
+                itemIcons: ["shading", "axes", "rough", "metal", "grid"]
                 model: ["Standard Shading", "Normals", "Roughness", "Metallic", "UV Checker"]
                 currentIndex: viewer.debugMode
                 onActivated: (idx) => viewer.debugMode = idx
@@ -135,6 +148,7 @@ Item {
                     width: body.width
                     spacing: 4
                     PropRow {
+                        iconName: "morph"
                         label: modelData.name ? String(modelData.name) : ("Target " + modelData.targetIndex)
                         value: Number(modelData.weight).toFixed(2)
                     }
@@ -150,6 +164,8 @@ Item {
             StudioButton {
                 visible: viewer.hasMorphTargets
                 text: "Reset morphs"
+                iconName: "reset"
+                iconSize: 11
                 variant: "surface"
                 onClicked: viewer.resetMorphWeights()
             }

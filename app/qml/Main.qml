@@ -453,6 +453,7 @@ Window {
                         spacing: 6
                         StudioButton {
                             text: "Show all"
+                            iconName: "eye"
                             variant: "surface"
                             onClicked: viewer.showAllNodes()
                         }
@@ -491,26 +492,48 @@ Window {
                             width: parent.width
                             implicitHeight: 26
                             iconName: "sun"
+                            itemIcons: ["sun", "stars", "spot"]
                             model: ["Neutral Studio", "Dramatic Rim", "Hard Key"]
                             currentIndex: viewer.lightingPreset
                             onActivated: (idx) => viewer.lightingPreset = idx
                         }
-                        Text { text: "EXPOSURE " + viewer.exposure.toFixed(2) + " EV"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro }
+                        Row {
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "exposure"; size: 12; color: Theme.textMuted }
+                            Text { text: "EXPOSURE " + viewer.exposure.toFixed(2) + " EV"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
+                        }
                         StudioSlider { width: parent.width; from: -2.5; to: 2.5; value: viewer.exposure; onMoved: viewer.exposure = value }
-                        Text { text: "KEY AZIMUTH " + Math.round(viewer.lightAzimuth) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro }
+                        Row {
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "azimuth"; size: 12; color: Theme.textMuted }
+                            Text { text: "KEY AZIMUTH " + Math.round(viewer.lightAzimuth) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
+                        }
                         StudioSlider { width: parent.width; from: -180; to: 180; value: viewer.lightAzimuth; onMoved: viewer.lightAzimuth = value }
-                        Text { text: "KEY ELEVATION " + Math.round(viewer.lightElevation) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro }
+                        Row {
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "elevation"; size: 12; color: Theme.textMuted }
+                            Text { text: "KEY ELEVATION " + Math.round(viewer.lightElevation) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
+                        }
                         StudioSlider { width: parent.width; from: 5; to: 85; value: viewer.lightElevation; onMoved: viewer.lightElevation = value }
                         StudioButton {
                             width: parent.width
                             text: viewer.showGroundShadow ? "Ground shadow: on" : "Ground shadow: off"
+                            iconName: "ground"
                             checked: viewer.showGroundShadow
                             onClicked: viewer.showGroundShadow = !viewer.showGroundShadow
                         }
-                        Text { text: "HDR " + viewer.environmentName.toUpperCase(); color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; elide: Text.ElideMiddle; width: parent.width }
+                        Row {
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "hdr"; size: 12; color: Theme.textMuted }
+                            Text { text: "HDR " + viewer.environmentName.toUpperCase(); color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; elide: Text.ElideMiddle; width: parent.parent.width - 24; anchors.verticalCenter: parent.verticalCenter }
+                        }
                         StudioButton { width: parent.width; text: "Load .hdr…"; iconName: "open"; variant: "surface"; onClicked: { window.sheet = ""; openHdrDialog.open() } }
-                        StudioButton { width: parent.width; text: "Clear HDR"; enabled: viewer.hasEnvironment; onClicked: viewer.clearEnvironmentHdr() }
-                        Text { text: "INTENSITY " + viewer.envIntensity.toFixed(2) + "×"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro }
+                        StudioButton { width: parent.width; text: "Clear HDR"; iconName: "close_model"; enabled: viewer.hasEnvironment; onClicked: viewer.clearEnvironmentHdr() }
+                        Row {
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "intensity"; size: 12; color: Theme.textMuted }
+                            Text { text: "INTENSITY " + viewer.envIntensity.toFixed(2) + "×"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
+                        }
                         StudioSlider { width: parent.width; enabled: viewer.hasEnvironment; from: 0; to: 3; value: viewer.envIntensity; onMoved: viewer.envIntensity = value }
                     }
                 }
@@ -534,13 +557,18 @@ Window {
                         anchors.margins: 12
                         spacing: 8
 
-                        Text {
+                        Row {
                             visible: window.sheet === "spin"
-                            text: "TURNTABLE " + (viewer.turntableEnabled ? "ON" : "OFF")
-                            color: Theme.textMuted
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.sizeMicro
-                            font.letterSpacing: 1.2
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "turntable"; size: 12; color: Theme.textMuted }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "TURNTABLE " + (viewer.turntableEnabled ? "ON" : "OFF")
+                                color: Theme.textMuted
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.sizeMicro
+                                font.letterSpacing: 1.2
+                            }
                         }
                         StudioButton {
                             visible: window.sheet === "spin"
@@ -558,9 +586,23 @@ Window {
                             onMoved: viewer.turntableSpeed = value
                         }
 
+                        Row {
+                            visible: window.sheet === "capture"
+                            spacing: 6
+                            StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "capture"; size: 12; color: Theme.textMuted }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "CAPTURE VIEWPORT"
+                                color: Theme.textMuted
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.sizeMicro
+                                font.letterSpacing: 1.2
+                            }
+                        }
                         StudioButton {
                             visible: window.sheet === "capture"
                             width: parent.width
+                            iconName: "alpha"
                             text: window.captureTransparentBg ? "Transparent BG: on" : "Transparent BG: off"
                             checked: window.captureTransparentBg
                             onClicked: window.captureTransparentBg = !window.captureTransparentBg

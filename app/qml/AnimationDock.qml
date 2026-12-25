@@ -137,6 +137,7 @@ Item {
         }
         StudioButton {
             text: "Clear"
+            iconName: "close_model"
             visible: viewer.loopRangeEnabled
             onClicked: viewer.clearLoopRange()
         }
