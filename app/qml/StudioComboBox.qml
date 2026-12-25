@@ -97,9 +97,18 @@ Item {
                     radius: Theme.radiusSmall
                     color: index === combo.currentIndex ? Theme.accentSoft
                            : (rowArea.containsMouse ? Theme.surfaceHover : "transparent")
-                    Text {
+                    StudioIcon {
+                        visible: index < combo.itemIcons.length && combo.itemIcons[index].length > 0
                         anchors.left: parent.left
                         anchors.leftMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: visible ? combo.itemIcons[index] : ""
+                        size: 13
+                        color: index === combo.currentIndex ? Theme.accentText : Theme.textMuted
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 8 + (index < combo.itemIcons.length && combo.itemIcons[index].length > 0 ? 19 : 0)
                         anchors.verticalCenter: parent.verticalCenter
                         text: String(modelData).toUpperCase()
                         color: index === combo.currentIndex ? Theme.accentText : Theme.text
