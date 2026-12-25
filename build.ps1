@@ -8,10 +8,10 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$QtDir = "C:\Qt\6.12.1\mingw_64"
-$MingwBin = "C:\Qt\Tools\mingw1510_64\bin"
-$CMakeExe = "C:\Qt\Tools\CMake_64\bin\cmake.exe"
-$NinjaExe = "C:\Qt\Tools\Ninja\ninja.exe"
+$QtDir = "D:\Library\Qt6\6.12.1\mingw_64"
+$MingwBin = "D:\Library\Qt6\Tools\mingw1510_64\bin"
+$CMakeExe = "D:\Library\Qt6\Tools\CMake_64\bin\cmake.exe"
+$NinjaExe = "D:\Library\Qt6\Tools\Ninja\ninja.exe"
 $BuildDir = Join-Path $Root "build"
 
 $env:PATH = "$MingwBin;$QtDir\bin;$env:PATH"

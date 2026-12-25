@@ -29,7 +29,7 @@ PrismView uses a strictly layered, modular architecture separating safe systems 
 ### 1. Rust ↔ C++ Integration via `cdylib` (`pv_core.dll`) and C ABI (`pv_core.h`)
 During Stage 0 environment audit we found:
 - `rustc 1.100.0` (`x86_64-pc-windows-gnu`, built by MSYS2 GCC 16 / LLVM 23).
-- `Qt 6.12.1` (`C:\Qt\6.12.1\mingw_64`, built with MinGW-w64 GCC 15.1.0).
+- `Qt 6.12.1` (`D:\Library\Qt6\6.12.1\mingw_64`, built with MinGW-w64 GCC 15.1.0).
 
 Linking a Rust `cdylib` through a strict `extern "C"` ABI (`core/include/pv_core.h`) with explicit Rust-owned string deallocation (`pv_string_free`, `pv_file_probe_free`) isolates CRT/unwind/libgcc differences between MSYS2 Rust and Qt's MinGW toolchain while keeping cross-language calls coarse-grained and zero-overhead on the render loop.
 

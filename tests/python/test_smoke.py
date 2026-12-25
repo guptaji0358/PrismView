@@ -12,7 +12,7 @@ TEST_EXE = BIN_DIR / "pv_tests.exe"
 GEN_SCRIPT = ROOT / "tests" / "python" / "generate_test_assets.py"
 
 QT_ENV = os.environ.copy()
-QT_ENV["PATH"] = r"C:\Qt\Tools\mingw1510_64\bin;C:\Qt\6.12.1\mingw_64\bin;" + QT_ENV.get("PATH", "")
+QT_ENV["PATH"] = r"D:\Library\Qt6\Tools\mingw1510_64\bin;D:\Library\Qt6\6.12.1\mingw_64\bin;" + QT_ENV.get("PATH", "")
 
 
 def test_build_artifacts_exist():

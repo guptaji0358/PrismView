@@ -6,9 +6,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$QtDir = "C:\Qt\6.12.1\mingw_64"
+$QtDir = "D:\Library\Qt6\6.12.1\mingw_64"
 $QtBin = Join-Path $QtDir "bin"
-$MingwBin = "C:\Qt\Tools\mingw1510_64\bin"
+$MingwBin = "D:\Library\Qt6\Tools\mingw1510_64\bin"
 $WindeployQt = Join-Path $QtBin "windeployqt.exe"
 
 $BuildBin = Join-Path $Root "build\bin"

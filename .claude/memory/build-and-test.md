@@ -5,14 +5,14 @@
 | Tool | Verified Path / Version |
 |---|---|
 | Rust / Cargo | `rustc 1.100.0`, `cargo 1.100.0` (`x86_64-pc-windows-gnu`, MSYS2) |
-| Qt 6 | `C:\Qt\6.12.1\mingw_64` (Qt 6.12.1 MinGW 64-bit) |
-| C/C++ Compiler | `C:\Qt\Tools\mingw1510_64\bin\g++.exe` (GCC 15.1.0) |
-| CMake | `C:\Qt\Tools\CMake_64\bin\cmake.exe` (3.30.5) |
-| Ninja | `C:\Qt\Tools\Ninja\ninja.exe` |
+| Qt 6 | `D:\Library\Qt6\6.12.1\mingw_64` (Qt 6.12.1 MinGW 64-bit) |
+| C/C++ Compiler | `D:\Library\Qt6\Tools\mingw1510_64\bin\g++.exe` (GCC 15.1.0) |
+| CMake | `D:\Library\Qt6\Tools\CMake_64\bin\cmake.exe` (3.30.5) |
+| Ninja | `D:\Library\Qt6\Tools\Ninja\ninja.exe` |
 | Python / pytest | Python 3.13.15 / pytest 9.1.1 |
 | GPU (dev host) | Intel(R) UHD Graphics (driver `32.0.101.7076`) |
 
-Visual Studio Community 2026 and `C:\Qt\6.12.0\msvc2022_64` are also installed, but `rustup` / MSVC Rust target are not present, so the build targets the unified **GNU ABI**.
+Visual Studio Community 2026 and `D:\Library\Qt6\6.12.0\msvc2022_64` are also installed, but `rustup` / MSVC Rust target are not present, so the build targets the unified **GNU ABI**.
 
 ## Build & Run Commands
 
@@ -39,7 +39,7 @@ Visual Studio Community 2026 and `C:\Qt\6.12.0\msvc2022_64` are also installed, 
 - `build\bin\pv_core.dll` — copied post-build from `core\target\release\`.
 - `build\bin\pv_tests.exe` — C++ test binary.
 
-If launching `PrismView.exe` directly without `run.bat`, prepend `C:\Qt\Tools\mingw1510_64\bin;C:\Qt\6.12.1\mingw_64\bin` to `PATH`.
+If launching `PrismView.exe` directly without `run.bat`, prepend `D:\Library\Qt6\Tools\mingw1510_64\bin;D:\Library\Qt6\6.12.1\mingw_64\bin` to `PATH`.
 
 ## Verified Test Baseline (v0.1.0)
 
