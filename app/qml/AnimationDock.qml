@@ -1,175 +1,166 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
-FloatingPanel {
+// Bottom transport island: play/stop, scrub with loop range, clip and speed.
+Item {
     id: dock
-    height: Theme.dockHeight
-    radius: Theme.radiusPill
+    height: Theme.dockHeight + 4
 
-    RowLayout {
+    readonly property real dur: Math.max(viewer.animationDuration, 0.01)
+
+    Rectangle {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 12
-        spacing: 5
+        radius: Theme.radiusPanel
+        color: Theme.surfaceGlass
+        border.color: Theme.border
+        border.width: 1
+    }
+
+    Row {
+        id: transport
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
 
         StudioButton {
-            iconName: "prev_frame"
-            variant: "ghost"
-            pill: true
-            implicitWidth: 26
-            implicitHeight: 28
+            iconName: "pause"
+            implicitWidth: 30
             horizontalPadding: 0
             enabled: viewer.hasAnimations && viewer.animationDuration > 0
             tip: "Previous frame"
             onClicked: viewer.stepFrame(-1)
         }
-
         StudioButton {
             text: viewer.isPlaying ? "Pause" : "Play"
             iconName: viewer.isPlaying ? "pause" : "play"
             variant: viewer.hasAnimations ? "accent" : "surface"
-            pill: true
-            implicitWidth: 68
-            implicitHeight: 30
+            implicitWidth: 92
             enabled: viewer.hasAnimations
-            tip: "Play / Pause animation (Space)"
+            tip: "Play / Pause (Space)"
             onClicked: viewer.togglePlayPause()
         }
-
         StudioButton {
-            iconName: "next_frame"
-            variant: "ghost"
-            pill: true
-            implicitWidth: 26
-            implicitHeight: 28
+            iconName: "stop"
+            implicitWidth: 30
+            horizontalPadding: 0
+            enabled: viewer.hasAnimations
+            onClicked: viewer.stopAnimation()
+        }
+        StudioButton {
+            iconName: "play"
+            implicitWidth: 30
             horizontalPadding: 0
             enabled: viewer.hasAnimations && viewer.animationDuration > 0
             tip: "Next frame"
             onClicked: viewer.stepFrame(1)
         }
-
-        StudioButton {
-            iconName: "stop"
-            variant: "ghost"
-            pill: true
-            implicitWidth: 26
-            implicitHeight: 28
-            horizontalPadding: 0
-            enabled: viewer.hasAnimations
-            tip: "Stop and return to start"
-            onClicked: viewer.stopAnimation()
-        }
-
         StudioComboBox {
-            implicitWidth: 122
-            implicitHeight: 28
+            width: 140
+            implicitHeight: 26
+            iconName: "loop"
             enabled: viewer.hasAnimations
-            model: viewer.hasAnimations ? viewer.animationNames : ["No Animations"]
-            itemIcons: viewer.hasAnimations ? (viewer.animationNames || []).map(() => "clip") : ["none"]
+            model: viewer.hasAnimations ? viewer.animationNames : ["No animations"]
             currentIndex: viewer.currentAnimationIndex
             onActivated: (idx) => viewer.currentAnimationIndex = idx
         }
+    }
 
-        // Timeline slider with A-B loop range highlight
-        Item {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 110
-            implicitHeight: 24
+    // Scrubber between transport and readout.
+    Item {
+        id: scrub
+        anchors.left: transport.right
+        anchors.leftMargin: 14
+        anchors.right: readout.left
+        anchors.rightMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        height: 22
 
-            readonly property real dur: Math.max(viewer.animationDuration, 0.01)
-
-            Rectangle {
-                visible: viewer.hasAnimations && viewer.loopRangeEnabled && viewer.animationDuration > 0
-                anchors.verticalCenter: parent.verticalCenter
-                x: (viewer.loopStart / parent.dur) * parent.width
-                width: Math.max(4, ((viewer.loopEnd - viewer.loopStart) / parent.dur) * parent.width)
-                height: 10
-                radius: 4
-                color: Theme.accentSoft
-                border.color: Theme.accent
-                border.width: 1
-            }
-
-            StudioSlider {
-                anchors.fill: parent
-                enabled: viewer.hasAnimations && viewer.animationDuration > 0
-                from: 0
-                to: parent.dur
-                value: viewer.animationTime
-                onMoved: viewer.animationTime = value
-            }
+        // Loop range highlight behind the slider.
+        Rectangle {
+            visible: viewer.hasAnimations && viewer.loopRangeEnabled && viewer.animationDuration > 0
+            x: (viewer.loopStart / dock.dur) * scrub.width
+            width: Math.max(4, ((viewer.loopEnd - viewer.loopStart) / dock.dur) * scrub.width)
+            anchors.verticalCenter: parent.verticalCenter
+            height: 6
+            color: Theme.accentSoft
         }
-
-        Text {
-            text: viewer.hasAnimations
-                ? viewer.currentFrame + "/" + viewer.totalFrames + "f · " + Math.round(viewer.animationFps) + "fps"
-                : "STATIC"
-            color: viewer.hasAnimations ? Theme.text : Theme.textDim
-            font.family: Theme.fontMono
-            font.pixelSize: Theme.sizeSmall
-            Layout.minimumWidth: viewer.hasAnimations ? 94 : 48
-            horizontalAlignment: Text.AlignRight
+        StudioSlider {
+            anchors.fill: parent
+            enabled: viewer.hasAnimations && viewer.animationDuration > 0
+            from: 0
+            to: viewer.animationDuration
+            value: viewer.animationTime
+            onMoved: viewer.animationTime = value
         }
+    }
+
+    Text {
+        id: readout
+        anchors.right: loopRow.left
+        anchors.rightMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        width: 110
+        horizontalAlignment: Text.AlignRight
+        text: viewer.hasAnimations
+            ? viewer.currentFrame + "/" + viewer.totalFrames + "f · " + Math.round(viewer.animationFps) + "fps"
+            : "NO CLIP"
+        color: viewer.hasAnimations ? Theme.text : Theme.textDim
+        font.family: Theme.fontMono
+        font.pixelSize: Theme.sizeMicro
+        font.letterSpacing: 0.8
+    }
+
+    Row {
+        id: loopRow
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
 
         StudioButton {
             text: "A"
-            variant: viewer.loopRangeEnabled ? "surface" : "ghost"
-            pill: true
-            implicitWidth: 24
-            implicitHeight: 24
-            horizontalPadding: 0
-            font.pixelSize: Theme.sizeMicro
             checked: viewer.loopRangeEnabled
             enabled: viewer.hasAnimations && viewer.animationDuration > 0
-            tip: "Set loop range start (A)"
+            implicitWidth: 34
+            horizontalPadding: 0
+            tip: "Set loop start"
             onClicked: viewer.setLoopPointA()
         }
         StudioButton {
             text: "B"
-            variant: viewer.loopRangeEnabled ? "surface" : "ghost"
-            pill: true
-            implicitWidth: 24
-            implicitHeight: 24
-            horizontalPadding: 0
-            font.pixelSize: Theme.sizeMicro
             checked: viewer.loopRangeEnabled
             enabled: viewer.hasAnimations && viewer.animationDuration > 0
-            tip: "Set loop range end (B)"
+            implicitWidth: 34
+            horizontalPadding: 0
+            tip: "Set loop end"
             onClicked: viewer.setLoopPointB()
         }
         StudioButton {
-            text: "×"
-            variant: "ghost"
-            pill: true
-            implicitWidth: 22
-            implicitHeight: 24
-            horizontalPadding: 0
-            font.pixelSize: Theme.sizeSmall
+            text: "Clear"
             visible: viewer.loopRangeEnabled
-            tip: "Clear A-B loop range"
             onClicked: viewer.clearLoopRange()
         }
-
         StudioButton {
-            text: "Loop"
             iconName: "loop"
-            variant: "ghost"
-            pill: true
-            implicitHeight: 28
             checked: viewer.loopPlayback
             enabled: viewer.hasAnimations
+            implicitWidth: 34
+            horizontalPadding: 0
+            tip: "Loop playback"
             onClicked: viewer.loopPlayback = !viewer.loopPlayback
         }
-
         StudioComboBox {
-            implicitWidth: 86
-            implicitHeight: 28
-            iconName: "speed"
+            width: 84
+            implicitHeight: 26
             enabled: viewer.hasAnimations
             model: ["0.25x", "0.5x", "1.0x", "1.5x", "2.0x"]
-            itemIcons: ["speed", "speed", "speed", "speed", "speed"]
-            currentIndex: 2
+            currentIndex: {
+                const speeds = [0.25, 0.5, 1.0, 1.5, 2.0]
+                let best = 2
+                for (let i = 0; i < speeds.length; ++i)
+                    if (Math.abs(speeds[i] - viewer.playbackSpeed) < Math.abs(speeds[best] - viewer.playbackSpeed)) best = i
+                return best
+            }
             onActivated: (idx) => {
                 const speeds = [0.25, 0.5, 1.0, 1.5, 2.0]
                 viewer.playbackSpeed = speeds[idx]

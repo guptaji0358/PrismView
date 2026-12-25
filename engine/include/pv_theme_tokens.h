@@ -58,10 +58,10 @@ typedef struct PvColorRgb {
 #define PV_THEME_AXIS_Z_HEX 0x478FF5
 
 /* Primary UI accent (RGB floats for shader/overlay matching) */
-#define PV_THEME_ACCENT_R 0.3569f
-#define PV_THEME_ACCENT_G 0.6078f
-#define PV_THEME_ACCENT_B 1.0000f
-#define PV_THEME_ACCENT_HEX 0x5B9BFF
+#define PV_THEME_ACCENT_R 0.7765f
+#define PV_THEME_ACCENT_G 1.0000f
+#define PV_THEME_ACCENT_B 0.2392f
+#define PV_THEME_ACCENT_HEX 0xC6FF3D
 
 #ifdef __cplusplus
 }

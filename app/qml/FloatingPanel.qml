@@ -1,5 +1,6 @@
 import QtQuick
 
+// Bento island: a near-black translucent module with a hairline border.
 Rectangle {
     id: panel
     property bool topHighlight: true
@@ -11,7 +12,6 @@ Rectangle {
     border.width: 1
     opacity: bgOpacity
 
-    // Subtle top specular hairline for glass depth
     Rectangle {
         visible: panel.topHighlight
         anchors.top: parent.top
