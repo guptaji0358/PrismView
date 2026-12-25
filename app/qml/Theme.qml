@@ -60,7 +60,9 @@ QtObject {
                 spacingXs: 4,
                 spacingSm: 8,
                 spacingMd: 12,
-                spacingLg: 16
+                spacingLg: 16,
+                spacingXl: 24,
+                spacingXxl: 32
             },
             typography: {
                 fontFamily: "Segoe UI",
@@ -69,12 +71,18 @@ QtObject {
                 sizeBody: 12,
                 sizeSmall: 11,
                 sizeMicro: 10,
-                sizeHeading: 18
+                sizeHeading: 18,
+                sizeDisplay: 24
             },
             motion: {
                 fastMs: 120,
                 normalMs: 180,
                 panelMs: 220
+            },
+            spring: {
+                stiffness: 4.0,
+                damping: 0.35,
+                mass: 0.8
             }
         },
         "midnight_amber": {
@@ -128,7 +136,9 @@ QtObject {
                 spacingXs: 4,
                 spacingSm: 8,
                 spacingMd: 12,
-                spacingLg: 16
+                spacingLg: 16,
+                spacingXl: 24,
+                spacingXxl: 32
             },
             typography: {
                 fontFamily: "Segoe UI",
@@ -137,12 +147,18 @@ QtObject {
                 sizeBody: 12,
                 sizeSmall: 11,
                 sizeMicro: 10,
-                sizeHeading: 18
+                sizeHeading: 18,
+                sizeDisplay: 24
             },
             motion: {
                 fastMs: 120,
                 normalMs: 180,
                 panelMs: 220
+            },
+            spring: {
+                stiffness: 4.0,
+                damping: 0.35,
+                mass: 0.8
             }
         },
         "prism_light": {
@@ -196,7 +212,9 @@ QtObject {
                 spacingXs: 4,
                 spacingSm: 8,
                 spacingMd: 12,
-                spacingLg: 16
+                spacingLg: 16,
+                spacingXl: 24,
+                spacingXxl: 32
             },
             typography: {
                 fontFamily: "Segoe UI",
@@ -205,12 +223,18 @@ QtObject {
                 sizeBody: 12,
                 sizeSmall: 11,
                 sizeMicro: 10,
-                sizeHeading: 18
+                sizeHeading: 18,
+                sizeDisplay: 24
             },
             motion: {
                 fastMs: 120,
                 normalMs: 180,
                 panelMs: 220
+            },
+            spring: {
+                stiffness: 4.0,
+                damping: 0.35,
+                mass: 0.8
             }
         }
     })
@@ -268,6 +292,8 @@ QtObject {
     readonly property int spacingSm: _active.metrics.spacingSm
     readonly property int spacingMd: _active.metrics.spacingMd
     readonly property int spacingLg: _active.metrics.spacingLg
+    readonly property int spacingXl: _active.metrics.spacingXl
+    readonly property int spacingXxl: _active.metrics.spacingXxl
 
     // Typography
     readonly property string fontFamily: _active.typography.fontFamily
@@ -277,9 +303,20 @@ QtObject {
     readonly property int sizeSmall: _active.typography.sizeSmall
     readonly property int sizeMicro: _active.typography.sizeMicro
     readonly property int sizeHeading: _active.typography.sizeHeading
+    readonly property int sizeDisplay: _active.typography.sizeDisplay
 
     // Motion (ms)
     readonly property int fastMs: _active.motion.fastMs
     readonly property int normalMs: _active.motion.normalMs
     readonly property int panelMs: _active.motion.panelMs
+
+    // Spring physics (SpringAnimation spring / damping / mass)
+    readonly property real springStiffness: _active.spring.stiffness
+    readonly property real springDamping: _active.spring.damping
+    readonly property real springMass: _active.spring.mass
+
+    // Easing curves (static, not themed)
+    readonly property int easeOutExpo: Easing.OutExpo
+    readonly property int easeOutBack: Easing.OutBack
+    readonly property int easeOutCubic: Easing.OutCubic
 }

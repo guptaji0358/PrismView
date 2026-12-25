@@ -61,7 +61,9 @@
     "spacingXs": 4,
     "spacingSm": 8,
     "spacingMd": 12,
-    "spacingLg": 16
+    "spacingLg": 16,
+    "spacingXl": 24,
+    "spacingXxl": 32
   },
   "typography": {
     "fontFamily": "Segoe UI",
@@ -70,11 +72,17 @@
     "sizeBody": 12,
     "sizeSmall": 11,
     "sizeMicro": 10,
-    "sizeHeading": 18
+    "sizeHeading": 18,
+    "sizeDisplay": 24
   },
   "motion": {
     "fastMs": 120,
     "normalMs": 180,
     "panelMs": 220
+  },
+  "spring": {
+    "stiffness": 4.0,
+    "damping": 0.35,
+    "mass": 0.8
   }
 }
