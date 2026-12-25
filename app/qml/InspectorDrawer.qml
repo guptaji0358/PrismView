@@ -384,29 +384,8 @@ FloatingPanel {
                         horizontalPadding: 8
                         tip: modelData
                         onClicked: viewer.openModel(modelData)
-                        contentItem: Item {
-                            StudioIcon {
-                                id: recentIcon
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "file"
-                                size: 13
-                                color: parent.parent.hovered ? Theme.textOnAccent : Theme.accentText
-                            }
-                            Text {
-                                anchors.left: recentIcon.right
-                                anchors.leftMargin: 6
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.split(/[\\/]/).pop()
-                                color: parent.parent.hovered ? Theme.textOnAccent : Theme.accentText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sizeSmall
-                                elide: Text.ElideMiddle
-                                verticalAlignment: Text.AlignVCenter
-                                horizontalAlignment: Text.AlignLeft
-                            }
-                        }
+                        iconName: "file"
+                        text: modelData.split(/[\\/]/).pop()
                     }
                 }
             }

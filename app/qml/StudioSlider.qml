@@ -1,50 +1,58 @@
 import QtQuick
-import QtQuick.Controls
 
-Slider {
+// Hairline track with an acid-accent fill and a square-ish thumb.
+// Drag or click to set value; emits moved(value) while the user drags.
+Item {
     id: slider
+    property real from: 0
+    property real to: 1
+    property real value: 0
+    readonly property real visualPosition: to === from ? 0 : (value - from) / (to - from)
+
+    signal moved()
+
     implicitWidth: 180
-    implicitHeight: 22
-    hoverEnabled: true
+    implicitHeight: 18
 
-    background: Item {
-        x: slider.leftPadding
-        y: slider.topPadding + slider.availableHeight / 2 - height / 2
-        width: slider.availableWidth
-        height: 4
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 2
-            color: Theme.surfaceHover
-            border.color: Theme.border
-            border.width: 0.5
-        }
+    Rectangle {
+        id: track
+        anchors.verticalCenter: parent.verticalCenter
+        x: 0
+        width: parent.width
+        height: 2
+        color: Theme.border
+        opacity: slider.enabled ? 1 : 0.35
 
         Rectangle {
             width: slider.visualPosition * parent.width
             height: parent.height
-            radius: 2
-            opacity: slider.enabled ? 1.0 : 0.35
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.accent }
-                GradientStop { position: 1.0; color: Theme.accentSecondary }
-            }
+            color: Theme.accent
         }
     }
 
-    handle: Rectangle {
-        x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
-        y: slider.topPadding + slider.availableHeight / 2 - height / 2
-        width: slider.pressed ? 14 : (slider.hovered ? 13 : 11)
-        height: width
-        radius: width / 2
-        color: slider.enabled ? Theme.textOnAccent : Theme.textDim
-        border.color: slider.enabled ? Theme.accent : Theme.border
-        border.width: 2
-        visible: slider.enabled
+    Rectangle {
+        id: thumb
+        width: 8
+        height: 14
+        radius: Theme.radiusSmall
+        anchors.verticalCenter: parent.verticalCenter
+        x: Math.max(0, Math.min(slider.width - width, slider.visualPosition * slider.width - width / 2))
+        color: slider.enabled ? Theme.accent : Theme.textDim
+        scale: area.pressed ? 1.25 : 1.0
+        Behavior on scale { SpringAnimation { spring: Theme.springStiffness; damping: Theme.springDamping; mass: Theme.springMass } }
+    }
 
-        Behavior on width { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        enabled: slider.enabled
+        cursorShape: Qt.PointingHandCursor
+        function setFrom(mx) {
+            const f = Math.max(0, Math.min(1, mx / slider.width))
+            slider.value = slider.from + f * (slider.to - slider.from)
+            slider.moved()
+        }
+        onPressed: (m) => setFrom(m.x)
+        onPositionChanged: (m) => { if (pressed) setFrom(m.x) }
     }
 }
