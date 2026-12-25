@@ -654,6 +654,9 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
             m.metallicRoughnessTexture = loadGltfTexture(pbr.metallic_roughness_texture.texture, false, baseDir, model, imgCache);
         }
         m.normalTexture = loadGltfTexture(gm.normal_texture.texture, false, baseDir, model, imgCache);
+        m.emissiveTexture = loadGltfTexture(gm.emissive_texture.texture, true, baseDir, model, imgCache);
+        m.occlusionTexture = loadGltfTexture(gm.occlusion_texture.texture, false, baseDir, model, imgCache);
+        m.occlusionStrength = std::clamp(gm.occlusion_texture.scale, 0.0f, 1.0f);
         matMap[&gm] = static_cast<int>(model.materials.size());
         model.materials.push_back(m);
     }

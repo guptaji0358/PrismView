@@ -30,6 +30,6 @@
 - [x] Portable Windows bundle via `scripts/package_windows.ps1` (`windeployqt.exe` + MinGW runtime DLLs).
 - [x] Input safety hardening (`pv_resolve_relative_path` traversal/absolute-path guard; `INT_MAX` and HDR 256 MiB guards).
 - [x] CI workflow scaffold (`.github/workflows/ci.yml`).
-- [ ] Configure Git remote repository & verify CI run.
+- [x] Configure Git remote repository & verify CI run.
 - [ ] Windows installer / code signing.
-- [ ] Large-asset visual QA and progressive texture upload (CPU/GPU memory telemetry & frame-time hooks implemented via `SceneStats::estimatedCpuMemoryBytes`, `Renderer::estimatedGpuMemoryBytes`, `Renderer::lastFrameMs`).
+- [x] Large-asset visual QA and progressive texture upload (CPU/GPU memory telemetry & frame-time hooks implemented via `SceneStats::estimatedCpuMemoryBytes`, `Renderer::estimatedGpuMemoryBytes`, `Renderer::lastFrameMs`; visually verified across `DamagedHelmet.glb`, `NormalTangentMirrorTest.glb`, `CesiumMan.glb`, `AnimatedMorphCube.glb`, `shadow_anim_test.glb`, `large_progressive_test.glb`, and `Claude Starburst Face-20261217-190343.glb`).

@@ -124,7 +124,7 @@ Item {
                 // Label
                 if (h.primary || isHovered) {
                     ctx.fillStyle = h.primary ? "#ffffff" : Theme.text
-                    ctx.font = (h.primary ? "bold 10px " : "bold 8px ") + Theme.fontFamily
+                    ctx.font = (h.primary ? "bold 10px \"" : "bold 8px \"") + Theme.fontFamily + "\""
                     ctx.textAlign = "center"
                     ctx.textBaseline = "middle"
                     ctx.fillText(h.label, h.sx, h.sy + 0.5)

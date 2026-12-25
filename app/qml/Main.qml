@@ -194,13 +194,23 @@ ApplicationWindow {
                     radius: Theme.radiusPill
                     width: Math.min(hudRow.implicitWidth + 16, viewportHost.width - (viewer.inspectorOpen ? Theme.inspectorWidth + 132 : 124))
 
-                    RowLayout {
-                        id: hudRow
-                        anchors.centerIn: parent
-                        spacing: 4
+                    Flickable {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        clip: true
+                        contentWidth: hudRow.implicitWidth
+                        contentHeight: height
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentWidth > width
+
+                        RowLayout {
+                            id: hudRow
+                            y: (parent.height - height) / 2
+                            spacing: 3
 
                         StudioComboBox {
-                            implicitWidth: 132
+                            implicitWidth: 112
                             implicitHeight: 26
                             iconName: "shading"
                             model: ["Material PBR", "Solid Clay", "Wireframe"]
@@ -233,7 +243,7 @@ ApplicationWindow {
                         Rectangle { width: 1; height: 18; color: Theme.border; Layout.leftMargin: 2; Layout.rightMargin: 2 }
 
                         StudioComboBox {
-                            implicitWidth: 100
+                            implicitWidth: 88
                             implicitHeight: 26
                             iconName: "camera"
                             model: ["Iso", "Front", "Back", "Left", "Right", "Top", "Bottom"]
@@ -315,7 +325,7 @@ ApplicationWindow {
                         }
 
                         StudioComboBox {
-                            implicitWidth: 126
+                            implicitWidth: 104
                             implicitHeight: 26
                             iconName: "background"
                             model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]
@@ -334,6 +344,7 @@ ApplicationWindow {
                             checked: capturePopup.visible
                             tip: "Capture viewport screenshot (PNG / clipboard)"
                             onClicked: capturePopup.visible ? capturePopup.close() : capturePopup.open()
+                        }
                         }
                     }
                 }

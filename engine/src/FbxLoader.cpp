@@ -217,6 +217,13 @@ LoadResult FbxLoader::loadFromFile(const std::string& utf8Path) {
         if (normTex) {
             md.normalTexture = loadTextureFromUfbx(normTex, baseDir, false, *model, texCache);
         }
+        const ufbx_texture* emissiveTex = fm->pbr.emission_color.texture ? fm->pbr.emission_color.texture : fm->fbx.emission_color.texture;
+        if (emissiveTex) {
+            md.emissiveTexture = loadTextureFromUfbx(emissiveTex, baseDir, true, *model, texCache);
+        }
+        if (fm->pbr.ambient_occlusion.texture) {
+            md.occlusionTexture = loadTextureFromUfbx(fm->pbr.ambient_occlusion.texture, baseDir, false, *model, texCache);
+        }
 
         matMap[fm] = static_cast<int>(model->materials.size());
         model->materials.push_back(std::move(md));

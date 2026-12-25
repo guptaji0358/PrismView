@@ -86,6 +86,11 @@ uniform int uHasNormalTex;
 uniform sampler2D uNormalTex;
 uniform int uHasMetalRoughTex;
 uniform sampler2D uMetalRoughTex;
+uniform int uHasEmissiveTex;
+uniform sampler2D uEmissiveTex;
+uniform int uHasOcclusionTex;
+uniform sampler2D uOcclusionTex;
+uniform float uOcclusionStrength;
 
 uniform int uShadingMode; // 0 = MaterialPreview, 1 = Solid, 2 = Wireframe, 3 = WireframeOverlay
 uniform int uDebugMode;   // 0 = None, 1 = Normals, 2 = Roughness, 3 = Metallic, 4 = UV Checker
@@ -141,7 +146,7 @@ float computeShadowFactor(vec4 lightSpacePos, vec3 N, vec3 L) {
             shadow += (projCoords.z - bias > pcfDepth) ? 1.0 : 0.0;
         }
     }
-    return 1.0 - (shadow / 9.0) * 0.82;
+    return 1.0 - (shadow / 9.0) * 0.94;
 }
 
 // Normal mapping: prefers precomputed orthogonalized vertex tangents (MikkTSpace-compatible),
@@ -310,7 +315,17 @@ void main() {
         envSpec = mix(uGroundColor, uSkyColor * 1.4, hemi) * fresnelRim * (1.0 - roughness * 0.75) * mix(0.15, 0.65, metallic) * uAmbientScale;
     }
 
-    vec3 color = (envAmbient + envSpec + Lo + uEmissiveFactor) * exp2(uExposureEv);
+    float ao = 1.0;
+    if (uHasOcclusionTex != 0) {
+        ao = mix(1.0, texture(uOcclusionTex, vUv).r, clamp(uOcclusionStrength, 0.0, 1.0));
+    }
+
+    vec3 emissive = uEmissiveFactor;
+    if (uHasEmissiveTex != 0) {
+        emissive *= pow(texture(uEmissiveTex, vUv).rgb, vec3(2.2));
+    }
+
+    vec3 color = ((envAmbient + envSpec) * ao + Lo + emissive) * exp2(uExposureEv);
     // ACES-inspired filmic tonemapping + sRGB gamma
     color = color / (color + vec3(1.0));
     color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -1222,6 +1237,8 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uMetalRoughTex", 2);
     m_pbrShader->setUniformValue("uEnvTex", 3);
     m_pbrShader->setUniformValue("uShadowMap", 4);
+    m_pbrShader->setUniformValue("uEmissiveTex", 5);
+    m_pbrShader->setUniformValue("uOcclusionTex", 6);
     m_pbrShader->setUniformValue("uHasShadowMap", useShadowMap ? 1 : 0);
     m_pbrShader->setUniformValue("uHasEnvMap", (m_envTexture != 0) ? 1 : 0);
     m_pbrShader->setUniformValue("uEnvIntensity", settings.envIntensity);
@@ -1291,6 +1308,8 @@ void Renderer::render(
                     const bool hasBase = mat->baseColorTexture >= 0 && static_cast<size_t>(mat->baseColorTexture) < m_gpuTextures.size();
                     const bool hasNorm = mat->normalTexture >= 0 && static_cast<size_t>(mat->normalTexture) < m_gpuTextures.size();
                     const bool hasMR = mat->metallicRoughnessTexture >= 0 && static_cast<size_t>(mat->metallicRoughnessTexture) < m_gpuTextures.size();
+                    const bool hasEmissive = mat->emissiveTexture >= 0 && static_cast<size_t>(mat->emissiveTexture) < m_gpuTextures.size();
+                    const bool hasOcclusion = mat->occlusionTexture >= 0 && static_cast<size_t>(mat->occlusionTexture) < m_gpuTextures.size();
 
                     m_pbrShader->setUniformValue("uHasBaseColorTex", hasBase ? 1 : 0);
                     if (hasBase) {
@@ -1307,6 +1326,17 @@ void Renderer::render(
                         glActiveTexture(GL_TEXTURE2);
                         glBindTexture(GL_TEXTURE_2D, m_gpuTextures[mat->metallicRoughnessTexture]);
                     }
+                    m_pbrShader->setUniformValue("uHasEmissiveTex", hasEmissive ? 1 : 0);
+                    if (hasEmissive) {
+                        glActiveTexture(GL_TEXTURE5);
+                        glBindTexture(GL_TEXTURE_2D, m_gpuTextures[mat->emissiveTexture]);
+                    }
+                    m_pbrShader->setUniformValue("uHasOcclusionTex", hasOcclusion ? 1 : 0);
+                    m_pbrShader->setUniformValue("uOcclusionStrength", mat->occlusionStrength);
+                    if (hasOcclusion) {
+                        glActiveTexture(GL_TEXTURE6);
+                        glBindTexture(GL_TEXTURE_2D, m_gpuTextures[mat->occlusionTexture]);
+                    }
                 } else {
                     m_pbrShader->setUniformValue("uBaseColorFactor", QVector4D(0.78f, 0.80f, 0.84f, 1.0f));
                     m_pbrShader->setUniformValue("uMetallicFactor", 0.1f);
@@ -1317,6 +1347,9 @@ void Renderer::render(
                     m_pbrShader->setUniformValue("uHasBaseColorTex", 0);
                     m_pbrShader->setUniformValue("uHasNormalTex", 0);
                     m_pbrShader->setUniformValue("uHasMetalRoughTex", 0);
+                    m_pbrShader->setUniformValue("uHasEmissiveTex", 0);
+                    m_pbrShader->setUniformValue("uHasOcclusionTex", 0);
+                    m_pbrShader->setUniformValue("uOcclusionStrength", 1.0f);
                 }
             }
 
@@ -1344,6 +1377,10 @@ void Renderer::render(
         glActiveTexture(GL_TEXTURE4);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE6);
+    glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     m_pbrShader->release();

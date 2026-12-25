@@ -31,6 +31,7 @@ ComboBox {
     }
 
     indicator: Canvas {
+        id: arrowCanvas
         x: combo.width - width - 8
         y: combo.topPadding + (combo.availableHeight - height) / 2
         width: 10
@@ -53,12 +54,12 @@ ComboBox {
 
         Connections {
             target: combo
-            function onHoveredChanged() { parent.requestPaint() }
-            function onEnabledChanged() { parent.requestPaint() }
+            function onHoveredChanged() { arrowCanvas.requestPaint() }
+            function onEnabledChanged() { arrowCanvas.requestPaint() }
         }
         Connections {
             target: Theme
-            function onActiveThemeIdChanged() { parent.requestPaint() }
+            function onActiveThemeIdChanged() { arrowCanvas.requestPaint() }
         }
     }
 

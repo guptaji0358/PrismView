@@ -280,6 +280,7 @@ signals:
     void recentFilesChanged();
     void requestViewportUpdate();
     void screenshotRequested(const QString& savePath, bool copyToClipboard, bool transparentBg);
+    void screenshotSaved(const QString& savePath);
 
 private:
     struct AsyncLoadOutcome {

@@ -406,6 +406,9 @@ static void testGltfSkinAndEmissiveStrength() {
 
     CHECK(!model.materials.empty() && std::fabs(model.materials[0].emissiveFactor.x - 1.0f) < 1e-5f,
           "KHR_materials_emissive_strength scales emissive (0.5 * 2.0)");
+    // Skinned bounds must reflect joint transform (translation +2 along Y)
+    CHECK(std::fabs(model.bounds.min.y - 2.0f) < 1e-4f && std::fabs(model.bounds.max.y - 3.0f) < 1e-4f,
+          "Skinned mesh bounds incorporate joint transforms");
 }
 
 // Hiding a node must also hide its descendants (rig subtree), but not siblings.
