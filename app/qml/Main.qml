@@ -317,22 +317,92 @@ Window {
                         }
                     }
                 }
+            }
+
+                // Left edge-gesture drawer: model facts (ViewerController), restored from master.
+                EdgeDrawer {
+                    id: infoDrawer
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.topMargin: Theme.titleBarHeight + Theme.edgeMargin
+                    anchors.bottomMargin: Theme.edgeMargin
+                    drawerWidth: 260
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: Theme.spacingLg
+                        spacing: 10
+
+                        Text {
+                            text: "MODEL FACTS"
+                            color: Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: Theme.sizeMicro
+                            font.letterSpacing: 1.4
+                        }
+                        Repeater {
+                            model: [
+                                ["Name", viewer.hasModel ? viewer.modelName : "No model loaded"],
+                                ["Format", viewer.formatLabel],
+                                ["File size", viewer.fileSizeFormatted],
+                                ["Vertices", String(viewer.vertexCount)],
+                                ["Triangles", String(viewer.triangleCount)],
+                                ["Meshes", String(viewer.meshCount)],
+                                ["Materials", String(viewer.materialCount)],
+                                ["Textures", String(viewer.textureCount)],
+                                ["Dimensions", viewer.dimensionsText],
+                                ["Animations", String(viewer.animationNames.length)]
+                            ]
+                            delegate: Row {
+                                required property var modelData
+                                width: parent ? parent.width : 0
+                                spacing: 8
+                                Text {
+                                    width: 84
+                                    text: modelData[0].toUpperCase()
+                                    color: Theme.textMuted
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: Theme.sizeMicro
+                                    font.letterSpacing: 0.8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Text {
+                                    width: parent.width - 92
+                                    text: modelData[1]
+                                    color: Theme.text
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: Theme.sizeSmall
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                        }
+                    }
+                }
+
+                EdgeHandle {
+                    side: "left"
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.titleBarHeight + Theme.edgeMargin
+                    anchors.bottom: parent.bottom
+                    onDragStarted: infoDrawer.beginDrag()
+                    onDragged: (d) => infoDrawer.dragBy(d)
+                    onDragFinished: infoDrawer.endDrag()
+                }
 
                 InspectorDrawer {
                     id: inspector
-                    anchors.top: parent.top
-                    anchors.bottom: animDock.visible ? animDock.top : parent.bottom
-                    anchors.right: parent.right
-                    anchors.topMargin: Theme.edgeMargin
-                    anchors.rightMargin: Theme.edgeMargin
-                    anchors.bottomMargin: Theme.edgeMargin
+                    topInset: hud.height + Theme.edgeMargin * 2
+                    bottomInset: animDock.visible ? animDock.height + Theme.edgeMargin * 2 : Theme.edgeMargin
                     open: viewer.inspectorOpen
                 }
 
                 OrientationGizmo {
                     anchors.bottom: parent.bottom
                     anchors.right: parent.right
-                    anchors.margins: Theme.edgeMargin
+                    anchors.bottomMargin: animDock.visible ? animDock.height + Theme.edgeMargin * 2 : Theme.edgeMargin
+                    anchors.rightMargin: viewer.inspectorOpen ? Theme.inspectorWidth + Theme.edgeMargin * 2 : Theme.edgeMargin
                     yawDeg: viewer.cameraYaw
                     pitchDeg: viewer.cameraPitch
                     onPresetClicked: (presetIdx) => viewer.setCameraPreset(presetIdx)
@@ -519,7 +589,6 @@ Window {
                         }
                     }
                 }
-            }
         }
     }
 }
