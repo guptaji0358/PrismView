@@ -45,8 +45,15 @@ FloatingPanel {
         property string label: ""
         property string value: ""
         property bool mono: false
+        property string iconName: ""
         Layout.fillWidth: true
         spacing: 8
+        StudioIcon {
+            visible: iconName.length > 0
+            name: iconName
+            size: 12
+            color: Theme.textMuted
+        }
         Text {
             text: label
             color: Theme.textMuted
@@ -140,6 +147,7 @@ FloatingPanel {
                     ColumnLayout {
                         anchors.centerIn: parent
                         spacing: 2
+                        StudioIcon { Layout.alignment: Qt.AlignHCenter; name: "vertex"; size: 12; color: Theme.textMuted }
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: viewer.vertexCount.toLocaleString()
@@ -168,6 +176,7 @@ FloatingPanel {
                     ColumnLayout {
                         anchors.centerIn: parent
                         spacing: 2
+                        StudioIcon { Layout.alignment: Qt.AlignHCenter; name: "triangle"; size: 12; color: Theme.textMuted }
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: viewer.triangleCount.toLocaleString()
@@ -192,20 +201,21 @@ FloatingPanel {
                 Layout.fillWidth: true
                 implicitHeight: 26
                 iconName: "channels"
+                itemIcons: ["shading", "axes", "rough", "metal", "grid"]
                 model: ["Standard Shading", "Normals", "Roughness", "Metallic", "UV Checker"]
                 currentIndex: viewer.debugMode
                 onActivated: (idx) => viewer.debugMode = idx
             }
 
             SectionHeader { title: "ASSET"; iconName: "file" }
-            PropRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "—" }
-            PropRow { label: "Format"; value: viewer.formatLabel; mono: true }
-            PropRow { label: "File Size"; value: viewer.fileSizeFormatted; mono: true }
+            PropRow { label: "Name"; iconName: "tag"; value: viewer.hasModel ? viewer.modelName : "—" }
+            PropRow { label: "Format"; iconName: "format"; value: viewer.formatLabel; mono: true }
+            PropRow { label: "File Size"; iconName: "file"; value: viewer.fileSizeFormatted; mono: true }
 
             SectionHeader { title: "STRUCTURE"; iconName: "parts" }
-            PropRow { label: "Meshes"; value: String(viewer.meshCount); mono: true }
-            PropRow { label: "Materials"; value: String(viewer.materialCount); mono: true }
-            PropRow { label: "Textures"; value: String(viewer.textureCount); mono: true }
+            PropRow { label: "Meshes"; iconName: "mesh"; value: String(viewer.meshCount); mono: true }
+            PropRow { label: "Materials"; iconName: "material"; value: String(viewer.materialCount); mono: true }
+            PropRow { label: "Textures"; iconName: "texture"; value: String(viewer.textureCount); mono: true }
 
             SectionHeader { title: "BOUNDS"; iconName: "fit" }
             RowLayout {
@@ -214,6 +224,7 @@ FloatingPanel {
                 StudioButton {
                     Layout.fillWidth: true
                     text: viewer.showBoundingBox ? "BBox Overlay: On" : "BBox Overlay: Off"
+                    iconName: "cube"
                     variant: viewer.showBoundingBox ? "surface" : "ghost"
                     checked: viewer.showBoundingBox
                     pill: true
@@ -226,13 +237,14 @@ FloatingPanel {
                     implicitWidth: 74
                     implicitHeight: 24
                     model: ["m", "cm", "mm"]
+                    iconName: "size"
                     currentIndex: viewer.unitSystem
                     onActivated: (idx) => viewer.unitSystem = idx
                 }
             }
-            PropRow { label: "Min (XYZ)"; value: viewer.boundsMinText; mono: true }
-            PropRow { label: "Max (XYZ)"; value: viewer.boundsMaxText; mono: true }
-            PropRow { label: "Dimensions"; value: viewer.dimensionsText; mono: true }
+            PropRow { label: "Min (XYZ)"; iconName: "view_bottom"; value: viewer.boundsMinText; mono: true }
+            PropRow { label: "Max (XYZ)"; iconName: "view_top"; value: viewer.boundsMaxText; mono: true }
+            PropRow { label: "Dimensions"; iconName: "size"; value: viewer.dimensionsText; mono: true }
 
             // Morph targets (view-only playback / slider preview)
             ColumnLayout {
@@ -246,6 +258,8 @@ FloatingPanel {
                     SectionHeader { title: "MORPH TARGETS"; iconName: "morph"; Layout.fillWidth: true }
                     StudioButton {
                         text: "Reset"
+                        iconName: "reset"
+                        iconSize: 11
                         variant: "ghost"
                         pill: true
                         implicitHeight: 20
@@ -262,6 +276,7 @@ FloatingPanel {
                         spacing: 2
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "morph"; size: 12; color: Theme.textMuted }
                             Text {
                                 text: modelData.label
                                 color: Theme.textMuted

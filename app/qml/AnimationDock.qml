@@ -139,7 +139,7 @@ FloatingPanel {
             onClicked: viewer.setLoopPointB()
         }
         StudioButton {
-            text: "×"
+            iconName: "close_model"
             variant: "ghost"
             pill: true
             implicitWidth: 22
