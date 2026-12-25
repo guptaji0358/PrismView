@@ -10,6 +10,94 @@ Rectangle {
     signal openRequested()
     signal toggleInspector()
 
+    // Window control drawn with primitives: hover tint plus spring press.
+    // kind: "min" | "max" | "restore" | "close".
+    component WindowControl: Rectangle {
+        id: wc
+        property string kind: "min"
+        signal activated()
+
+        width: 34
+        height: 26
+        radius: Theme.radiusControl
+        readonly property bool isClose: kind === "close"
+        readonly property color glyph: (isClose && hover.containsMouse) ? Theme.danger : Theme.textMuted
+        color: hover.pressed
+               ? (isClose ? Theme.dangerBg : Theme.surfacePressed)
+               : (hover.containsMouse ? (isClose ? Theme.dangerBg : Theme.surfaceHover) : "transparent")
+
+        scale: hover.pressed ? 0.94 : 1.0
+        Behavior on scale {
+            SpringAnimation { spring: Theme.springStiffness; damping: Theme.springDamping; mass: Theme.springMass }
+        }
+        Behavior on color { ColorAnimation { duration: Theme.fastMs; easing.type: Easing.OutExpo } }
+
+        // minimize: horizontal bar
+        Rectangle {
+            visible: wc.kind === "min"
+            anchors.centerIn: parent
+            width: 10
+            height: 1
+            color: wc.glyph
+        }
+        // maximize: single outlined square
+        Rectangle {
+            visible: wc.kind === "max"
+            anchors.centerIn: parent
+            width: 9
+            height: 9
+            color: "transparent"
+            border.color: wc.glyph
+            border.width: 1
+        }
+        // restore: two offset squares
+        Rectangle {
+            visible: wc.kind === "restore"
+            x: 12
+            y: 8
+            width: 8
+            height: 8
+            color: "transparent"
+            border.color: wc.glyph
+            border.width: 1
+        }
+        Rectangle {
+            visible: wc.kind === "restore"
+            x: 9
+            y: 11
+            width: 8
+            height: 8
+            color: Theme.surface
+            border.color: wc.glyph
+            border.width: 1
+        }
+        // close: two crossed bars
+        Rectangle {
+            visible: wc.isClose
+            anchors.centerIn: parent
+            width: 12
+            height: 1.2
+            rotation: 45
+            color: wc.glyph
+        }
+        Rectangle {
+            visible: wc.isClose
+            anchors.centerIn: parent
+            width: 12
+            height: 1.2
+            rotation: -45
+            color: wc.glyph
+        }
+
+        MouseArea {
+            id: hover
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: wc.activated()
+        }
+    }
+
     height: Theme.titleBarHeight
     color: Theme.surface
 
@@ -230,27 +318,18 @@ Rectangle {
             Layout.rightMargin: 2
         }
 
-        // Custom minimalist window buttons (non-Windows chrome)
+        // Window controls (frameless chrome), drawn with primitives
         RowLayout {
             spacing: 2
 
-            StudioButton {
-                implicitWidth: 34
-                implicitHeight: 26
-                horizontalPadding: 0
-                variant: "ghost"
-                tip: "Minimize"
-                iconName: "minimize"
-                onClicked: if (bar.targetWindow) bar.targetWindow.showMinimized()
+            WindowControl {
+                kind: "min"
+                onActivated: if (bar.targetWindow) bar.targetWindow.showMinimized()
             }
 
-            StudioButton {
-                implicitWidth: 34
-                implicitHeight: 26
-                horizontalPadding: 0
-                variant: "ghost"
-                tip: (bar.targetWindow && bar.targetWindow.visibility === Window.Maximized) ? "Restore" : "Maximize"
-                onClicked: {
+            WindowControl {
+                kind: (bar.targetWindow && bar.targetWindow.visibility === Window.Maximized) ? "restore" : "max"
+                onActivated: {
                     if (!bar.targetWindow) return
                     if (bar.targetWindow.visibility === Window.Maximized) {
                         bar.targetWindow.showNormal()
@@ -258,17 +337,11 @@ Rectangle {
                         bar.targetWindow.showMaximized()
                     }
                 }
-                iconName: (bar.targetWindow && bar.targetWindow.visibility === Window.Maximized) ? "restore" : "maximize"
             }
 
-            StudioButton {
-                implicitWidth: 36
-                implicitHeight: 26
-                horizontalPadding: 0
-                variant: "danger"
-                tip: "Close PrismView"
-                onClicked: if (bar.targetWindow) bar.targetWindow.close()
-                iconName: "window_close"
+            WindowControl {
+                kind: "close"
+                onActivated: if (bar.targetWindow) bar.targetWindow.close()
             }
         }
     }
