@@ -31,7 +31,7 @@ jobs:
           host: 'windows'
           target: 'desktop'
           arch: 'win64_mingw'
-          modules: 'qtquickcontrols2'
+          tools: 'tools_mingw1310,qt.tools.win64_mingw1310 tools_ninja,qt.tools.ninja'
           install-deps: 'false'
 
       - name: Install pytest
@@ -42,9 +42,12 @@ jobs:
 
       - name: Build and test Rust core (pv_core)
         working-directory: core
+        shell: pwsh
         run: |
           cargo build --release --target x86_64-pc-windows-gnu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --target x86_64-pc-windows-gnu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Configure and build CMake project
         shell: pwsh
@@ -52,11 +55,20 @@ jobs:
           $CoreDir = "${{ github.workspace }}/core/target/x86_64-pc-windows-gnu/release"
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
+            -DCMAKE_C_COMPILER=gcc `
+            -DCMAKE_CXX_COMPILER=g++ `
             "-DPV_CORE_LIB_DIR=$CoreDir"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run C++ and Python tests
         shell: pwsh
+        env:
+          QT_OPENGL: software
         run: |
           ./build/bin/pv_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pytest tests/python -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
