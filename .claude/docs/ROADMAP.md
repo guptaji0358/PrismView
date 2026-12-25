@@ -19,7 +19,7 @@
 - [x] Precomputed vertex tangents (MikkTSpace-compatible `computeMeshTangents` with Gram-Schmidt orthogonalization, handedness `w`, and `dFdx`/`dFdy` fallback).
 
 ## Phase 2 — Animation & Inspection Depth
-- [x] GPU skeletal skinning (`JOINTS_0` / `WEIGHTS_0` / inverse bind matrices, up to `kMaxSkinJoints = 128` with warning on overflow).
+- [x] GPU skeletal skinning (`JOINTS_0` / `WEIGHTS_0` / inverse bind matrices, packed `GL_RGBA32F` joint palette texture removing the 128-joint limit).
 - [x] Morph target (blend shape) playback (`POSITION`/`NORMAL` deltas, animated weights, slider overrides).
 - [x] Per-mesh/node visibility toggles (read-only view state, ancestor-aware).
 - [x] Bounding box wireframe overlay toggle & unit system selector (`m` / `cm` / `mm`).

@@ -694,8 +694,9 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         const cgltf_skin& gs = data->skins[s];
         SkinData& skin = model.skins[s];
         skinMap[&gs] = static_cast<int>(s);
-        if (gs.joints_count > kMaxSkinJoints) {
-            model.warnings.push_back("Skin has more than " + std::to_string(kMaxSkinJoints) + " joints; drawn unskinned.");
+        constexpr cgltf_size kMaxVertexJointCount = static_cast<cgltf_size>(UINT16_MAX) + 1;
+        if (gs.joints_count > kMaxVertexJointCount) {
+            model.warnings.push_back("Skin has more than " + std::to_string(kMaxVertexJointCount) + " joints; joint indices above 65535 are clamped.");
         }
         skin.joints.reserve(gs.joints_count);
         skin.inverseBind.assign(gs.joints_count, Mat4::identity());

@@ -18,9 +18,6 @@ struct Vertex {
     float weights[4]{1.0f, 0.0f, 0.0f, 0.0f}; // WEIGHTS_0
 };
 
-// Upper bound on joints per skin the renderer uploads as one uniform array.
-constexpr size_t kMaxSkinJoints = 128;
-
 struct TextureData {
     std::string name;
     int width = 0;
@@ -280,7 +277,7 @@ struct SceneModel {
             const std::vector<Mat4> palette = (mesh.skinIndex >= 0)
                 ? evaluateSkinJointMatrices(mesh.skinIndex, world)
                 : std::vector<Mat4>{};
-            const bool useSkin = !palette.empty() && palette.size() <= kMaxSkinJoints;
+            const bool useSkin = !palette.empty();
             // Skinned vertices are already in skeleton space; glTF ignores the node transform for them.
             const Mat4 xform = (!useSkin && mesh.skinIndex < 0 && mesh.nodeIndex >= 0 && static_cast<size_t>(mesh.nodeIndex) < world.size())
                 ? world[mesh.nodeIndex]

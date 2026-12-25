@@ -125,11 +125,25 @@ private:
         std::vector<float> lastMorphWeights;
     };
 
+    static constexpr int kJointTexJointsPerRow = 256;
+    static constexpr int kJointTexWidth = kJointTexJointsPerRow * 4;
+
+    struct SkinSlice {
+        int base = 0;
+        int count = 0;
+    };
+
+    void updateGpuMemoryEstimate() {
+        m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes + m_jointPaletteGpuBytes;
+    }
+
     bool buildShaders();
     void buildGridAndAxes();
     void buildAuxGeometry();
     void buildShadowMap();
     void releaseShadowMap();
+    void releaseJointPaletteTexture();
+    void uploadSkinPalettes(const SceneModel& model, const std::vector<Mat4>& worldMatrices);
     void renderShadowMap(
         const SceneModel& model,
         const std::vector<Mat4>& worldMatrices,
@@ -161,10 +175,17 @@ private:
     GLuint m_shadowDepthTex = 0;
     int m_shadowMapSize = 2048;
 
+    GLuint m_jointPaletteTex = 0;
+    int m_jointTexRows = 0;
+    int m_maxTextureSize = 1024;
+    std::vector<Mat4> m_jointPaletteStaging;
+    std::vector<SkinSlice> m_skinSlices;
+
     uint64_t m_meshGpuBytes = 0;
     uint64_t m_textureGpuBytes = 0;
     uint64_t m_envGpuBytes = 0;
     uint64_t m_shadowGpuBytes = 0;
+    uint64_t m_jointPaletteGpuBytes = 0;
     uint64_t m_estimatedGpuMemoryBytes = 0;
     double m_lastFrameMs = 0.0;
 

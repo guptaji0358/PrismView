@@ -19,7 +19,7 @@
 
 - `engine/CMakeLists.txt` — Static library `pv_engine` linking Qt6 modules and `pv_core`.
 - `engine/include/MathTypes.h` — Independent `Vec2`, `Vec3`, `Vec4`, `Quat` (with slerp), column-major `Mat4`, `AABB`.
-- `engine/include/SceneData.h` — `Vertex` (incl. `joints`/`weights`), `MorphTarget`, `TextureData`, `MaterialData` (`AlphaMode`, `alphaCutoff`), `MeshData`, `SkinData` (`kMaxSkinJoints = 64`), `SceneNode`, `AnimationChannel` (TRS + `Weights`), `AnimationClip`, `SceneModel` (`evaluateNodeWorldMatrices`, `evaluateSkinJointMatrices`, `evaluateMorphWeights`, `evaluateMorphedVertices`, `isNodeHidden`, `clear`).
+- `engine/include/SceneData.h` — `Vertex` (incl. `joints`/`weights`), `MorphTarget`, `TextureData`, `MaterialData` (`AlphaMode`, `alphaCutoff`), `MeshData`, `SkinData`, `SceneNode`, `AnimationChannel` (TRS + `Weights`), `AnimationClip`, `SceneModel` (`evaluateNodeWorldMatrices`, `evaluateSkinJointMatrices`, `evaluateMorphWeights`, `evaluateMorphedVertices`, `isNodeHidden`, `clear`).
 - `engine/include/CoreBridge.h`, `engine/src/CoreBridge.cpp` — RAII C++ wrapper over `pv_core.h`.
 - `engine/include/OrbitCamera.h`, `engine/src/OrbitCamera.cpp` — Orbit, `rotateYaw`, pan, zoom, reset, `fitToBounds`, 7 presets (incl. `Bottom`), perspective/ortho matrices.
 - `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to STL, OBJ/MTL, glTF 2.0/GLB (skins, morph targets, alphaMode, emissive strength), `FbxLoader`, HDR loader (`stbi_loadf_from_memory`), and `createProceduralTestCube()`.

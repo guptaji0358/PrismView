@@ -7,9 +7,12 @@
 #include <QVector3D>
 #include <QVector4D>
 #include <algorithm>
+#include <climits>
 #include <cmath>
 
 namespace pv {
+
+static_assert(sizeof(Mat4) == 16 * sizeof(float), "Mat4 must be tightly packed column-major floats");
 
 namespace {
 
@@ -22,7 +25,9 @@ layout(location = 3) in ivec4 aJoints;
 layout(location = 4) in vec4 aWeights;
 layout(location = 5) in vec4 aTangent;
 
-uniform mat4 uJoints[128];  // skin palette: jointWorld * inverseBind (mesh space)
+uniform sampler2D uJointTex; // skin palettes packed as 256 mat4s (1024 RGBA32F texels) per row
+uniform int uJointBase;
+uniform int uJointCount;
 uniform int uSkinned;
 
 uniform mat4 uModel;
@@ -35,13 +40,27 @@ out vec4 vWorldTangent;
 out vec2 vUv;
 out vec4 vLightSpacePos;
 
+mat4 fetchJointMatrix(int jointIndex) {
+    int idx = uJointBase + clamp(jointIndex, 0, uJointCount - 1);
+    int col = (idx & 255) * 4;
+    int row = idx >> 8;
+    return mat4(
+        texelFetch(uJointTex, ivec2(col + 0, row), 0),
+        texelFetch(uJointTex, ivec2(col + 1, row), 0),
+        texelFetch(uJointTex, ivec2(col + 2, row), 0),
+        texelFetch(uJointTex, ivec2(col + 3, row), 0)
+    );
+}
+
 void main() {
     vec4 localPos = vec4(aPos, 1.0);
     vec3 localNormal = aNormal;
     vec3 localTangent = aTangent.xyz;
-    if (uSkinned != 0) {
-        mat4 skin = aWeights.x * uJoints[aJoints.x] + aWeights.y * uJoints[aJoints.y]
-                  + aWeights.z * uJoints[aJoints.z] + aWeights.w * uJoints[aJoints.w];
+    if (uSkinned != 0 && uJointCount > 0) {
+        mat4 skin = aWeights.x * fetchJointMatrix(aJoints.x)
+                  + aWeights.y * fetchJointMatrix(aJoints.y)
+                  + aWeights.z * fetchJointMatrix(aJoints.z)
+                  + aWeights.w * fetchJointMatrix(aJoints.w);
         localPos = skin * localPos;
         localNormal = mat3(skin) * aNormal;
         localTangent = mat3(skin) * aTangent.xyz;
@@ -411,16 +430,32 @@ layout(location = 0) in vec3 aPos;
 layout(location = 3) in ivec4 aJoints;
 layout(location = 4) in vec4 aWeights;
 
-uniform mat4 uJoints[128];
+uniform sampler2D uJointTex;
+uniform int uJointBase;
+uniform int uJointCount;
 uniform int uSkinned;
 uniform mat4 uModel;
 uniform mat4 uLightSpaceMatrix;
 
+mat4 fetchJointMatrix(int jointIndex) {
+    int idx = uJointBase + clamp(jointIndex, 0, uJointCount - 1);
+    int col = (idx & 255) * 4;
+    int row = idx >> 8;
+    return mat4(
+        texelFetch(uJointTex, ivec2(col + 0, row), 0),
+        texelFetch(uJointTex, ivec2(col + 1, row), 0),
+        texelFetch(uJointTex, ivec2(col + 2, row), 0),
+        texelFetch(uJointTex, ivec2(col + 3, row), 0)
+    );
+}
+
 void main() {
     vec4 localPos = vec4(aPos, 1.0);
-    if (uSkinned != 0) {
-        mat4 skin = aWeights.x * uJoints[aJoints.x] + aWeights.y * uJoints[aJoints.y]
-                  + aWeights.z * uJoints[aJoints.z] + aWeights.w * uJoints[aJoints.w];
+    if (uSkinned != 0 && uJointCount > 0) {
+        mat4 skin = aWeights.x * fetchJointMatrix(aJoints.x)
+                  + aWeights.y * fetchJointMatrix(aJoints.y)
+                  + aWeights.z * fetchJointMatrix(aJoints.z)
+                  + aWeights.w * fetchJointMatrix(aJoints.w);
         localPos = skin * localPos;
     }
     gl_Position = uLightSpaceMatrix * uModel * localPos;
@@ -534,6 +569,9 @@ bool Renderer::initialize() {
     if (!initializeOpenGLFunctions()) {
         return false;
     }
+    GLint maxTexSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexSize);
+    m_maxTextureSize = (maxTexSize > 0) ? static_cast<int>(maxTexSize) : 1024;
     if (!buildShaders()) {
         return false;
     }
@@ -697,7 +735,7 @@ void Renderer::releaseEnvironment() {
         m_envTexture = 0;
         m_envMaxLod = 0.0f;
         m_envGpuBytes = 0;
-        m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+        updateGpuMemoryEstimate();
         return;
     }
     if (m_envTexture) {
@@ -706,7 +744,7 @@ void Renderer::releaseEnvironment() {
     }
     m_envMaxLod = 0.0f;
     m_envGpuBytes = 0;
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
 }
 
 void Renderer::uploadEnvironment(const EnvironmentMap& env) {
@@ -727,7 +765,7 @@ void Renderer::uploadEnvironment(const EnvironmentMap& env) {
     m_envMaxLod = std::floor(std::log2(static_cast<float>(std::max(env.width, env.height))));
     // GL_RGBA16F = 8 bytes/pixel, mip chain adds ~1/3 overhead.
     m_envGpuBytes = static_cast<uint64_t>(static_cast<double>(env.width) * static_cast<double>(env.height) * 8.0 * 1.3333);
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
 }
 
 void Renderer::buildShadowMap() {
@@ -763,7 +801,7 @@ void Renderer::buildShadowMap() {
         return;
     }
     m_shadowGpuBytes = static_cast<uint64_t>(m_shadowMapSize) * static_cast<uint64_t>(m_shadowMapSize) * 4ull;
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
 }
 
 void Renderer::releaseShadowMap() {
@@ -774,7 +812,94 @@ void Renderer::releaseShadowMap() {
     m_shadowFbo = 0;
     m_shadowDepthTex = 0;
     m_shadowGpuBytes = 0;
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
+}
+
+void Renderer::releaseJointPaletteTexture() {
+    if (m_initialized && m_jointPaletteTex) {
+        glDeleteTextures(1, &m_jointPaletteTex);
+    }
+    m_jointPaletteTex = 0;
+    m_jointTexRows = 0;
+    m_jointPaletteStaging.clear();
+    m_skinSlices.clear();
+    m_jointPaletteGpuBytes = 0;
+    updateGpuMemoryEstimate();
+}
+
+void Renderer::uploadSkinPalettes(const SceneModel& model, const std::vector<Mat4>& worldMatrices) {
+    m_skinSlices.assign(model.skins.size(), SkinSlice{});
+    if (model.skins.empty()) return;
+
+    std::vector<bool> skinUsed(model.skins.size(), false);
+    bool anyUsed = false;
+    for (const auto& gpu : m_gpuMeshes) {
+        if (gpu.skinIndex >= 0 && static_cast<size_t>(gpu.skinIndex) < skinUsed.size()) {
+            skinUsed[static_cast<size_t>(gpu.skinIndex)] = true;
+            anyUsed = true;
+        }
+    }
+    if (!anyUsed) return;
+
+    m_jointPaletteStaging.clear();
+    const size_t maxTotalJoints = std::min<size_t>(
+        static_cast<size_t>(std::max(m_maxTextureSize, 1)) * static_cast<size_t>(kJointTexJointsPerRow),
+        static_cast<size_t>(INT_MAX));
+
+    for (size_t s = 0; s < model.skins.size(); ++s) {
+        if (!skinUsed[s]) continue;
+        const std::vector<Mat4> palette = model.evaluateSkinJointMatrices(static_cast<int>(s), worldMatrices);
+        if (palette.empty()) continue;
+        if (palette.size() > maxTotalJoints || m_jointPaletteStaging.size() > maxTotalJoints - palette.size()) {
+            qWarning() << "Skin" << s << "joint count" << palette.size()
+                       << "exceeds GL_MAX_TEXTURE_SIZE palette capacity" << maxTotalJoints;
+            continue;
+        }
+        SkinSlice slice;
+        slice.base = static_cast<int>(m_jointPaletteStaging.size());
+        slice.count = static_cast<int>(palette.size());
+        m_jointPaletteStaging.insert(m_jointPaletteStaging.end(), palette.begin(), palette.end());
+        m_skinSlices[s] = slice;
+    }
+
+    if (m_jointPaletteStaging.empty()) return;
+
+    const int neededRows = static_cast<int>(
+        (m_jointPaletteStaging.size() + static_cast<size_t>(kJointTexJointsPerRow) - 1) / static_cast<size_t>(kJointTexJointsPerRow));
+    m_jointPaletteStaging.resize(static_cast<size_t>(neededRows) * static_cast<size_t>(kJointTexJointsPerRow), Mat4::identity());
+
+    glActiveTexture(GL_TEXTURE7);
+    if (!m_jointPaletteTex) {
+        glGenTextures(1, &m_jointPaletteTex);
+        glBindTexture(GL_TEXTURE_2D, m_jointPaletteTex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    } else {
+        glBindTexture(GL_TEXTURE_2D, m_jointPaletteTex);
+    }
+
+    GLint prevAlign = 4;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevAlign);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+
+    if (neededRows > m_jointTexRows) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, kJointTexWidth, neededRows, 0,
+                     GL_RGBA, GL_FLOAT, m_jointPaletteStaging.data());
+        m_jointTexRows = neededRows;
+        m_jointPaletteGpuBytes = static_cast<uint64_t>(kJointTexWidth) * static_cast<uint64_t>(neededRows) * 16ull;
+        updateGpuMemoryEstimate();
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kJointTexWidth, neededRows,
+                        GL_RGBA, GL_FLOAT, m_jointPaletteStaging.data());
+    }
+
+    glPixelStorei(GL_UNPACK_ALIGNMENT, prevAlign);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
 }
 
 Mat4 Renderer::computeDirectionalLightMatrix(const AABB& bounds, const Vec3& keyDir) {
@@ -811,6 +936,11 @@ void Renderer::renderShadowMap(
 
     m_shadowDepthShader->bind();
     m_shadowDepthShader->setUniformValue("uLightSpaceMatrix", toQMatrix(lightViewProj));
+    m_shadowDepthShader->setUniformValue("uJointTex", 7);
+    if (m_jointPaletteTex != 0) {
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, m_jointPaletteTex);
+    }
 
     for (const auto& gpu : m_gpuMeshes) {
         if (model.isNodeHidden(gpu.nodeIndex, hiddenNodes)) continue;
@@ -820,14 +950,14 @@ void Renderer::renderShadowMap(
         }
         m_shadowDepthShader->setUniformValue("uModel", toQMatrix(modelMat));
 
-        const std::vector<Mat4> palette = model.evaluateSkinJointMatrices(gpu.skinIndex, worldMatrices);
-        const bool skinned = !palette.empty() && palette.size() <= kMaxSkinJoints;
+        const SkinSlice slice = (gpu.skinIndex >= 0 && static_cast<size_t>(gpu.skinIndex) < m_skinSlices.size())
+            ? m_skinSlices[static_cast<size_t>(gpu.skinIndex)]
+            : SkinSlice{};
+        const bool skinned = (m_jointPaletteTex != 0 && slice.count > 0);
         m_shadowDepthShader->setUniformValue("uSkinned", skinned ? 1 : 0);
         if (skinned) {
-            std::vector<QMatrix4x4> qPalette;
-            qPalette.reserve(palette.size());
-            for (const Mat4& jm : palette) qPalette.push_back(toQMatrix(jm));
-            m_shadowDepthShader->setUniformValueArray("uJoints", qPalette.data(), static_cast<int>(qPalette.size()));
+            m_shadowDepthShader->setUniformValue("uJointBase", slice.base);
+            m_shadowDepthShader->setUniformValue("uJointCount", slice.count);
         }
 
         glBindVertexArray(gpu.vao);
@@ -835,6 +965,11 @@ void Renderer::renderShadowMap(
     }
 
     glBindVertexArray(0);
+    if (m_jointPaletteTex != 0) {
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE0);
+    }
     m_shadowDepthShader->release();
     glDisable(GL_POLYGON_OFFSET_FILL);
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
@@ -962,12 +1097,13 @@ void Renderer::releaseScene() {
     m_pendingSource.reset();
     m_nextPendingMesh = 0;
     m_nextPendingTexture = 0;
+    releaseJointPaletteTexture();
     if (!m_initialized) {
         m_gpuMeshes.clear();
         m_gpuTextures.clear();
         m_meshGpuBytes = 0;
         m_textureGpuBytes = 0;
-        m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+        updateGpuMemoryEstimate();
         return;
     }
     for (auto& mesh : m_gpuMeshes) {
@@ -983,7 +1119,7 @@ void Renderer::releaseScene() {
     }
     m_meshGpuBytes = 0;
     m_textureGpuBytes = 0;
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
 }
 
 void Renderer::uploadScene(std::shared_ptr<const SceneModel> modelPtr) {
@@ -1012,7 +1148,7 @@ void Renderer::uploadScene(std::shared_ptr<const SceneModel> modelPtr) {
     m_nextPendingTexture = 0;
     m_nextPendingMesh = 0;
     m_gpuMeshes.reserve(model.meshes.size());
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
 }
 
 uint64_t Renderer::uploadMesh(const SceneModel& model, size_t mi) {
@@ -1096,7 +1232,7 @@ void Renderer::uploadPendingResources(int maxTextures, uint64_t meshBudgetBytes)
         m_nextPendingMesh = 0;
         m_nextPendingTexture = 0;
     }
-    m_estimatedGpuMemoryBytes = m_meshGpuBytes + m_textureGpuBytes + m_envGpuBytes + m_shadowGpuBytes;
+    updateGpuMemoryEstimate();
 }
 
 void Renderer::clearBackground(BackgroundPreset preset, bool transparentBg) {
@@ -1207,6 +1343,8 @@ void Renderer::render(
         }
     }
 
+    uploadSkinPalettes(*model, worldMatrices);
+
     const bool useShadowMap = (m_shadowFbo != 0 && m_shadowDepthTex != 0 && settings.showGroundShadow && settings.shadingMode == ShadingMode::MaterialPreview);
     const Mat4 lightSpaceMat = computeDirectionalLightMatrix(model->bounds, rig.keyDir);
     if (useShadowMap) {
@@ -1239,6 +1377,7 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uShadowMap", 4);
     m_pbrShader->setUniformValue("uEmissiveTex", 5);
     m_pbrShader->setUniformValue("uOcclusionTex", 6);
+    m_pbrShader->setUniformValue("uJointTex", 7);
     m_pbrShader->setUniformValue("uHasShadowMap", useShadowMap ? 1 : 0);
     m_pbrShader->setUniformValue("uHasEnvMap", (m_envTexture != 0) ? 1 : 0);
     m_pbrShader->setUniformValue("uEnvIntensity", settings.envIntensity);
@@ -1263,6 +1402,10 @@ void Renderer::render(
         glActiveTexture(GL_TEXTURE4);
         glBindTexture(GL_TEXTURE_2D, m_shadowDepthTex);
     }
+    if (m_jointPaletteTex != 0) {
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, m_jointPaletteTex);
+    }
 
     const auto drawMeshes = [&](bool overlayPass) {
         if (overlayPass) {
@@ -1281,14 +1424,14 @@ void Renderer::render(
             }
             m_pbrShader->setUniformValue("uModel", toQMatrix(modelMat));
 
-            const std::vector<Mat4> palette = model->evaluateSkinJointMatrices(gpu.skinIndex, worldMatrices);
-            const bool skinned = !palette.empty() && palette.size() <= kMaxSkinJoints;
+            const SkinSlice slice = (gpu.skinIndex >= 0 && static_cast<size_t>(gpu.skinIndex) < m_skinSlices.size())
+                ? m_skinSlices[static_cast<size_t>(gpu.skinIndex)]
+                : SkinSlice{};
+            const bool skinned = (m_jointPaletteTex != 0 && slice.count > 0);
             m_pbrShader->setUniformValue("uSkinned", skinned ? 1 : 0);
             if (skinned) {
-                std::vector<QMatrix4x4> qPalette;
-                qPalette.reserve(palette.size());
-                for (const Mat4& jm : palette) qPalette.push_back(toQMatrix(jm));
-                m_pbrShader->setUniformValueArray("uJoints", qPalette.data(), static_cast<int>(qPalette.size()));
+                m_pbrShader->setUniformValue("uJointBase", slice.base);
+                m_pbrShader->setUniformValue("uJointCount", slice.count);
             }
 
             if (!overlayPass) {
@@ -1381,6 +1524,10 @@ void Renderer::render(
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, 0);
+    if (m_jointPaletteTex != 0) {
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     m_pbrShader->release();
