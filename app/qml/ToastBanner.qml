@@ -1,51 +1,59 @@
 import QtQuick
-import QtQuick.Layouts
 
+// Error strip: square danger block with a mono label; click the glyph to dismiss.
 Rectangle {
     id: toast
     property string message: ""
     signal dismissed()
 
-    radius: Theme.radiusControl + 2
+    visible: message.length > 0
+    implicitHeight: 40
+    radius: Theme.radiusControl
     color: Theme.dangerBg
     border.color: Theme.danger
     border.width: 1
-    implicitHeight: Math.max(44, errLabel.implicitHeight + 20)
-    visible: message.length > 0
 
-    // Left accent strip
     Rectangle {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 1
         width: 4
-        radius: 2
         color: Theme.danger
     }
 
-    RowLayout {
-        anchors.fill: parent
+    Text {
+        anchors.left: parent.left
         anchors.leftMargin: 16
-        anchors.rightMargin: 10
-        spacing: 10
+        anchors.right: dismissKey.left
+        anchors.rightMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        text: toast.message
+        color: Theme.dangerText
+        elide: Text.ElideRight
+        font.family: Theme.fontMono
+        font.pixelSize: Theme.sizeSmall
+    }
 
+    Rectangle {
+        id: dismissKey
+        anchors.right: parent.right
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        width: 26
+        height: 26
+        radius: Theme.radiusSmall
+        color: dismissArea.containsMouse ? Theme.danger : "transparent"
         Text {
-            id: errLabel
-            Layout.fillWidth: true
-            text: toast.message
-            color: Theme.dangerText
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sizeBody
-            wrapMode: Text.WordWrap
+            anchors.centerIn: parent
+            text: "\u00D7"
+            color: dismissArea.containsMouse ? Theme.textOnAccent : Theme.dangerText
+            font.pixelSize: 16
         }
-
-        StudioButton {
-            text: "Dismiss"
-            variant: "surface"
-            pill: true
-            implicitHeight: 26
-            horizontalPadding: 12
+        MouseArea {
+            id: dismissArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: toast.dismissed()
         }
     }

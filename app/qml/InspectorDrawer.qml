@@ -1,396 +1,205 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
-FloatingPanel {
+// Right-edge inspector: a bento island that slides in/out with a spring.
+// Fully off-screen (and hidden) when closed so nothing leaks into the viewport.
+Item {
     id: drawer
     property bool open: true
+    property real drawerWidth: Theme.inspectorWidth
+    property real bottomInset: Theme.edgeMargin
+    property real topInset: Theme.edgeMargin
 
-    width: Theme.inspectorWidth
-    opacity: open ? 1.0 : 0.0
-    enabled: open
-    visible: opacity > 0.01
+    width: drawerWidth
+    y: topInset
+    height: parent ? parent.height - y - bottomInset : 0
+    x: open ? parent.width - width - Theme.edgeMargin : parent.width + 8
+    visible: x < parent.width
 
-    Behavior on opacity { NumberAnimation { duration: Theme.panelMs; easing.type: Easing.OutCubic } }
-
-    component SectionHeader: RowLayout {
-        property string title: ""
-        property color titleColor: Theme.textMuted
-        property string iconName: ""
-        Layout.fillWidth: true
-        spacing: 6
-        StudioIcon {
-            visible: iconName.length > 0
-            name: iconName
-            size: 12
-            color: titleColor
-        }
-        Text {
-            text: title
-            color: titleColor
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sizeMicro
-            font.weight: Font.Bold
-            font.letterSpacing: 1.2
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            height: 1
-            color: Theme.border
-            opacity: 0.7
-        }
+    Behavior on x {
+        SpringAnimation { spring: Theme.springStiffness; damping: Theme.springDamping; mass: Theme.springMass }
     }
 
-    component PropRow: RowLayout {
+    // Shared row: muted label + mono value.
+    component PropRow: Item {
         property string label: ""
         property string value: ""
-        property bool mono: false
-        Layout.fillWidth: true
-        spacing: 8
+        width: parent ? parent.width : 0
+        height: 18
         Text {
-            text: label
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: parent.label.toUpperCase()
             color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.sizeSmall
-            Layout.preferredWidth: 86
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.sizeMicro
+            font.letterSpacing: 0.8
         }
         Text {
-            text: value
-            color: Theme.text
-            font.family: mono ? Theme.fontMono : Theme.fontFamily
-            font.pixelSize: Theme.sizeSmall
-            Layout.fillWidth: true
-            elide: Text.ElideMiddle
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width * 0.58
             horizontalAlignment: Text.AlignRight
+            text: parent.value
+            color: Theme.text
+            elide: Text.ElideLeft
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.sizeSmall
         }
     }
 
-    ScrollView {
-        id: scroll
+    component Section: Text {
+        width: parent ? parent.width : 0
+        color: Theme.textDim
+        font.family: Theme.fontMono
+        font.pixelSize: Theme.sizeMicro
+        font.letterSpacing: 1.4
+    }
+
+    Rectangle {
         anchors.fill: parent
-        anchors.margins: 14
-        contentWidth: availableWidth
+        radius: Theme.radiusPanel
+        color: Theme.surfaceGlass
+        border.color: Theme.border
+        border.width: 1
+    }
+
+    Flickable {
+        anchors.fill: parent
+        anchors.margins: 16
         clip: true
+        contentHeight: body.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
 
-        ScrollBar.vertical: ScrollBar {
-            policy: ScrollBar.AsNeeded
-            width: 5
-            contentItem: Rectangle {
-                radius: 3
-                color: parent.pressed ? Theme.accent : (parent.hovered ? Theme.borderStrong : Theme.scrollThumb)
+        Column {
+            id: body
+            width: parent.width
+            spacing: 10
+
+            Text {
+                text: "INSPECTOR"
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sizeHeading
+                font.weight: Font.Black
+                font.letterSpacing: 1.5
             }
-            background: Item {}
-        }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-        ColumnLayout {
-            width: scroll.availableWidth
-            spacing: 12
+            Section { text: "MODEL" }
+            PropRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "—" }
+            PropRow { label: "Format"; value: viewer.formatLabel }
+            PropRow { label: "File size"; value: viewer.fileSizeFormatted }
+            PropRow { label: "Vertices"; value: viewer.vertexCount.toLocaleString() }
+            PropRow { label: "Triangles"; value: viewer.triangleCount.toLocaleString() }
+            PropRow { label: "Meshes"; value: String(viewer.meshCount) }
+            PropRow { label: "Materials"; value: String(viewer.materialCount) }
+            PropRow { label: "Textures"; value: String(viewer.textureCount) }
 
-            // Title badge
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                StudioIcon {
-                    name: "inspector"
-                    size: 18
-                    color: Theme.accentText
+            Section { text: "BOUNDS" }
+            PropRow { label: "Min XYZ"; value: viewer.boundsMinText }
+            PropRow { label: "Max XYZ"; value: viewer.boundsMaxText }
+            PropRow { label: "Size"; value: viewer.dimensionsText }
+
+            Section { text: "DISPLAY" }
+            Row {
+                spacing: 6
+                StudioButton {
+                    text: "Bounds box"
+                    checked: viewer.showBoundingBox
+                    enabled: viewer.hasModel
+                    onClicked: viewer.showBoundingBox = !viewer.showBoundingBox
                 }
-                Text {
-                    text: "Inspector"
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.sizeTitle
-                    font.weight: Font.DemiBold
-                }
-                Item { Layout.fillWidth: true }
-                Rectangle {
-                    height: 18
-                    radius: Theme.radiusPill
-                    color: Theme.surfaceAlt
-                    border.color: Theme.border
-                    border.width: 1
-                    implicitWidth: roText.implicitWidth + 12
-                    Text {
-                        id: roText
-                        anchors.centerIn: parent
-                        text: "READ-ONLY"
-                        color: Theme.textMuted
-                        font.family: Theme.fontMono
-                        font.pixelSize: 9
-                        font.letterSpacing: 0.6
-                    }
-                }
-            }
-
-            // Stat pills for quick glance when a model is loaded
-            GridLayout {
-                Layout.fillWidth: true
-                columns: 2
-                columnSpacing: 8
-                rowSpacing: 8
-                visible: viewer.hasModel
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 52
-                    radius: Theme.radiusControl
-                    color: Theme.surfaceAlt
-                    border.color: Theme.border
-                    border.width: 1
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: 2
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: viewer.vertexCount.toLocaleString()
-                            color: Theme.text
-                            font.family: Theme.fontMono
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                        }
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "VERTICES"
-                            color: Theme.textMuted
-                            font.pixelSize: 9
-                            font.letterSpacing: 0.9
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 52
-                    radius: Theme.radiusControl
-                    color: Theme.surfaceAlt
-                    border.color: Theme.border
-                    border.width: 1
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: 2
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: viewer.triangleCount.toLocaleString()
-                            color: Theme.text
-                            font.family: Theme.fontMono
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                        }
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "TRIANGLES"
-                            color: Theme.textMuted
-                            font.pixelSize: 9
-                            font.letterSpacing: 0.9
-                        }
-                    }
+                StudioComboBox {
+                    width: drawer.width - 32 - 130 - 6
+                    implicitHeight: 26
+                    model: ["Meters", "Centimeters", "Millimeters"]
+                    currentIndex: viewer.unitSystem
+                    onActivated: (idx) => viewer.unitSystem = idx
                 }
             }
-
-            SectionHeader { title: "DISPLAY CHANNELS"; iconName: "channels" }
             StudioComboBox {
-                Layout.fillWidth: true
+                width: parent.width
                 implicitHeight: 26
-                iconName: "channels"
+                iconName: "shading"
                 model: ["Standard Shading", "Normals", "Roughness", "Metallic", "UV Checker"]
                 currentIndex: viewer.debugMode
                 onActivated: (idx) => viewer.debugMode = idx
             }
 
-            SectionHeader { title: "ASSET"; iconName: "file" }
-            PropRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "—" }
-            PropRow { label: "Format"; value: viewer.formatLabel; mono: true }
-            PropRow { label: "File Size"; value: viewer.fileSizeFormatted; mono: true }
-
-            SectionHeader { title: "STRUCTURE"; iconName: "parts" }
-            PropRow { label: "Meshes"; value: String(viewer.meshCount); mono: true }
-            PropRow { label: "Materials"; value: String(viewer.materialCount); mono: true }
-            PropRow { label: "Textures"; value: String(viewer.textureCount); mono: true }
-
-            SectionHeader { title: "BOUNDS"; iconName: "fit" }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                StudioButton {
-                    Layout.fillWidth: true
-                    text: viewer.showBoundingBox ? "BBox Overlay: On" : "BBox Overlay: Off"
-                    variant: viewer.showBoundingBox ? "surface" : "ghost"
-                    checked: viewer.showBoundingBox
-                    pill: true
-                    implicitHeight: 24
-                    enabled: viewer.hasModel
-                    tip: "Toggle 3D wireframe bounding box"
-                    onClicked: viewer.showBoundingBox = !viewer.showBoundingBox
-                }
-                StudioComboBox {
-                    implicitWidth: 74
-                    implicitHeight: 24
-                    model: ["m", "cm", "mm"]
-                    currentIndex: viewer.unitSystem
-                    onActivated: (idx) => viewer.unitSystem = idx
+            // Morph target sliders.
+            Section { visible: viewer.hasMorphTargets; text: "MORPH TARGETS" }
+            Repeater {
+                model: viewer.hasMorphTargets ? viewer.morphTargets : []
+                delegate: Column {
+                    required property var modelData
+                    width: body.width
+                    spacing: 4
+                    PropRow {
+                        label: modelData.name ? String(modelData.name) : ("Target " + modelData.targetIndex)
+                        value: Number(modelData.weight).toFixed(2)
+                    }
+                    StudioSlider {
+                        width: parent.width
+                        from: 0
+                        to: 1
+                        value: modelData.weight
+                        onMoved: viewer.setMorphWeightOverride(modelData.meshIndex, modelData.targetIndex, value)
+                    }
                 }
             }
-            PropRow { label: "Min (XYZ)"; value: viewer.boundsMinText; mono: true }
-            PropRow { label: "Max (XYZ)"; value: viewer.boundsMaxText; mono: true }
-            PropRow { label: "Dimensions"; value: viewer.dimensionsText; mono: true }
-
-            // Morph targets (view-only playback / slider preview)
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
+            StudioButton {
                 visible: viewer.hasMorphTargets
+                text: "Reset morphs"
+                variant: "surface"
+                onClicked: viewer.resetMorphWeights()
+            }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SectionHeader { title: "MORPH TARGETS"; iconName: "morph"; Layout.fillWidth: true }
-                    StudioButton {
-                        text: "Reset"
-                        variant: "ghost"
-                        pill: true
-                        implicitHeight: 20
-                        horizontalPadding: 8
-                        font.pixelSize: Theme.sizeMicro
-                        onClicked: viewer.resetMorphWeights()
-                    }
-                }
-                Repeater {
-                    model: viewer.morphTargets
-                    ColumnLayout {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        spacing: 2
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: modelData.label
-                                color: Theme.textMuted
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sizeSmall
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                text: Number(modelData.weight).toFixed(2)
-                                color: Theme.text
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.sizeMicro
-                            }
-                        }
-                        StudioSlider {
-                            Layout.fillWidth: true
-                            from: 0.0
-                            to: 1.0
-                            value: modelData.weight
-                            onMoved: viewer.setMorphWeightOverride(modelData.meshIndex, modelData.targetIndex, value)
-                        }
-                    }
+            Section { visible: viewer.textureSummaries.length > 0; text: "TEXTURES" }
+            Repeater {
+                model: viewer.textureSummaries
+                delegate: Text {
+                    required property var modelData
+                    width: body.width
+                    text: String(modelData)
+                    color: Theme.textMuted
+                    elide: Text.ElideMiddle
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.sizeSmall
                 }
             }
 
-            // Textures summary cards
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                visible: viewer.textureSummaries.length > 0
-
-                SectionHeader { title: "TEXTURES"; iconName: "background" }
-                Repeater {
-                    model: viewer.textureSummaries
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 28
-                        radius: Theme.radiusSmall
-                        color: Theme.surfaceAlt
-                        border.color: Theme.border
-                        border.width: 1
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            text: modelData
-                            color: Theme.text
-                            font.family: Theme.fontMono
-                            font.pixelSize: 10
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideMiddle
-                        }
-                    }
+            Section { visible: viewer.warnings.length > 0; text: "WARNINGS" }
+            Repeater {
+                model: viewer.warnings
+                delegate: Text {
+                    required property var modelData
+                    width: body.width
+                    text: String(modelData)
+                    color: Theme.warnText
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sizeSmall
                 }
             }
 
-            // Warnings
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                visible: viewer.warnings.length > 0
-
-                SectionHeader { title: "WARNINGS"; titleColor: Theme.warn; iconName: "alert" }
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: warnCol.implicitHeight + 14
-                    radius: Theme.radiusControl
-                    color: Theme.warnSoft
-                    border.color: Theme.warnBorder
-                    border.width: 1
-                    ColumnLayout {
-                        id: warnCol
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 4
-                        Repeater {
-                            model: viewer.warnings
-                            Text {
-                                Layout.fillWidth: true
-                                text: "• " + modelData
-                                color: Theme.warnText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.sizeSmall
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Recent files
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
+            Section { visible: viewer.recentFiles.length > 0; text: "RECENT" }
+            StudioButton {
                 visible: viewer.recentFiles.length > 0
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SectionHeader { title: "RECENT FILES"; iconName: "open"; Layout.fillWidth: true }
-                    StudioButton {
-                        text: "Clear"
-                        iconName: "trash"
-                        variant: "ghost"
-                        pill: true
-                        implicitHeight: 20
-                        horizontalPadding: 8
-                        font.pixelSize: Theme.sizeMicro
-                        tip: "Clear recent files list"
-                        onClicked: viewer.clearRecentFiles()
-                    }
-                }
-                Repeater {
-                    model: viewer.recentFiles
-                    StudioButton {
-                        Layout.fillWidth: true
-                        implicitHeight: 26
-                        variant: "ghost"
-                        horizontalPadding: 8
-                        tip: modelData
-                        onClicked: viewer.openModel(modelData)
-                        iconName: "file"
-                        text: modelData.split(/[\\/]/).pop()
-                    }
+                text: "Clear recent"
+                variant: "ghost"
+                onClicked: viewer.clearRecentFiles()
+            }
+            Repeater {
+                model: viewer.recentFiles
+                delegate: StudioButton {
+                    required property var modelData
+                    width: body.width
+                    text: String(modelData).split(/[\\/]/).pop()
+                    iconName: "file"
+                    variant: "ghost"
+                    onClicked: viewer.openModel(modelData)
                 }
             }
-
-            Item { Layout.fillHeight: true }
         }
     }
 }
