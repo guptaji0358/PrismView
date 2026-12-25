@@ -356,6 +356,7 @@ ApplicationWindow {
                         spacing: 8
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "turntable"; size: 12; color: Theme.textMuted }
                             Text {
                                 text: "TURNTABLE"
                                 color: Theme.textMuted
@@ -377,6 +378,7 @@ ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "speed"; size: 12; color: Theme.textMuted; Layout.rightMargin: 6 }
                             Text {
                                 text: "Speed"
                                 color: Theme.textMuted
@@ -418,19 +420,25 @@ ApplicationWindow {
                     contentItem: ColumnLayout {
                         spacing: 8
 
-                        Text {
-                            text: "LIGHTING RIG"
-                            color: Theme.textMuted
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sizeMicro
-                            font.weight: Font.Bold
-                            font.letterSpacing: 1.1
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            StudioIcon { name: "sun"; size: 12; color: Theme.textMuted }
+                            Text {
+                                text: "LIGHTING RIG"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeMicro
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.1
+                            }
                         }
 
                         StudioComboBox {
                             Layout.fillWidth: true
                             implicitHeight: 26
                             iconName: "sun"
+                            itemIcons: ["sun", "stars", "spot"]
                             model: ["Neutral Studio", "Dramatic Rim", "Hard Key"]
                             currentIndex: viewer.lightingPreset
                             onActivated: (idx) => viewer.lightingPreset = idx
@@ -438,6 +446,8 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 6
+                            StudioIcon { name: "exposure"; size: 12; color: Theme.textMuted }
                             Text { text: "Exposure"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
                             Text {
                                 text: (viewer.exposure >= 0 ? "+" : "") + viewer.exposure.toFixed(2) + " EV"
@@ -452,6 +462,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "azimuth"; size: 12; color: Theme.textMuted }
                             Text { text: "Key Azimuth"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
                             Text { text: Math.round(viewer.lightAzimuth) + "°"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
                         }
@@ -463,6 +474,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "elevation"; size: 12; color: Theme.textMuted }
                             Text { text: "Key Elevation"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
                             Text { text: Math.round(viewer.lightElevation) + "°"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
                         }
@@ -475,6 +487,7 @@ ApplicationWindow {
                         StudioButton {
                             Layout.fillWidth: true
                             text: viewer.showGroundShadow ? "Ground Shadow: On" : "Ground Shadow: Off"
+                            iconName: "ground"
                             variant: viewer.showGroundShadow ? "surface" : "ghost"
                             checked: viewer.showGroundShadow
                             pill: true
@@ -486,6 +499,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "hdr"; size: 12; color: Theme.textMuted; Layout.rightMargin: 6 }
                             Text {
                                 text: "HDR ENVIRONMENT"
                                 color: Theme.textMuted
@@ -522,6 +536,7 @@ ApplicationWindow {
                             }
                             StudioButton {
                                 text: "Clear"
+                                iconName: "close_model"
                                 variant: "ghost"
                                 pill: true
                                 implicitHeight: 26
@@ -532,6 +547,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "intensity"; size: 12; color: Theme.textMuted }
                             Text { text: "Intensity"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
                             Text { text: viewer.envIntensity.toFixed(2) + "×"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
                         }
@@ -544,6 +560,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "rotate"; size: 12; color: Theme.textMuted }
                             Text { text: "Rotation"; color: Theme.textMuted; font.pixelSize: Theme.sizeSmall; Layout.fillWidth: true }
                             Text { text: Math.round(viewer.envRotation) + "°"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.sizeSmall }
                         }
@@ -557,6 +574,7 @@ ApplicationWindow {
                         StudioButton {
                             Layout.fillWidth: true
                             text: viewer.showSkybox ? "Skybox Backdrop: On" : "Skybox Backdrop: Off"
+                            iconName: "hdr"
                             variant: viewer.showSkybox ? "surface" : "ghost"
                             checked: viewer.showSkybox
                             enabled: viewer.hasEnvironment
@@ -583,17 +601,23 @@ ApplicationWindow {
 
                     contentItem: ColumnLayout {
                         spacing: 8
-                        Text {
-                            text: "CAPTURE VIEWPORT"
-                            color: Theme.textMuted
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.sizeMicro
-                            font.weight: Font.Bold
-                            font.letterSpacing: 1.1
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            StudioIcon { name: "capture"; size: 12; color: Theme.textMuted }
+                            Text {
+                                text: "CAPTURE VIEWPORT"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeMicro
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.1
+                            }
                         }
                         StudioButton {
                             Layout.fillWidth: true
                             text: window.captureTransparentBg ? "Transparent BG: On" : "Transparent BG: Off"
+                            iconName: "alpha"
                             variant: window.captureTransparentBg ? "surface" : "ghost"
                             checked: window.captureTransparentBg
                             pill: true
@@ -657,6 +681,7 @@ ApplicationWindow {
                         spacing: 6
                         RowLayout {
                             Layout.fillWidth: true
+                            StudioIcon { name: "parts"; size: 12; color: Theme.textMuted; Layout.rightMargin: 6 }
                             Text {
                                 text: "SCENE PARTS"
                                 color: Theme.textMuted
@@ -668,6 +693,7 @@ ApplicationWindow {
                             }
                             StudioButton {
                                 text: "Show All"
+                                iconName: "eye"
                                 variant: "surface"
                                 pill: true
                                 implicitHeight: 22
