@@ -23,6 +23,10 @@ qt_add_qml_module(PrismView
         qml/EmptyStateOverlay.qml
         qml/ToastBanner.qml
         qml/Main.qml
+        qml/components/GlassPanel.qml
+        qml/components/SpringButton.qml
+        qml/components/EdgeHandle.qml
+        qml/components/EdgeDrawer.qml
 )
 
 # Runtime window/taskbar icon (QIcon ":/icons/prismview.ico" and ":/icons/prismview_256.png").

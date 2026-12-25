@@ -37,6 +37,7 @@
 - `app/qml/Main.qml` — Frameless custom-chrome shell with HUD pill, Turntable / Lighting+HDR / Capture / Parts popovers, `OrientationGizmo`, loading card, status chip, shortcuts, and drag-and-drop.
 - `app/qml/CustomTitleBar.qml`, `FloatingPanel.qml`, `StudioButton.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `InspectorDrawer.qml`, `AnimationDock.qml`, `OrientationGizmo.qml`, `EmptyStateOverlay.qml`, `ToastBanner.qml` — Bespoke studio UI components.
 - `app/qml/StudioIcon.qml` — Reusable 24x24 stroke icon (`name`, `size`, `color`) rendered via `QtQuick.Shapes`.
+- `app/qml/components/EdgeDrawer.qml` — Left-edge glass drawer driven by `EdgeHandle` (`beginDrag`/`dragBy`/`endDrag`), SpringAnimation snap; Main.qml wires it to `ViewerController` model facts. Components subfolder is imported with `import "components"`.
 
 ## `third_party/` & `tests/`
 

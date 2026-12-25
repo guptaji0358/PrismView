@@ -77,6 +77,11 @@ def _validate_theme(theme_id: str, theme: dict, required_keys: dict[str, set[str
         _validate_qml_name(f"{theme_id}.motion", k)
         validated_motion[k] = int(v)
 
+    validated_spring = {}
+    for k, v in theme["spring"].items():
+        _validate_qml_name(f"{theme_id}.spring", k)
+        validated_spring[k] = float(v)
+
     for k, v in theme["viewport"].items():
         _validate_hex(f"{theme_id}.viewport.{k}", v, allow_alpha=False)
 
@@ -93,6 +98,7 @@ def _validate_theme(theme_id: str, theme: dict, required_keys: dict[str, set[str
         "metrics": validated_metrics,
         "typography": validated_typo,
         "motion": validated_motion,
+        "spring": validated_spring,
         "viewport": theme["viewport"],
     }
 
@@ -149,6 +155,12 @@ def generate_qml(themes: dict[str, dict], default_id: str) -> str:
         for moi, (k, v) in enumerate(mo_items):
             moc = "," if moi + 1 < len(mo_items) else ""
             lines.append(f"                {k}: {int(v)}{moc}")
+        lines.append("            },")
+        lines.append("            spring: {")
+        sp_items = list(tdata["spring"].items())
+        for spi, (k, v) in enumerate(sp_items):
+            spc = "," if spi + 1 < len(sp_items) else ""
+            lines.append(f"                {k}: {float(v)!r}{spc}")
         lines.append("            }")
         lines.append(f"        }}{comma}")
 
@@ -181,6 +193,17 @@ def generate_qml(themes: dict[str, dict], default_id: str) -> str:
     lines.append("    // Motion (ms)")
     for k in default_theme["motion"].keys():
         lines.append(f"    readonly property int {k}: _active.motion.{k}")
+
+    lines.append("")
+    lines.append("    // Spring physics (SpringAnimation spring / damping / mass)")
+    for k in default_theme["spring"].keys():
+        lines.append(f"    readonly property real spring{k[0].upper()}{k[1:]}: _active.spring.{k}")
+
+    lines.append("")
+    lines.append("    // Easing curves (static, not themed)")
+    lines.append("    readonly property int easeOutExpo: Easing.OutExpo")
+    lines.append("    readonly property int easeOutBack: Easing.OutBack")
+    lines.append("    readonly property int easeOutCubic: Easing.OutCubic")
 
     lines.append("}")
     lines.append("")
@@ -265,7 +288,7 @@ def main() -> int:
         default_validated = _validate_theme(DEFAULT_THEME_ID, raw_default)
         required_keys = {
             section: set(default_validated[section].keys())
-            for section in ("colors", "metrics", "typography", "motion", "viewport")
+            for section in ("colors", "metrics", "typography", "motion", "spring", "viewport")
         }
         themes = {DEFAULT_THEME_ID: default_validated}
         for path in sorted(THEMES_DIR.glob("*.json")):

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import PrismView 1.0
+import "components"
 
 ApplicationWindow {
     id: window
@@ -721,6 +722,90 @@ ApplicationWindow {
                             }
                         }
                     }
+                }
+
+                // Left edge-gesture drawer: model facts from ViewerController.
+                // Drag the left edge strip inward to open, the drawer's own edge to close.
+                EdgeDrawer {
+                    id: infoDrawer
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.topMargin: 64
+                    anchors.bottomMargin: Theme.edgeMargin
+                    drawerWidth: 260
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Theme.spacingLg
+                        spacing: Theme.spacingSm
+
+                        // Inline row: muted label, mono value.
+                        component InfoRow: RowLayout {
+                            property string label: ""
+                            property string value: ""
+                            Layout.fillWidth: true
+                            spacing: Theme.spacingSm
+                            Text {
+                                text: parent.label
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeSmall
+                                Layout.preferredWidth: 84
+                            }
+                            Text {
+                                text: parent.value
+                                color: Theme.text
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.sizeSmall
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "MODEL"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sizeMicro
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.2
+                                Layout.fillWidth: true
+                            }
+                            SpringButton {
+                                text: "Hide"
+                                fontSize: Theme.sizeSmall
+                                implicitHeight: 26
+                                onClicked: infoDrawer.open = false
+                            }
+                        }
+
+                        InfoRow { label: "Name"; value: viewer.hasModel ? viewer.modelName : "No model loaded" }
+                        InfoRow { label: "Format"; value: viewer.formatLabel }
+                        InfoRow { label: "File size"; value: viewer.fileSizeFormatted }
+                        InfoRow { label: "Vertices"; value: String(viewer.vertexCount) }
+                        InfoRow { label: "Triangles"; value: String(viewer.triangleCount) }
+                        InfoRow { label: "Meshes"; value: String(viewer.meshCount) }
+                        InfoRow { label: "Materials"; value: String(viewer.materialCount) }
+                        InfoRow { label: "Textures"; value: String(viewer.textureCount) }
+                        InfoRow { label: "Dimensions"; value: viewer.dimensionsText }
+                        InfoRow { label: "Animations"; value: String(viewer.animationNames.length) }
+
+                        Item { Layout.fillHeight: true }
+                    }
+                }
+
+                // Left edge strip: drag inward to open the info drawer.
+                EdgeHandle {
+                    side: "left"
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.topMargin: 64
+                    anchors.bottom: parent.bottom
+                    onDragStarted: infoDrawer.beginDrag()
+                    onDragged: (d) => infoDrawer.dragBy(d)
+                    onDragFinished: infoDrawer.endDrag()
                 }
 
                 // Floating Right Inspector Drawer
