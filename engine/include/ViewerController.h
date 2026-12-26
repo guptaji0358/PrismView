@@ -66,6 +66,7 @@ class ViewerController : public QObject {
     Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewSettingsChanged)
     Q_PROPERTY(bool inspectorOpen READ inspectorOpen WRITE setInspectorOpen NOTIFY uiSettingsChanged)
     Q_PROPERTY(QString activeTheme READ activeTheme WRITE setActiveTheme NOTIFY uiSettingsChanged)
+    Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY uiSettingsChanged)
     // Per-part visibility (mesh-bearing nodes): [{index, name, hidden}]
     Q_PROPERTY(QVariantList nodeVisibility READ nodeVisibility NOTIFY viewSettingsChanged)
 
@@ -100,6 +101,7 @@ public:
         bool inspectorOpen = true;
         int unitSystem = 0; // 0 = m, 1 = cm, 2 = mm
         QString activeTheme = QStringLiteral("prism_dark");
+        double fontScale = 1.0;
     };
 
     explicit ViewerController(QObject* parent = nullptr);
@@ -231,6 +233,8 @@ public:
     void setInspectorOpen(bool open);
     QString activeTheme() const { return m_activeTheme; }
     void setActiveTheme(const QString& themeId);
+    double fontScale() const { return m_fontScale; }
+    void setFontScale(double scale);
 
     bool turntableEnabled() const { return m_turntableEnabled; }
     void setTurntableEnabled(bool enabled);
@@ -328,6 +332,7 @@ private:
     bool m_showAxes = true;
     bool m_inspectorOpen = true;
     QString m_activeTheme = QStringLiteral("prism_dark");
+    double m_fontScale = 1.0;
     std::vector<bool> m_hiddenNodes; // indexed by node; cleared on every model change
     std::vector<std::vector<float>> m_morphOverrides; // NaN = use default/animation
 

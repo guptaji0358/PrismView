@@ -104,6 +104,7 @@ ViewerController::SettingsData ViewerController::loadSettings(QSettings& setting
     data.unitSystem = std::clamp(settings.value(QStringLiteral("view/unitSystem"), 0).toInt(), 0, 2);
     const QString theme = settings.value(QStringLiteral("ui/activeTheme"), QStringLiteral("prism_dark")).toString().trimmed();
     data.activeTheme = theme.isEmpty() ? QStringLiteral("prism_dark") : theme;
+    data.fontScale = std::clamp(settings.value(QStringLiteral("ui/fontScale"), 1.0).toDouble(), 0.8, 1.5);
     return data;
 }
 
@@ -115,6 +116,7 @@ void ViewerController::saveSettings(QSettings& settings, const SettingsData& dat
     settings.setValue(QStringLiteral("ui/inspectorOpen"), data.inspectorOpen);
     settings.setValue(QStringLiteral("view/unitSystem"), std::clamp(data.unitSystem, 0, 2));
     settings.setValue(QStringLiteral("ui/activeTheme"), data.activeTheme.trimmed().isEmpty() ? QStringLiteral("prism_dark") : data.activeTheme);
+    settings.setValue(QStringLiteral("ui/fontScale"), std::clamp(data.fontScale, 0.8, 1.5));
     settings.sync();
 }
 
@@ -198,6 +200,7 @@ void ViewerController::restorePersistedSettings() {
     m_inspectorOpen = data.inspectorOpen;
     m_unitSystem = data.unitSystem;
     m_activeTheme = data.activeTheme;
+    m_fontScale = data.fontScale;
 
     pv::CoreBridge::clearRecentFiles();
     for (auto it = data.recentFiles.crbegin(); it != data.recentFiles.crend(); ++it) {
@@ -215,6 +218,7 @@ void ViewerController::persistCurrentSettings() const {
     data.inspectorOpen = m_inspectorOpen;
     data.unitSystem = m_unitSystem;
     data.activeTheme = m_activeTheme;
+    data.fontScale = m_fontScale;
     saveSettings(settings, data);
 }
 
@@ -963,6 +967,14 @@ void ViewerController::setActiveTheme(const QString& themeId) {
     const QString cleaned = themeId.trimmed();
     if (cleaned.isEmpty() || m_activeTheme == cleaned) return;
     m_activeTheme = cleaned;
+    persistCurrentSettings();
+    emit uiSettingsChanged();
+}
+
+void ViewerController::setFontScale(double scale) {
+    const double clamped = std::clamp(scale, 0.8, 1.5);
+    if (qFuzzyCompare(m_fontScale, clamped)) return;
+    m_fontScale = clamped;
     persistCurrentSettings();
     emit uiSettingsChanged();
 }
