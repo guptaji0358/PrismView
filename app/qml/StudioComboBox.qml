@@ -80,7 +80,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: combo.open ? "\u25B4" : "\u25BE"
         color: Theme.textMuted
-        font.pixelSize: 9
+        font.pixelSize: Math.round(9 * Theme.fontScale)
     }
 
     MouseArea {

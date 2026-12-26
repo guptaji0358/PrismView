@@ -67,12 +67,12 @@ QtObject {
             typography: {
                 fontFamily: "Segoe UI",
                 fontMono: "Consolas",
-                sizeTitle: 13,
-                sizeBody: 12,
-                sizeSmall: 11,
-                sizeMicro: 10,
-                sizeHeading: 18,
-                sizeDisplay: 24
+                sizeTitle: 15,
+                sizeBody: 14,
+                sizeSmall: 13,
+                sizeMicro: 12,
+                sizeHeading: 20,
+                sizeDisplay: 26
             },
             motion: {
                 fastMs: 120,
@@ -143,12 +143,12 @@ QtObject {
             typography: {
                 fontFamily: "Segoe UI",
                 fontMono: "Consolas",
-                sizeTitle: 13,
-                sizeBody: 12,
-                sizeSmall: 11,
-                sizeMicro: 10,
-                sizeHeading: 18,
-                sizeDisplay: 24
+                sizeTitle: 15,
+                sizeBody: 14,
+                sizeSmall: 13,
+                sizeMicro: 12,
+                sizeHeading: 20,
+                sizeDisplay: 26
             },
             motion: {
                 fastMs: 120,
@@ -219,12 +219,12 @@ QtObject {
             typography: {
                 fontFamily: "Segoe UI",
                 fontMono: "Consolas",
-                sizeTitle: 13,
-                sizeBody: 12,
-                sizeSmall: 11,
-                sizeMicro: 10,
-                sizeHeading: 18,
-                sizeDisplay: 24
+                sizeTitle: 15,
+                sizeBody: 14,
+                sizeSmall: 13,
+                sizeMicro: 12,
+                sizeHeading: 20,
+                sizeDisplay: 26
             },
             motion: {
                 fastMs: 120,
@@ -296,14 +296,16 @@ QtObject {
     readonly property int spacingXxl: _active.metrics.spacingXxl
 
     // Typography
+    // User font scale (set from ViewerController.fontScale in Main.qml)
+    property real fontScale: 1.0
     readonly property string fontFamily: _active.typography.fontFamily
     readonly property string fontMono: _active.typography.fontMono
-    readonly property int sizeTitle: _active.typography.sizeTitle
-    readonly property int sizeBody: _active.typography.sizeBody
-    readonly property int sizeSmall: _active.typography.sizeSmall
-    readonly property int sizeMicro: _active.typography.sizeMicro
-    readonly property int sizeHeading: _active.typography.sizeHeading
-    readonly property int sizeDisplay: _active.typography.sizeDisplay
+    readonly property int sizeTitle: Math.round(_active.typography.sizeTitle * fontScale)
+    readonly property int sizeBody: Math.round(_active.typography.sizeBody * fontScale)
+    readonly property int sizeSmall: Math.round(_active.typography.sizeSmall * fontScale)
+    readonly property int sizeMicro: Math.round(_active.typography.sizeMicro * fontScale)
+    readonly property int sizeHeading: Math.round(_active.typography.sizeHeading * fontScale)
+    readonly property int sizeDisplay: Math.round(_active.typography.sizeDisplay * fontScale)
 
     // Motion (ms)
     readonly property int fastMs: _active.motion.fastMs
