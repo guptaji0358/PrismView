@@ -8,6 +8,7 @@ PrismView uses a strictly layered, modular architecture separating safe systems 
 ┌──────────────────────────────────────────────────────────┐
 │  Application Layer (Qt 6 / QML — app/)                   │
 │  Main.qml: Toolbar, ViewportHost, Inspector, AnimBar     │
+│  Dropdown lists: ComboState + comboOverlay (top layer)   │
 └───────────────────────────┬──────────────────────────────┘
                             │ Q_PROPERTY / Q_INVOKABLE
 ┌───────────────────────────▼──────────────────────────────┐
