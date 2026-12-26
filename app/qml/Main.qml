@@ -307,7 +307,8 @@ Window {
                             onClicked: window.sheet = window.sheet === "parts" ? "" : "parts"
                         }
                         StudioComboBox {
-                            implicitWidth: Math.round(104 * Theme.fontScale)
+                            // Wide enough for "LIGHT STUDIO" without eliding.
+                            implicitWidth: Math.round(140 * Theme.fontScale)
                             implicitHeight: Math.round(26 * Theme.fontScale)
                             iconName: "background"
                             model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]
