@@ -7,13 +7,15 @@ Rectangle {
     signal openRequested()
 
     width: 390
-    height: 262
+    // Grows with the text size: content height plus top/bottom insets and the button row.
+    height: Math.max(262, stack.implicitHeight + 110)
     radius: Theme.radiusPanel
     color: dragActive ? Theme.scrimActive : Theme.overlayScrim
     border.color: dragActive ? Theme.accent : Theme.borderStrong
     border.width: dragActive ? 2 : 1
 
     Column {
+        id: stack
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 28

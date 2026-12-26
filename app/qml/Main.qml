@@ -182,26 +182,29 @@ Window {
             }
 
             // Bento toolbar: two islands top-left.
-            Item {
+            // Flow wraps the two islands onto a second line when the
+            // viewport is too narrow (or the inspector covers the right side),
+            // so larger text sizes never push controls off-screen.
+            Flow {
                 id: hud
                 x: Theme.edgeMargin
                 y: Theme.edgeMargin
-                width: hudA.width + hudB.width + 8
-                height: 34
+                spacing: 8
+                width: Math.max(160, Math.min(hudA.width + hudB.width + spacing,
+                        viewportHost.width - Theme.edgeMargin * 2
+                        - (viewer.inspectorOpen ? Theme.inspectorWidth + Theme.edgeMargin : 0)))
 
                 FloatingPanel {
                     id: hudA
-                    x: 0
-                    y: 0
                     width: viewRow.implicitWidth + 16
-                    height: 34
+                    height: Math.max(34, viewRow.implicitHeight + 12)
                     radius: Theme.radiusControl + 4
                     Row {
                         id: viewRow
                         anchors.centerIn: parent
                         spacing: 4
                         StudioComboBox {
-                            implicitWidth: 112
+                            implicitWidth: Math.round(112 * Theme.fontScale)
                             implicitHeight: 26
                             iconName: "shading"
                             model: ["Material PBR", "Solid Clay", "Wireframe"]
@@ -227,7 +230,7 @@ Window {
                             onClicked: viewer.orthographic = !viewer.orthographic
                         }
                         StudioComboBox {
-                            implicitWidth: 88
+                            implicitWidth: Math.round(88 * Theme.fontScale)
                             implicitHeight: 26
                             iconName: "camera"
                             model: ["Iso", "Front", "Back", "Left", "Right", "Top", "Bottom"]
@@ -254,10 +257,8 @@ Window {
 
                 FloatingPanel {
                     id: hudB
-                    x: hudA.width + 8
-                    y: 0
                     width: toolRow.implicitWidth + 16
-                    height: 34
+                    height: Math.max(34, toolRow.implicitHeight + 12)
                     radius: Theme.radiusControl + 4
                     Row {
                         id: toolRow
@@ -305,7 +306,7 @@ Window {
                             onClicked: window.sheet = window.sheet === "parts" ? "" : "parts"
                         }
                         StudioComboBox {
-                            implicitWidth: 104
+                            implicitWidth: Math.round(104 * Theme.fontScale)
                             implicitHeight: 26
                             iconName: "background"
                             model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]
@@ -456,28 +457,36 @@ Window {
                     height: Math.min(360, partsCol.implicitHeight + 24)
                     visible: window.sheet === "parts"
 
-                    Column {
-                        id: partsCol
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
+                    // Scrolls when a model has more parts than fit in 360 px.
+                    Flickable {
+                        anchors.fill: parent
                         anchors.margins: 12
-                        spacing: 6
-                        StudioButton {
-                            text: "Show all"
-                            iconName: "eye"
-                            variant: "surface"
-                            onClicked: viewer.showAllNodes()
-                        }
-                        Repeater {
-                            model: viewer.nodeVisibility
-                            delegate: StudioButton {
-                                required property var modelData
+                        contentWidth: width
+                        contentHeight: partsCol.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        Column {
+                            id: partsCol
+                            width: parent.width
+                            spacing: 6
+                            StudioButton {
                                 width: partsCol.width
-                                text: modelData.name
-                                iconName: modelData.hidden ? "eye_off" : "eye"
-                                checked: !modelData.hidden
-                                onClicked: viewer.setNodeHidden(modelData.index, !modelData.hidden)
+                                text: "Show all"
+                                iconName: "eye"
+                                variant: "surface"
+                                onClicked: viewer.showAllNodes()
+                            }
+                            Repeater {
+                                model: viewer.nodeVisibility
+                                delegate: StudioButton {
+                                    required property var modelData
+                                    width: partsCol.width
+                                    text: modelData.name
+                                    iconName: modelData.hidden ? "eye_off" : "eye"
+                                    checked: !modelData.hidden
+                                    onClicked: viewer.setNodeHidden(modelData.index, !modelData.hidden)
+                                }
                             }
                         }
                     }
@@ -537,7 +546,7 @@ Window {
                         Row {
                             spacing: 6
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "hdr"; size: 12; color: Theme.textMuted }
-                            Text { text: "HDR " + viewer.environmentName.toUpperCase(); color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; elide: Text.ElideMiddle; width: parent.parent.width - 24; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: "HDR " + viewer.environmentName.toUpperCase(); color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; elide: Text.ElideMiddle; width: lightCol.width - 18; anchors.verticalCenter: parent.verticalCenter }
                         }
                         StudioButton { width: parent.width; text: "Load .hdr…"; iconName: "open"; variant: "surface"; onClicked: { window.sheet = ""; openHdrDialog.open() } }
                         StudioButton { width: parent.width; text: "Clear HDR"; iconName: "close_model"; enabled: viewer.hasEnvironment; onClicked: viewer.clearEnvironmentHdr() }
@@ -581,8 +590,9 @@ Window {
                                 font.letterSpacing: 1.2
                             }
                         }
-                        Row {
+                        Flow {
                             visible: window.sheet === "settings"
+                            width: parent.width
                             spacing: 4
                             Repeater {
                                 model: [
