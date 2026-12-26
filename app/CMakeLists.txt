@@ -5,12 +5,16 @@ qt_add_executable(PrismView
 set_source_files_properties(qml/Theme.qml PROPERTIES
     QT_QML_SINGLETON_TYPE TRUE
 )
+set_source_files_properties(qml/ComboState.qml PROPERTIES
+    QT_QML_SINGLETON_TYPE TRUE
+)
 
 qt_add_qml_module(PrismView
     URI PrismViewApp
     VERSION 1.0
     QML_FILES
         qml/Theme.qml
+        qml/ComboState.qml
         qml/FloatingPanel.qml
         qml/StudioButton.qml
         qml/StudioComboBox.qml

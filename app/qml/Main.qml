@@ -632,5 +632,27 @@ Window {
                     }
                 }
         }
+
+        // Window-level overlay for open dropdown lists. Declared last so it
+        // sits above the HUD and every panel. Its MouseArea only receives
+        // presses that no open list handles, so it acts as outside-click
+        // dismissal for every StudioComboBox.
+        Item {
+            id: comboOverlay
+            anchors.fill: parent
+            z: 100
+            Component.onCompleted: ComboState.overlay = comboOverlay
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: ComboState.activeCombo !== null
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                onPressed: (mouse) => {
+                    if (ComboState.activeCombo)
+                        ComboState.activeCombo.open = false
+                    mouse.accepted = true
+                }
+            }
+        }
     }
 }

@@ -9,6 +9,10 @@ Item {
     property var itemIcons: []
     property string iconName: ""
     property bool open: false
+    // Window-level overlay (Main.qml comboOverlay). While open, the list is
+    // reparented there so its rows sit above the HUD and every other panel.
+    readonly property Item overlay: ComboState.overlay
+    property point listPos: Qt.point(0, 0)
     readonly property string currentText: (model && currentIndex >= 0 && currentIndex < model.length) ? String(model[currentIndex]) : ""
 
     signal activated(int index)
@@ -17,6 +21,25 @@ Item {
     implicitHeight: 26
     opacity: enabled ? 1 : 0.35
     z: open ? 50 : 0
+
+    function placeList() {
+        if (!overlay) return
+        const p = combo.mapToItem(overlay, 0, combo.height + 4)
+        combo.listPos = Qt.point(p.x, p.y)
+    }
+
+    onOpenChanged: {
+        if (open) {
+            if (overlay) {
+                if (ComboState.activeCombo && ComboState.activeCombo !== combo)
+                    ComboState.activeCombo.open = false
+                ComboState.activeCombo = combo
+            }
+            placeList()
+        } else if (ComboState.activeCombo === combo) {
+            ComboState.activeCombo = null
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -69,18 +92,24 @@ Item {
         onClicked: combo.open = !combo.open
     }
 
-    // Inline list: drops below the head; the root scrim closes it.
+    // Inline list: drops below the head. Reparented to the overlay while open.
     Rectangle {
         id: list
+        parent: combo.open && combo.overlay ? combo.overlay : combo
         visible: combo.open
-        x: 0
-        y: combo.height + 4
+        x: combo.open && combo.overlay ? combo.listPos.x : 0
+        y: combo.open && combo.overlay ? combo.listPos.y : combo.height + 4
         width: Math.max(combo.width, 160)
         height: rows.implicitHeight + 8
         radius: Theme.radiusControl
         color: Theme.surface
         border.color: Theme.borderStrong
         border.width: 1
+
+        // Swallows presses on the list body so they do not close it.
+        MouseArea {
+            anchors.fill: parent
+        }
 
         Column {
             id: rows
