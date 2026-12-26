@@ -25,7 +25,7 @@ Item {
         property string value: ""
         property string iconName: ""
         width: parent ? parent.width : 0
-        height: 18
+        height: Math.round(18 * Theme.fontScale)
         StudioIcon {
             visible: parent.iconName.length > 0
             anchors.left: parent.left
@@ -122,7 +122,7 @@ Item {
                 }
                 StudioComboBox {
                     width: drawer.width - 32 - 130 - 6
-                    implicitHeight: 26
+                    implicitHeight: Math.round(26 * Theme.fontScale)
                     model: ["Meters", "Centimeters", "Millimeters"]
                     iconName: "size"
                     currentIndex: viewer.unitSystem
@@ -131,7 +131,7 @@ Item {
             }
             StudioComboBox {
                 width: parent.width
-                implicitHeight: 26
+                implicitHeight: Math.round(26 * Theme.fontScale)
                 iconName: "shading"
                 itemIcons: ["shading", "axes", "rough", "metal", "grid"]
                 model: ["Standard Shading", "Normals", "Roughness", "Metallic", "UV Checker"]

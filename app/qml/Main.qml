@@ -205,7 +205,7 @@ Window {
                         spacing: 4
                         StudioComboBox {
                             implicitWidth: Math.round(112 * Theme.fontScale)
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             iconName: "shading"
                             model: ["Material PBR", "Solid Clay", "Wireframe"]
                             itemIcons: ["shading", "cube", "wireframe"]
@@ -215,7 +215,7 @@ Window {
                         StudioButton {
                             text: "Wire"
                             iconName: "wireframe"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             enabled: viewer.shadingMode !== 2
                             checked: viewer.wireframeOverlay
                             tip: "Overlay wireframe edges on PBR / Solid shading"
@@ -224,14 +224,14 @@ Window {
                         StudioButton {
                             text: viewer.orthographic ? "Ortho" : "Persp"
                             iconName: viewer.orthographic ? "ortho" : "persp"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: viewer.orthographic
                             tip: "Toggle Perspective / Orthographic camera"
                             onClicked: viewer.orthographic = !viewer.orthographic
                         }
                         StudioComboBox {
                             implicitWidth: Math.round(88 * Theme.fontScale)
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             iconName: "camera"
                             model: ["Iso", "Front", "Back", "Left", "Right", "Top", "Bottom"]
                             itemIcons: ["cube", "view_front", "view_back", "view_left", "view_right", "view_top", "view_bottom"]
@@ -241,14 +241,14 @@ Window {
                         StudioButton {
                             text: "Fit"
                             iconName: "fit"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             tip: "Fit model in viewport (F)"
                             onClicked: viewer.fitModel(viewport.width, viewport.height)
                         }
                         StudioButton {
                             text: "Reset"
                             iconName: "reset"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             tip: "Reset camera (R)"
                             onClicked: viewer.resetCamera()
                         }
@@ -267,7 +267,7 @@ Window {
                         StudioButton {
                             text: "Spin"
                             iconName: "turntable"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: viewer.turntableEnabled || window.sheet === "spin"
                             tip: "Turntable auto-rotate (pauses while dragging)"
                             onClicked: window.sheet = window.sheet === "spin" ? "" : "spin"
@@ -275,7 +275,7 @@ Window {
                         StudioButton {
                             text: "Light"
                             iconName: "sun"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: window.sheet === "light" || viewer.hasEnvironment
                             tip: "Lighting rig, exposure, ground shadow & HDR environment"
                             onClicked: window.sheet = window.sheet === "light" ? "" : "light"
@@ -283,7 +283,7 @@ Window {
                         StudioButton {
                             text: "Grid"
                             iconName: "grid"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: viewer.showGrid
                             tip: "Toggle ground grid (G)"
                             onClicked: viewer.showGrid = !viewer.showGrid
@@ -291,7 +291,7 @@ Window {
                         StudioButton {
                             text: "Axes"
                             iconName: "axes"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: viewer.showAxes
                             tip: "Toggle XYZ axes"
                             onClicked: viewer.showAxes = !viewer.showAxes
@@ -299,7 +299,7 @@ Window {
                         StudioButton {
                             text: "Parts"
                             iconName: "parts"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             enabled: viewer.hasModel && viewer.nodeVisibility.length > 0
                             checked: window.sheet === "parts"
                             tip: "Show / hide individual scene parts (view-only)"
@@ -307,7 +307,7 @@ Window {
                         }
                         StudioComboBox {
                             implicitWidth: Math.round(104 * Theme.fontScale)
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             iconName: "background"
                             model: ["Dark Studio", "Slate", "Midnight", "Light Studio"]
                             itemIcons: ["moon", "swatch", "stars", "sun"]
@@ -316,14 +316,14 @@ Window {
                         }
                         StudioButton {
                             text: "Settings"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: window.sheet === "settings"
                             tip: "Settings: text size"
                             onClicked: window.sheet = window.sheet === "settings" ? "" : "settings"
                         }
                         StudioButton {
                             iconName: "snapshot"
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: window.sheet === "capture"
                             tip: "Capture viewport screenshot (PNG / clipboard)"
                             onClicked: window.sheet = window.sheet === "capture" ? "" : "capture"
@@ -339,7 +339,7 @@ Window {
                     anchors.bottom: parent.bottom
                     anchors.topMargin: Theme.titleBarHeight + Theme.edgeMargin
                     anchors.bottomMargin: Theme.edgeMargin
-                    drawerWidth: 260
+                    drawerWidth: Math.round(260 * Theme.fontScale)
 
                     Column {
                         anchors.fill: parent
@@ -371,7 +371,7 @@ Window {
                                 width: parent ? parent.width : 0
                                 spacing: 8
                                 Text {
-                                    width: 84
+                                    width: Math.round(84 * Theme.fontScale)
                                     text: modelData[0].toUpperCase()
                                     color: Theme.textMuted
                                     font.family: Theme.fontMono
@@ -380,7 +380,7 @@ Window {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
-                                    width: parent.width - 92
+                                    width: parent.width - Math.round(84 * Theme.fontScale) - 8
                                     text: modelData[1]
                                     color: Theme.text
                                     elide: Text.ElideRight
@@ -453,7 +453,7 @@ Window {
                     anchors.left: parent.left
                     anchors.topMargin: 8
                     anchors.leftMargin: Theme.edgeMargin + 40
-                    width: 280
+                    width: Math.round(280 * Theme.fontScale)
                     height: Math.min(360, partsCol.implicitHeight + 24)
                     visible: window.sheet === "parts"
 
@@ -498,7 +498,7 @@ Window {
                     anchors.left: parent.left
                     anchors.topMargin: 8
                     anchors.leftMargin: Theme.edgeMargin + 80
-                    width: 280
+                    width: Math.round(280 * Theme.fontScale)
                     height: lightCol.implicitHeight + 24
                     visible: window.sheet === "light"
 
@@ -511,7 +511,7 @@ Window {
                         spacing: 8
                         StudioComboBox {
                             width: parent.width
-                            implicitHeight: 26
+                            implicitHeight: Math.round(26 * Theme.fontScale)
                             iconName: "sun"
                             itemIcons: ["sun", "stars", "spot"]
                             model: ["Neutral Studio", "Dramatic Rim", "Hard Key"]
@@ -566,7 +566,7 @@ Window {
                     anchors.left: parent.left
                     anchors.topMargin: 8
                     anchors.leftMargin: Theme.edgeMargin
-                    width: 260
+                    width: Math.round(260 * Theme.fontScale)
                     height: sheetCol.implicitHeight + 24
                     visible: window.sheet === "spin" || window.sheet === "capture" || window.sheet === "settings"
 
@@ -602,7 +602,7 @@ Window {
                                 ]
                                 StudioButton {
                                     required property var modelData
-                                    implicitHeight: 26
+                                    implicitHeight: Math.round(26 * Theme.fontScale)
                                     text: modelData.label
                                     checked: Math.abs(viewer.fontScale - modelData.scale) < 0.01
                                     tip: "Set text size to " + modelData.label.toLowerCase()
