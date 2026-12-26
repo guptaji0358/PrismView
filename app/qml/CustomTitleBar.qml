@@ -59,7 +59,7 @@ Rectangle {
             font.pixelSize: Theme.sizeMicro
             font.letterSpacing: 1.2
             elide: Text.ElideMiddle
-            width: Math.min(implicitWidth, bar.width * 0.35)
+            width: Math.min(implicitWidth, bar.width * 0.6)
         }
     }
 

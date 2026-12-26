@@ -204,7 +204,8 @@ Window {
                         anchors.centerIn: parent
                         spacing: 4
                         StudioComboBox {
-                            implicitWidth: Math.round(112 * Theme.fontScale)
+                            // Wide enough for "MATERIAL PBR" without eliding.
+                            implicitWidth: Math.round(150 * Theme.fontScale)
                             implicitHeight: Math.round(26 * Theme.fontScale)
                             iconName: "shading"
                             model: ["Material PBR", "Solid Clay", "Wireframe"]
@@ -383,7 +384,7 @@ Window {
                                     width: parent.width - Math.round(84 * Theme.fontScale) - 8
                                     text: modelData[1]
                                     color: Theme.text
-                                    elide: Text.ElideRight
+                                    wrapMode: Text.WrapAnywhere
                                     font.family: Theme.fontMono
                                     font.pixelSize: Theme.sizeSmall
                                     anchors.verticalCenter: parent.verticalCenter
@@ -546,7 +547,7 @@ Window {
                         Row {
                             spacing: 6
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "hdr"; size: 12; color: Theme.textMuted }
-                            Text { text: "HDR " + viewer.environmentName.toUpperCase(); color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; elide: Text.ElideMiddle; width: lightCol.width - 18; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: "HDR " + viewer.environmentName.toUpperCase(); color: viewer.hasEnvironment ? Theme.accentText : Theme.textDim; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; wrapMode: Text.WrapAnywhere; width: lightCol.width - 18; anchors.verticalCenter: parent.verticalCenter }
                         }
                         StudioButton { width: parent.width; text: "Load .hdr…"; iconName: "open"; variant: "surface"; onClicked: { window.sheet = ""; openHdrDialog.open() } }
                         StudioButton { width: parent.width; text: "Clear HDR"; iconName: "close_model"; enabled: viewer.hasEnvironment; onClicked: viewer.clearEnvironmentHdr() }

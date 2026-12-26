@@ -25,7 +25,8 @@ Item {
         property string value: ""
         property string iconName: ""
         width: parent ? parent.width : 0
-        height: Math.round(18 * Theme.fontScale)
+        // Grows to fit a wrapped value so long names are shown in full.
+        height: Math.max(Math.round(18 * Theme.fontScale), valueText.implicitHeight)
         StudioIcon {
             visible: parent.iconName.length > 0
             anchors.left: parent.left
@@ -45,13 +46,14 @@ Item {
             font.letterSpacing: 0.8
         }
         Text {
+            id: valueText
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width * 0.58
             horizontalAlignment: Text.AlignRight
             text: parent.value
             color: Theme.text
-            elide: Text.ElideLeft
+            wrapMode: Text.WrapAnywhere
             font.family: Theme.fontMono
             font.pixelSize: Theme.sizeSmall
         }
@@ -178,7 +180,7 @@ Item {
                     width: body.width
                     text: String(modelData)
                     color: Theme.textMuted
-                    elide: Text.ElideMiddle
+                    wrapMode: Text.WrapAnywhere
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.sizeSmall
                 }
