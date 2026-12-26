@@ -24,8 +24,6 @@ Item {
         property string label: ""
         property string value: ""
         property string iconName: ""
-        // Only long names (model name) wrap; other values stay on one line.
-        property bool wrapValue: false
         width: parent ? parent.width : 0
         height: Math.max(Math.round(18 * Theme.fontScale), valueText.implicitHeight)
         StudioIcon {
@@ -54,8 +52,8 @@ Item {
             horizontalAlignment: Text.AlignRight
             text: parent.value
             color: Theme.text
-            wrapMode: parent.wrapValue ? Text.WrapAnywhere : Text.NoWrap
-            elide: parent.wrapValue ? Text.ElideNone : Text.ElideLeft
+            // Stays on one line when it fits; wraps only when a value is too long.
+            wrapMode: Text.WrapAnywhere
             font.family: Theme.fontMono
             font.pixelSize: Theme.sizeSmall
         }
@@ -100,7 +98,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             Section { text: "MODEL" }
-            PropRow { label: "Name"; iconName: "tag"; value: viewer.hasModel ? viewer.modelName : "—"; wrapValue: true }
+            PropRow { label: "Name"; iconName: "tag"; value: viewer.hasModel ? viewer.modelName : "—" }
             PropRow { label: "Format"; iconName: "format"; value: viewer.formatLabel }
             PropRow { label: "File size"; iconName: "file"; value: viewer.fileSizeFormatted }
             PropRow { label: "Vertices"; iconName: "vertex"; value: viewer.vertexCount.toLocaleString() }
