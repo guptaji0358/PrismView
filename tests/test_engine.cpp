@@ -56,7 +56,6 @@ static void testCoreBridge() {
           "resolveRelativePath blocks parent directory traversal");
     CHECK(pv::CoreBridge::resolveRelativePath("C:/models", "C:/Windows/win.ini").empty(),
           "resolveRelativePath blocks absolute Windows path");
-    CHECK(pv::kMaxSkinJoints == 128, "kMaxSkinJoints expanded to 128");
 }
 
 static void testCameraAndMath() {
@@ -406,6 +405,138 @@ static void testGltfSkinAndEmissiveStrength() {
 
     CHECK(!model.materials.empty() && std::fabs(model.materials[0].emissiveFactor.x - 1.0f) < 1e-5f,
           "KHR_materials_emissive_strength scales emissive (0.5 * 2.0)");
+    // Skinned bounds must reflect joint transform (translation +2 along Y)
+    CHECK(std::fabs(model.bounds.min.y - 2.0f) < 1e-4f && std::fabs(model.bounds.max.y - 3.0f) < 1e-4f,
+          "Skinned mesh bounds incorporate joint transforms");
+}
+
+// Regression test: skins exceeding 128 joints (and crossing the 256-joint palette
+// texture row boundary) must load without warning and remain skinned.
+static void testLargeSkinPaletteAbove128Joints() {
+    std::cout << "Running testLargeSkinPaletteAbove128Joints...\n";
+    constexpr size_t kJointCount = 300;
+    constexpr size_t kVertCount = 6;
+
+    const float positions[kVertCount * 3] = {
+        0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f,
+    };
+    const uint16_t joints[kVertCount * 4] = {
+        129, 0,   0, 0,
+        255, 0,   0, 0,
+        256, 0,   0, 0,
+        299, 0,   0, 0,
+        129, 299, 0, 0,
+        0,   0,   0, 0,
+    };
+    const float weights[kVertCount * 4] = {
+        1.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.5f, 0.5f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f, 0.0f,
+    };
+
+    std::vector<pv::Mat4> ibms(kJointCount, pv::Mat4::identity());
+    ibms[299] = pv::Mat4::translation({-1.0f, -3.0f, 0.0f});
+
+    const size_t posBytes = sizeof(positions);
+    const size_t jntBytes = sizeof(joints);
+    const size_t wgtBytes = sizeof(weights);
+    const size_t ibmBytes = ibms.size() * sizeof(pv::Mat4);
+    const size_t posOff = 0;
+    const size_t jntOff = posOff + posBytes;
+    const size_t wgtOff = jntOff + jntBytes;
+    const size_t ibmOff = wgtOff + wgtBytes;
+    const size_t totalBytes = ibmOff + ibmBytes;
+
+    std::vector<char> bin(totalBytes, 0);
+    std::memcpy(bin.data() + posOff, positions, posBytes);
+    std::memcpy(bin.data() + jntOff, joints, jntBytes);
+    std::memcpy(bin.data() + wgtOff, weights, wgtBytes);
+    std::memcpy(bin.data() + ibmOff, ibms.data(), ibmBytes);
+    const std::string binStr(bin.begin(), bin.end());
+
+    std::string nodesJson = "{\"mesh\":0,\"skin\":0}";
+    std::string sceneNodesJson = "0";
+    std::string skinJointsJson;
+    for (size_t j = 0; j < kJointCount; ++j) {
+        const size_t nodeIdx = j + 1;
+        sceneNodesJson += "," + std::to_string(nodeIdx);
+        if (j > 0) skinJointsJson += ",";
+        skinJointsJson += std::to_string(nodeIdx);
+        if (j == 129) nodesJson += ",{\"translation\":[5,0,0]}";
+        else if (j == 255) nodesJson += ",{\"translation\":[0,7,0]}";
+        else if (j == 256) nodesJson += ",{\"translation\":[0,0,9]}";
+        else if (j == 299) nodesJson += ",{\"translation\":[11,13,0]}";
+        else nodesJson += ",{}";
+    }
+
+    const std::string json =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[" + sceneNodesJson + "]}],"
+        "\"nodes\":[" + nodesJson + "],"
+        "\"skins\":[{\"joints\":[" + skinJointsJson + "],\"inverseBindMatrices\":3}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1,\"WEIGHTS_0\":2},\"material\":0}]}],"
+        "\"materials\":[{\"name\":\"LargeSkinMat\"}],"
+        "\"accessors\":["
+        "{\"bufferView\":0,\"componentType\":5126,\"count\":6,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,0,0]},"
+        "{\"bufferView\":1,\"componentType\":5123,\"count\":6,\"type\":\"VEC4\"},"
+        "{\"bufferView\":2,\"componentType\":5126,\"count\":6,\"type\":\"VEC4\"},"
+        "{\"bufferView\":3,\"componentType\":5126,\"count\":" + std::to_string(kJointCount) + ",\"type\":\"MAT4\"}],"
+        "\"bufferViews\":["
+        "{\"buffer\":0,\"byteOffset\":" + std::to_string(posOff) + ",\"byteLength\":" + std::to_string(posBytes) + "},"
+        "{\"buffer\":0,\"byteOffset\":" + std::to_string(jntOff) + ",\"byteLength\":" + std::to_string(jntBytes) + "},"
+        "{\"buffer\":0,\"byteOffset\":" + std::to_string(wgtOff) + ",\"byteLength\":" + std::to_string(wgtBytes) + "},"
+        "{\"buffer\":0,\"byteOffset\":" + std::to_string(ibmOff) + ",\"byteLength\":" + std::to_string(ibmBytes) + "}],"
+        "\"buffers\":[{\"byteLength\":" + std::to_string(totalBytes) + "}]}";
+
+    const fs::path glbPath = makeTempFile("skin_300_joints.glb", makeGlbWithBin(json, binStr));
+    const pv::LoadResult res = pv::ModelLoader::loadFromFile(glbPath.u8string());
+    fs::remove(glbPath);
+    CHECK(res.ok && res.model != nullptr, "Synthetic 300-joint skinned GLB must load");
+    if (!res.ok || !res.model) return;
+
+    const auto& model = *res.model;
+    CHECK(model.warnings.empty(), "300-joint skin must not emit an unskinned warning");
+    CHECK(model.skins.size() == 1 && model.skins[0].joints.size() == kJointCount, "Skin retains all 300 joints");
+    CHECK(model.meshes.size() == 1 && model.meshes[0].skinIndex == 0, "Mesh remains bound to skin 0");
+    if (model.skins.empty() || model.meshes.empty()) return;
+
+    const auto& verts = model.meshes[0].vertices;
+    CHECK(verts.size() == kVertCount, "All 6 vertices loaded");
+    if (verts.size() == kVertCount) {
+        CHECK(verts[0].joints[0] == 129, "Joint index 129 preserved");
+        CHECK(verts[1].joints[0] == 255, "Joint index 255 preserved");
+        CHECK(verts[2].joints[0] == 256, "Joint index 256 preserved");
+        CHECK(verts[3].joints[0] == 299, "Joint index 299 preserved");
+        CHECK(verts[4].joints[0] == 129 && verts[4].joints[1] == 299, "Blended joint indices preserved");
+    }
+
+    const auto world = model.evaluateNodeWorldMatrices(-1, 0.0f);
+    const auto palette = model.evaluateSkinJointMatrices(0, world);
+    CHECK(palette.size() == kJointCount, "Evaluated palette has all 300 matrices");
+    if (palette.size() == kJointCount) {
+        const pv::Vec3 p129 = palette[129].transformPoint({0.0f, 0.0f, 0.0f});
+        const pv::Vec3 p255 = palette[255].transformPoint({0.0f, 0.0f, 0.0f});
+        const pv::Vec3 p256 = palette[256].transformPoint({0.0f, 0.0f, 0.0f});
+        const pv::Vec3 p299 = palette[299].transformPoint({0.0f, 0.0f, 0.0f});
+        CHECK(std::fabs(p129.x - 5.0f) < 1e-4f, "Joint 129 transform applied");
+        CHECK(std::fabs(p255.y - 7.0f) < 1e-4f, "Joint 255 transform applied");
+        CHECK(std::fabs(p256.z - 9.0f) < 1e-4f, "Joint 256 transform applied");
+        CHECK(std::fabs(p299.x - 10.0f) < 1e-4f && std::fabs(p299.y - 10.0f) < 1e-4f,
+              "Joint 299 combines node world translation and inverseBindMatrix");
+    }
+
+    // Bounds must reflect skinned vertex positions (min=(0,0,0), max=(10,10,9)).
+    CHECK(std::fabs(model.bounds.min.x) < 1e-4f && std::fabs(model.bounds.min.y) < 1e-4f && std::fabs(model.bounds.min.z) < 1e-4f,
+          "300-joint skinned bounds min matches skinned vertices");
+    CHECK(std::fabs(model.bounds.max.x - 10.0f) < 1e-4f && std::fabs(model.bounds.max.y - 10.0f) < 1e-4f && std::fabs(model.bounds.max.z - 9.0f) < 1e-4f,
+          "300-joint skinned bounds max matches skinned vertices");
 }
 
 // Hiding a node must also hide its descendants (rig subtree), but not siblings.
@@ -688,6 +819,7 @@ int main(int argc, char* argv[]) {
     testOutOfOrderNodeHierarchy();
     testGltfAlphaModeAndImageCache();
     testGltfSkinAndEmissiveStrength();
+    testLargeSkinPaletteAbove128Joints();
     testNodeVisibilityWalksAncestors();
     testPhase1SettingsAndHelpers();
     testPhase2LightingAndHdr();

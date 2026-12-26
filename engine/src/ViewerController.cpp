@@ -420,6 +420,7 @@ void ViewerController::handleCapturedImage(const QImage& img, const QString& sav
         if (img.save(savePath, "PNG")) {
             m_statusMessage = QString("Saved screenshot: %1").arg(fi.fileName());
             emit statusChanged();
+            emit screenshotSaved(savePath);
         } else {
             m_errorMessage = QString("Failed to write PNG file: %1").arg(savePath);
             emit errorChanged();

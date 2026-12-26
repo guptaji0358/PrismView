@@ -1,120 +1,82 @@
 import QtQuick
-import QtQuick.Layouts
 
-FloatingPanel {
-    id: emptyCard
+// Empty state: a monolith card with a neon wire emblem and two square actions.
+Rectangle {
+    id: card
     property bool dragActive: false
     signal openRequested()
 
     width: 390
-    height: 256
-    radius: 16
+    height: 262
+    radius: Theme.radiusPanel
     color: dragActive ? Theme.scrimActive : Theme.overlayScrim
     border.color: dragActive ? Theme.accent : Theme.borderStrong
     border.width: dragActive ? 2 : 1
 
-    Behavior on border.color { ColorAnimation { duration: Theme.fastMs } }
-    Behavior on color { ColorAnimation { duration: Theme.fastMs } }
-
-    ColumnLayout {
-        anchors.centerIn: parent
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 28
         spacing: 12
-        width: parent.width - 48
+        width: parent.width - 56
 
-        // Minimal wireframe prism emblem
-        Canvas {
-            id: emblemCanvas
-            Layout.alignment: Qt.AlignHCenter
-            width: 58
-            height: 58
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.reset()
-                var cx = 29, cy = 29, r = 24
-                var grad = ctx.createLinearGradient(6, 6, 52, 52)
-                grad.addColorStop(0, Theme.accent)
-                grad.addColorStop(1, Theme.accentSecondary)
-
-                // Outer glow ring
-                ctx.strokeStyle = grad
-                ctx.globalAlpha = 0.22
-                ctx.lineWidth = 5
-                ctx.beginPath()
-                ctx.arc(cx, cy, r, 0, Math.PI * 2)
-                ctx.stroke()
-
-                // Isometric cube wireframe
-                ctx.globalAlpha = 1.0
-                ctx.lineWidth = 2
-                ctx.lineJoin = "round"
-                ctx.beginPath()
-                ctx.moveTo(29, 10)
-                ctx.lineTo(46, 20)
-                ctx.lineTo(46, 38)
-                ctx.lineTo(29, 48)
-                ctx.lineTo(12, 38)
-                ctx.lineTo(12, 20)
-                ctx.closePath()
-                ctx.moveTo(29, 10)
-                ctx.lineTo(29, 29)
-                ctx.lineTo(46, 20)
-                ctx.moveTo(29, 29)
-                ctx.lineTo(12, 20)
-                ctx.moveTo(29, 29)
-                ctx.lineTo(29, 48)
-                ctx.stroke()
+        // Neon diamond emblem: outlined square rotated 45 degrees.
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 56
+            height: 56
+            Rectangle {
+                anchors.centerIn: parent
+                width: 30
+                height: 30
+                rotation: 45
+                color: "transparent"
+                border.color: Theme.accent
+                border.width: 2
             }
-            Connections {
-                target: Theme
-                function onActiveThemeIdChanged() { emblemCanvas.requestPaint() }
-            }
+            Rectangle { anchors.centerIn: parent; width: 6; height: 6; color: Theme.accent }
         }
 
         Text {
-            Layout.alignment: Qt.AlignHCenter
-            text: emptyCard.dragActive ? "Drop to Inspect Model" : "Drop a 3D Model to Begin"
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "DROP A MODEL"
             color: Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeHeading
-            font.weight: Font.DemiBold
+            font.weight: Font.Black
+            font.letterSpacing: 1.5
         }
-
         Text {
-            Layout.alignment: Qt.AlignHCenter
+            width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            Layout.fillWidth: true
-            text: "Supports GLB, glTF 2.0, Autodesk FBX, Wavefront OBJ, and STL meshes.\nRead-only studio inspection with PBR lighting & animation."
+            text: "GLB · glTF 2.0 · FBX · OBJ · STL\nRead-only studio inspection with PBR lighting and animation."
             color: Theme.textMuted
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.sizeBody
-            lineHeight: 1.35
+            font.pixelSize: Theme.sizeSmall
+            lineHeight: 1.3
         }
+    }
 
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 4
-            spacing: 10
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 26
+        spacing: 8
 
-            StudioButton {
-                text: "Open Model…"
-                iconName: "open_file"
-                variant: "accent"
-                pill: true
-                implicitHeight: 34
-                horizontalPadding: 18
-                onClicked: emptyCard.openRequested()
-            }
-
-            StudioButton {
-                text: "Try Sample Cube"
-                iconName: "cube"
-                variant: "surface"
-                pill: true
-                implicitHeight: 34
-                horizontalPadding: 16
-                onClicked: viewer.loadReferenceCube()
-            }
+        StudioButton {
+            text: "Open model"
+            iconName: "open"
+            variant: "accent"
+            implicitHeight: 32
+            onClicked: card.openRequested()
+        }
+        StudioButton {
+            text: "Sample cube"
+            iconName: "cube"
+            variant: "surface"
+            implicitHeight: 32
+            onClicked: viewer.loadReferenceCube()
         }
     }
 }

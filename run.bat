@@ -2,8 +2,8 @@
 setlocal
 
 set "ROOT=%~dp0"
-set "MINGW_BIN=C:\Qt\Tools\mingw1510_64\bin"
-set "QT_BIN=C:\Qt\6.12.1\mingw_64\bin"
+set "MINGW_BIN=D:\Library\Qt6\Tools\mingw1510_64\bin"
+set "QT_BIN=D:\Library\Qt6\6.12.1\mingw_64\bin"
 set "APP_EXE=%ROOT%build\bin\PrismView.exe"
 
 echo === Checking for running PrismView instance ===

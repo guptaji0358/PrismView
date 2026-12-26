@@ -19,7 +19,7 @@
 
 - `engine/CMakeLists.txt` — Static library `pv_engine` linking Qt6 modules and `pv_core`.
 - `engine/include/MathTypes.h` — Independent `Vec2`, `Vec3`, `Vec4`, `Quat` (with slerp), column-major `Mat4`, `AABB`.
-- `engine/include/SceneData.h` — `Vertex` (incl. `joints`/`weights`), `MorphTarget`, `TextureData`, `MaterialData` (`AlphaMode`, `alphaCutoff`), `MeshData`, `SkinData` (`kMaxSkinJoints = 64`), `SceneNode`, `AnimationChannel` (TRS + `Weights`), `AnimationClip`, `SceneModel` (`evaluateNodeWorldMatrices`, `evaluateSkinJointMatrices`, `evaluateMorphWeights`, `evaluateMorphedVertices`, `isNodeHidden`, `clear`).
+- `engine/include/SceneData.h` — `Vertex` (incl. `joints`/`weights`), `MorphTarget`, `TextureData`, `MaterialData` (`AlphaMode`, `alphaCutoff`), `MeshData`, `SkinData`, `SceneNode`, `AnimationChannel` (TRS + `Weights`), `AnimationClip`, `SceneModel` (`evaluateNodeWorldMatrices`, `evaluateSkinJointMatrices`, `evaluateMorphWeights`, `evaluateMorphedVertices`, `isNodeHidden`, `clear`).
 - `engine/include/CoreBridge.h`, `engine/src/CoreBridge.cpp` — RAII C++ wrapper over `pv_core.h`.
 - `engine/include/OrbitCamera.h`, `engine/src/OrbitCamera.cpp` — Orbit, `rotateYaw`, pan, zoom, reset, `fitToBounds`, 7 presets (incl. `Bottom`), perspective/ortho matrices.
 - `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to STL, OBJ/MTL, glTF 2.0/GLB (skins, morph targets, alphaMode, emissive strength), `FbxLoader`, HDR loader (`stbi_loadf_from_memory`), and `createProceduralTestCube()`.
@@ -36,7 +36,9 @@
 - `app/qml/Theme.qml` — Generated live-switchable QML singleton exposing all theme presets.
 - `app/qml/Main.qml` — Frameless custom-chrome shell with HUD pill, Turntable / Lighting+HDR / Capture / Parts popovers, `OrientationGizmo`, loading card, status chip, shortcuts, and drag-and-drop.
 - `app/qml/CustomTitleBar.qml`, `FloatingPanel.qml`, `StudioButton.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `InspectorDrawer.qml`, `AnimationDock.qml`, `OrientationGizmo.qml`, `EmptyStateOverlay.qml`, `ToastBanner.qml` — Bespoke studio UI components.
+- `app/qml/ComboState.qml` — Singleton (`QT_QML_SINGLETON_TYPE`, registered in `app/CMakeLists.txt`) holding `activeCombo` and `overlay`. `StudioComboBox` reparents its open list into the `comboOverlay` item that `Main.qml` declares last (z 100); that overlay's MouseArea closes the open list on outside presses. Rows and list body consume presses, so selection works from anywhere.
 - `app/qml/StudioIcon.qml` — Reusable 24x24 stroke icon (`name`, `size`, `color`) rendered via `QtQuick.Shapes`.
+- `app/qml/components/EdgeDrawer.qml` — Left-edge glass drawer driven by `EdgeHandle` (`beginDrag`/`dragBy`/`endDrag`), SpringAnimation snap; Main.qml wires it to `ViewerController` model facts. Components subfolder is imported with `import "components"`.
 
 ## `third_party/` & `tests/`
 

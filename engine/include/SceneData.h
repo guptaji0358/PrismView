@@ -18,9 +18,6 @@ struct Vertex {
     float weights[4]{1.0f, 0.0f, 0.0f, 0.0f}; // WEIGHTS_0
 };
 
-// Upper bound on joints per skin the renderer uploads as one uniform array.
-constexpr size_t kMaxSkinJoints = 128;
-
 struct TextureData {
     std::string name;
     int width = 0;
@@ -47,6 +44,9 @@ struct MaterialData {
     int baseColorTexture = -1;
     int normalTexture = -1;
     int metallicRoughnessTexture = -1;
+    int emissiveTexture = -1;
+    int occlusionTexture = -1;
+    float occlusionStrength = 1.0f;
 };
 
 struct MorphTarget {
@@ -268,22 +268,38 @@ struct SceneModel {
         stats = SceneStats{};
         bounds = AABB{};
 
-        std::vector<Mat4> locals(nodes.size(), Mat4::identity());
-        for (size_t i = 0; i < nodes.size(); ++i) {
-            const SceneNode& n = nodes[i];
-            locals[i] = n.hasMatrix ? n.localMatrix : Mat4::fromTRS(n.translation, n.rotation, n.scale);
-        }
-        const std::vector<Mat4> world = detail::resolveWorldMatrices(nodes, locals);
+        // Evaluate initial pose (clip 0 t=0 if animated, else rest TRS) so skinned
+        // meshes with parent coordinate-system transforms (e.g. Z_UP) frame accurately.
+        const std::vector<Mat4> world = evaluateNodeWorldMatrices(animations.empty() ? -1 : 0, 0.0f);
 
         for (auto& mesh : meshes) {
             mesh.bounds = AABB{};
+            const std::vector<Mat4> palette = (mesh.skinIndex >= 0)
+                ? evaluateSkinJointMatrices(mesh.skinIndex, world)
+                : std::vector<Mat4>{};
+            const bool useSkin = !palette.empty();
             // Skinned vertices are already in skeleton space; glTF ignores the node transform for them.
-            const Mat4 xform = (mesh.skinIndex < 0 && mesh.nodeIndex >= 0 && static_cast<size_t>(mesh.nodeIndex) < world.size())
+            const Mat4 xform = (!useSkin && mesh.skinIndex < 0 && mesh.nodeIndex >= 0 && static_cast<size_t>(mesh.nodeIndex) < world.size())
                 ? world[mesh.nodeIndex]
                 : Mat4::identity();
             for (const auto& v : mesh.vertices) {
                 mesh.bounds.expand(v.position);
-                bounds.expand(xform.transformPoint(v.position));
+                if (useSkin) {
+                    const float wSum = v.weights[0] + v.weights[1] + v.weights[2] + v.weights[3];
+                    if (wSum > 1e-6f) {
+                        Vec3 skinned{0.0f, 0.0f, 0.0f};
+                        for (int k = 0; k < 4; ++k) {
+                            if (v.weights[k] <= 0.0f) continue;
+                            const size_t j = std::min<size_t>(v.joints[k], palette.size() - 1);
+                            skinned += palette[j].transformPoint(v.position) * v.weights[k];
+                        }
+                        bounds.expand(skinned);
+                    } else {
+                        bounds.expand(v.position);
+                    }
+                } else {
+                    bounds.expand(xform.transformPoint(v.position));
+                }
             }
             stats.vertexCount += mesh.vertices.size();
             stats.triangleCount += mesh.indices.size() / 3;
