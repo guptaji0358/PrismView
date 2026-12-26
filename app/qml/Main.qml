@@ -22,12 +22,17 @@ Window {
     // Which inline sheet is open: "" | "spin" | "light" | "capture" | "parts"
     property string sheet: ""
 
-    Component.onCompleted: Theme.activeThemeId = viewer.activeTheme
+    Component.onCompleted: {
+        Theme.activeThemeId = viewer.activeTheme
+        Theme.fontScale = viewer.fontScale
+    }
     Connections {
         target: viewer
         function onUiSettingsChanged() {
             if (Theme.activeThemeId !== viewer.activeTheme)
                 Theme.activeThemeId = viewer.activeTheme
+            if (Theme.fontScale !== viewer.fontScale)
+                Theme.fontScale = viewer.fontScale
         }
     }
 
@@ -309,6 +314,13 @@ Window {
                             onActivated: (idx) => viewer.backgroundPreset = idx
                         }
                         StudioButton {
+                            text: "Settings"
+                            implicitHeight: 26
+                            checked: window.sheet === "settings"
+                            tip: "Settings: text size"
+                            onClicked: window.sheet = window.sheet === "settings" ? "" : "settings"
+                        }
+                        StudioButton {
                             iconName: "snapshot"
                             implicitHeight: 26
                             checked: window.sheet === "capture"
@@ -547,7 +559,7 @@ Window {
                     anchors.leftMargin: Theme.edgeMargin
                     width: 260
                     height: sheetCol.implicitHeight + 24
-                    visible: window.sheet === "spin" || window.sheet === "capture"
+                    visible: window.sheet === "spin" || window.sheet === "capture" || window.sheet === "settings"
 
                     Column {
                         id: sheetCol
@@ -556,6 +568,38 @@ Window {
                         anchors.top: parent.top
                         anchors.margins: 12
                         spacing: 8
+
+                        Row {
+                            visible: window.sheet === "settings"
+                            spacing: 6
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "TEXT SIZE"
+                                color: Theme.textMuted
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.sizeMicro
+                                font.letterSpacing: 1.2
+                            }
+                        }
+                        Row {
+                            visible: window.sheet === "settings"
+                            spacing: 4
+                            Repeater {
+                                model: [
+                                    { label: "Standard", scale: 1.0 },
+                                    { label: "Large", scale: 1.15 },
+                                    { label: "Largest", scale: 1.3 }
+                                ]
+                                StudioButton {
+                                    required property var modelData
+                                    implicitHeight: 26
+                                    text: modelData.label
+                                    checked: Math.abs(viewer.fontScale - modelData.scale) < 0.01
+                                    tip: "Set text size to " + modelData.label.toLowerCase()
+                                    onClicked: viewer.fontScale = modelData.scale
+                                }
+                            }
+                        }
 
                         Row {
                             visible: window.sheet === "spin"
