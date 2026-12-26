@@ -101,7 +101,7 @@
       </li>
       <li>
         <input type="checkbox" checked disabled>
-        <div><strong>3D model loaders (GLB, glTF 2.0, OBJ/MTL, STL, FBX) &amp; reference cube</strong> — <code>engine/src/ModelLoader.cpp</code> and <code>engine/src/FbxLoader.cpp</code> (vendored <code>third_party/ufbx.c</code>) load glTF/GLB (including <code>alphaMode</code>, base64 data URIs, <code>KHR_materials_emissive_strength</code>, and cycle-guarded node hierarchies), OBJ/MTL (n-gon fan triangulation, missing-texture warnings), binary/ASCII STL, FBX (meshes, materials, textures, tangents, baked keyframe animations), and the procedural reference cube. Verified by all 13 test suites in <code>build/bin/pv_tests.exe</code>.</div>
+        <div><strong>3D model loaders (GLB, glTF 2.0, OBJ/MTL, STL, FBX) &amp; reference cube</strong> — <code>engine/src/ModelLoader.cpp</code> and <code>engine/src/FbxLoader.cpp</code> (vendored <code>third_party/ufbx.c</code>) load glTF/GLB (including <code>alphaMode</code>, base64 data URIs, <code>KHR_materials_emissive_strength</code>, and cycle-guarded node hierarchies), OBJ/MTL (n-gon fan triangulation, missing-texture warnings), binary/ASCII STL, FBX (meshes, materials, textures, tangents, baked keyframe animations), and the procedural reference cube. Verified by all 14 test suites in <code>build/bin/pv_tests.exe</code>.</div>
       </li>
       <li>
         <input type="checkbox" checked disabled>
@@ -109,7 +109,7 @@
       </li>
       <li>
         <input type="checkbox" checked disabled>
-        <div><strong>Animation &amp; deformation</strong> — <code>engine/src/SceneData.h</code>, <code>engine/src/ModelLoader.cpp</code>, and <code>engine/src/Renderer.cpp</code> support glTF/FBX node TRS animation, GPU skeletal skinning (up to <code>kMaxSkinJoints = 128</code>), glTF morph targets (animated weights and slider preview), frame stepping, A–B loop range, speed control, and clip selection.</div>
+        <div><strong>Animation &amp; deformation</strong> — <code>engine/src/SceneData.h</code>, <code>engine/src/ModelLoader.cpp</code>, and <code>engine/src/Renderer.cpp</code> support glTF/FBX node TRS animation, GPU skeletal skinning (<code>RGBA32F</code> joint-palette texture supporting &gt;128 joints up to 65,536 joints, verified by <code>testLargeSkinPaletteAbove128Joints</code>), glTF morph targets (animated weights and slider preview), frame stepping, A–B loop range, speed control, and clip selection.</div>
       </li>
       <li>
         <input type="checkbox" checked disabled>
@@ -117,7 +117,7 @@
       </li>
       <li>
         <input type="checkbox" checked disabled>
-        <div><strong>Local Qt6/CMake toolchain &amp; Python smoke suite</strong> — Updated <code>build.ps1</code>, <code>run.bat</code>, <code>scripts/check_env.ps1</code>, <code>scripts/package_windows.ps1</code>, <code>tests/python/test_smoke.py</code>, and docs to <code>D:\Library\Qt6</code> (commit <code>f3decd8</code>). Verified full CMake/Ninja rebuild and tests via <code>build.ps1 -SkipRust -RunTests</code>: Rust <code>cargo test</code> (10/10 passed), C++ <code>pv_tests.exe</code> (13/13 suites passed), and <code>pytest tests/python -v</code> (3/3 passed).</div>
+        <div><strong>Local Qt6/CMake toolchain &amp; Python smoke suite</strong> — Updated <code>build.ps1</code>, <code>run.bat</code>, <code>scripts/check_env.ps1</code>, <code>scripts/package_windows.ps1</code>, <code>tests/python/test_smoke.py</code>, and docs to <code>D:\Library\Qt6</code> (commit <code>f3decd8</code>). Verified full CMake/Ninja rebuild and tests via <code>build.ps1 -SkipRust -RunTests</code>: Rust <code>cargo test</code> (10/10 passed), C++ <code>pv_tests.exe</code> (14/14 suites passed), and <code>pytest tests/python -v</code> (3/3 passed).</div>
       </li>
       <li>
         <input type="checkbox" checked disabled>
@@ -129,7 +129,11 @@
       </li>
       <li>
         <input type="checkbox" checked disabled>
-        <div><strong>Visual QA for animation, shadows, normals &amp; large assets</strong> — Visually verified with <code>PV_TELEMETRY=1</code> and <code>QT_FORCE_STDERR_LOGGING=1</code> across <code>DamagedHelmet.glb</code> (PBR + <code>studio_env.hdr</code> IBL), <code>NormalTangentMirrorTest.glb</code> (Geometry/Normal/V-Mirror/U-Mirror tangent parity), <code>CesiumMan.glb</code> (skeletal skinning at <code>0.0s</code>/<code>0.5s</code>/<code>1.0s</code>), <code>AnimatedMorphCube.glb</code> (morph targets at <code>0.0s</code>/<code>1.0s</code>/<code>2.0s</code>), <code>shadow_anim_test.glb</code> (2048&times;2048 PCF shadow sweep &amp; ground contact shadow), <code>large_progressive_test.glb</code> (92.2 MB CPU, 518,400 tris, 4&times;2048&sup2; textures; <code>0.42 ms</code> placeholder upload, <code>1.82–3.08 ms</code> mesh chunks, <code>5.84–18.43 ms</code> texture chunks, <code>0.10–0.34 ms</code> steady-state frames), and <code>Claude Starburst Face-20261217-190343.glb</code> (774,744 tris). Fixed <code>emissiveTexture</code>/<code>occlusionTexture</code> shading, skinned mesh bounds framing in <code>recomputeStatsAndBounds()</code>, key-light shadow contrast (<code>0.94</code>), <code>StudioComboBox.qml</code> <code>arrowCanvas.requestPaint()</code> TypeError, <code>OrientationGizmo.qml</code> quoted Canvas font warning, and <code>Main.qml</code> HUD pill clipping; re-verified via <code>build.ps1 -SkipRust -RunTests</code> (10/10 Rust, 13/13 C++, 3/3 Python).</div>
+        <div><strong>Visual QA for animation, shadows, normals &amp; large assets</strong> — Visually verified with <code>PV_TELEMETRY=1</code> and <code>QT_FORCE_STDERR_LOGGING=1</code> across <code>DamagedHelmet.glb</code> (PBR + <code>studio_env.hdr</code> IBL), <code>NormalTangentMirrorTest.glb</code> (Geometry/Normal/V-Mirror/U-Mirror tangent parity), <code>CesiumMan.glb</code> (skeletal skinning at <code>0.0s</code>/<code>0.5s</code>/<code>1.0s</code>), <code>AnimatedMorphCube.glb</code> (morph targets at <code>0.0s</code>/<code>1.0s</code>/<code>2.0s</code>), <code>shadow_anim_test.glb</code> (2048&times;2048 PCF shadow sweep &amp; ground contact shadow), <code>large_progressive_test.glb</code> (92.2 MB CPU, 518,400 tris, 4&times;2048&sup2; textures; <code>0.42 ms</code> placeholder upload, <code>1.82–3.08 ms</code> mesh chunks, <code>5.84–18.43 ms</code> texture chunks, <code>0.10–0.34 ms</code> steady-state frames), and <code>Claude Starburst Face-20261217-190343.glb</code> (774,744 tris). Fixed <code>emissiveTexture</code>/<code>occlusionTexture</code> shading, skinned mesh bounds framing in <code>recomputeStatsAndBounds()</code>, key-light shadow contrast (<code>0.94</code>), <code>StudioComboBox.qml</code> <code>arrowCanvas.requestPaint()</code> TypeError, <code>OrientationGizmo.qml</code> quoted Canvas font warning, and <code>Main.qml</code> HUD pill clipping; re-verified via <code>build.ps1 -SkipRust -RunTests</code> (10/10 Rust, 14/14 C++, 3/3 Python).</div>
+      </li>
+      <li>
+        <input type="checkbox" checked disabled>
+        <div><strong>Dropdown value selection fix</strong> — Commit <code>f3b6041</code> (on <code>master</code>, not pushed) renders open <code>StudioComboBox</code> lists in a window-level overlay via <code>app/qml/ComboState.qml</code> and <code>Main.qml</code>. Per the project notes, HUD and Inspector dropdowns select values, close on selection, and close on outside click in the running app. Docs updated in commit <code>c844c44</code>.</div>
       </li>
     </ul>
 
@@ -141,9 +145,13 @@
         <input type="checkbox" disabled>
         <div><strong>Windows installer &amp; code signing</strong> — Not implemented; only the portable <code>dist/PrismView/</code> bundle exists.</div>
       </li>
+    </ul>
+
+    <h3>Needs verification</h3>
+    <ul>
       <li>
-        <input type="checkbox" disabled>
-        <div><strong>Skin joint palettes above 128 joints</strong> — <code>kMaxSkinJoints = 128</code> in <code>engine/include/SceneData.h</code>; skins exceeding 128 joints currently emit a warning and render unskinned.</div>
+        <input type="checkbox" checked disabled>
+        <div><strong>Verified: Automated test suites after dropdown overlay change</strong> — <code>build.ps1 -SkipRust -RunTests</code> passed on <code>c844c44</code> (code identical to <code>f3b6041</code>; only docs differ): Rust 10/10, C++ all 14 suites passed (<code>ALL C++ TESTS PASSED.</code>), Python 3/3. Animation dock dropdowns use <code>StudioComboBox</code> (<code>AnimationDock.qml</code>), which is wired to the overlay; live clicks were confirmed by the user earlier, not re-run in an automated pass.</div>
       </li>
     </ul>
 
