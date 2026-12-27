@@ -10,6 +10,7 @@ Item {
     property string tip: ""
     property string text: ""
     property string iconName: ""
+    property string imageSource: ""
     property real iconSize: 14
     property int horizontalPadding: 12
     property font font: Qt.font({ family: Theme.fontMono, pixelSize: Theme.sizeMicro, letterSpacing: 0.8 })
@@ -59,14 +60,27 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: control.text.length > 0 && control.iconName.length > 0 ? 6 : 0
+        spacing: control.text.length > 0 && (control.iconName.length > 0 || control.imageSource.length > 0) ? 6 : 0
 
         StudioIcon {
-            visible: control.iconName.length > 0
+            visible: control.iconName.length > 0 && control.imageSource.length === 0
             anchors.verticalCenter: parent.verticalCenter
             name: control.iconName
             size: control.iconSize
             color: control._fg
+        }
+        // Optional picture icon (for example a file-type icon); takes the place of iconName.
+        Image {
+            visible: control.imageSource.length > 0
+            source: control.imageSource
+            anchors.verticalCenter: parent.verticalCenter
+            width: control.iconSize + 6
+            height: control.iconSize + 6
+            sourceSize.width: control.iconSize + 6
+            sourceSize.height: control.iconSize + 6
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            asynchronous: true
         }
         Text {
             visible: control.text.length > 0
