@@ -9,10 +9,10 @@ import PrismView 1.0
 // format chosen from chips. Convert writes the file.
 Window {
     id: converterWindow
-    width: 560
-    height: 400
-    minimumWidth: 480
-    minimumHeight: 360
+    width: 700
+    height: 560
+    minimumWidth: 620
+    minimumHeight: 500
     title: "Convert 3D Model"
     color: Theme.bg
     flags: Qt.Dialog
@@ -100,7 +100,7 @@ Window {
     }
 
     // Formats with a PrismView file-type icon (app/resources/filetypes).
-    readonly property var iconExts: ["obj", "stl", "gltf", "glb", "fbx"]
+    readonly property var iconExts: ["obj", "stl", "gltf", "glb", "fbx", "blend"]
     function hasIcon(ext) {
         return iconExts.indexOf(ext) >= 0
     }
@@ -264,7 +264,7 @@ Window {
                     Layout.alignment: Qt.AlignHCenter
                     visible: converterWindow.inputExt !== ""
                     width: badgeRow.implicitWidth + 20
-                    height: 26
+                    height: 30
                     radius: Theme.radiusPill
                     color: converterWindow.inputSupported ? Theme.accent : Theme.dangerBg
                     Row {
@@ -274,10 +274,10 @@ Window {
                         Image {
                             visible: converterWindow.inputSupported && converterWindow.hasIcon(converterWindow.inputExt)
                             source: visible ? "image://fileicon/" + converterWindow.inputExt : ""
-                            sourceSize.width: 16
-                            sourceSize.height: 16
-                            width: 16
-                            height: 16
+                            sourceSize.width: 24
+                            sourceSize.height: 24
+                            width: 24
+                            height: 24
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Label {
@@ -399,10 +399,10 @@ Window {
                                 Image {
                                     visible: converterWindow.hasIcon(modelData.ext)
                                     source: visible ? "image://fileicon/" + modelData.ext : ""
-                                    sourceSize.width: 16
-                                    sourceSize.height: 16
-                                    width: 16
-                                    height: 16
+                                    sourceSize.width: 24
+                                    sourceSize.height: 24
+                                    width: 24
+                                    height: 24
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Label {
@@ -484,17 +484,40 @@ Window {
                     from: 0
                     to: converter.stepCount
                     value: converter.step - 0.5
+                    Behavior on value { NumberAnimation { duration: Theme.normalMs; easing.type: Easing.OutCubic } }
                     background: Rectangle {
                         implicitHeight: 6
                         radius: 3
                         color: Theme.textOnAccent
                         opacity: 0.25
                     }
-                    contentItem: Rectangle {
+                    contentItem: Item {
                         implicitHeight: 6
-                        radius: 3
-                        color: Theme.textOnAccent
-                        width: convertProgress.visualPosition * convertProgress.width
+                        clip: true
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            radius: 3
+                            color: Theme.textOnAccent
+                            width: convertProgress.visualPosition * parent.width
+                        }
+                        // Moving highlight: shows work is still running inside a long step.
+                        Rectangle {
+                            id: sheen
+                            width: parent.width * 0.25
+                            height: parent.height
+                            radius: 3
+                            color: Theme.surfaceGlass
+                            opacity: 0.45
+                            y: 0
+                            x: -width
+                            SequentialAnimation on x {
+                                running: converter.busy
+                                loops: Animation.Infinite
+                                NumberAnimation { from: -sheen.width; to: convertProgress.width; duration: 1300; easing.type: Easing.InOutQuad }
+                            }
+                        }
                     }
                 }
             }
