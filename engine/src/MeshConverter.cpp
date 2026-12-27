@@ -2,9 +2,18 @@
 #include "MeshConverterInternal.h"
 #include "ModelLoader.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QUuid>
+
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <filesystem>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -13,6 +22,29 @@ namespace pv {
 using namespace convert_detail;
 
 namespace {
+
+std::string g_blenderOverride;
+
+// Runs inside Blender to export the scene to GLB. Blender is run headless with
+// --factory-startup, so the user's own preferences and add-ons do not affect it.
+const char* kBlendExportScript =
+    "import bpy, sys\n"
+    "out = sys.argv[sys.argv.index('--') + 1]\n"
+    "bpy.ops.export_scene.gltf(filepath=out, export_format='GLB')\n";
+
+// Blender Foundation installs to Program Files\Blender Foundation\Blender X.Y\blender.exe.
+std::string findInDefaultBlenderFolders() {
+    const char* roots[] = {"C:/Program Files/Blender Foundation", "C:/Program Files (x86)/Blender Foundation"};
+    for (const char* root : roots) {
+        std::error_code ec;
+        if (!fs::is_directory(root, ec)) continue;
+        for (const auto& entry : fs::directory_iterator(root, ec)) {
+            const fs::path exe = entry.path() / "blender.exe";
+            if (fs::is_regular_file(exe, ec)) return exe.u8string();
+        }
+    }
+    return {};
+}
 
 std::string lowerExtension(const std::string& path) {
     std::string ext = fs::u8path(path).extension().u8string();
@@ -52,7 +84,8 @@ bool flattenScene(const SceneModel& model, FlatMesh& out, std::string& err) {
 
 bool MeshConverter::isReadableExtension(const std::string& path) {
     const std::string ext = lowerExtension(path);
-    return ext == ".obj" || ext == ".stl" || ext == ".ply" || ext == ".gltf" || ext == ".glb" || ext == ".fbx";
+    return ext == ".obj" || ext == ".stl" || ext == ".ply" || ext == ".gltf" || ext == ".glb" || ext == ".fbx" ||
+           ext == ".blend";
 }
 
 bool MeshConverter::isWritableExtension(const std::string& path) {
@@ -60,8 +93,65 @@ bool MeshConverter::isWritableExtension(const std::string& path) {
     return ext == ".obj" || ext == ".stl" || ext == ".ply" || ext == ".glb";
 }
 
+bool MeshConverter::isBlendExtension(const std::string& path) {
+    return lowerExtension(path) == ".blend";
+}
+
 std::string MeshConverter::supportedFormatsText() {
-    return "Read: OBJ, STL, PLY, glTF, GLB, FBX. Write: OBJ, STL, PLY, GLB.";
+    return "Read: OBJ, STL, PLY, glTF, GLB, FBX (and BLEND with Blender installed). Write: OBJ, STL, PLY, GLB.";
+}
+
+void MeshConverter::setBlenderOverride(const std::string& exePath) {
+    g_blenderOverride = exePath;
+}
+
+std::string MeshConverter::blenderOverride() {
+    return g_blenderOverride;
+}
+
+std::string MeshConverter::findBlender() {
+    if (!g_blenderOverride.empty() && QFileInfo::exists(QString::fromStdString(g_blenderOverride))) {
+        return g_blenderOverride;
+    }
+    if (const char* env = std::getenv("PV_BLENDER_PATH")) {
+        if (QFileInfo::exists(QString::fromUtf8(env))) return env;
+    }
+    const QString onPath = QStandardPaths::findExecutable(QStringLiteral("blender"));
+    if (!onPath.isEmpty()) return onPath.toStdString();
+    return findInDefaultBlenderFolders();
+}
+
+// Exports a .blend to a temporary GLB with headless Blender, then returns the GLB path.
+// Caller removes the returned folder.
+static bool exportBlendToGlb(const std::string& blendPath, const std::string& blenderExe,
+                             QString& outGlb, QString& outTempDir, std::string& err) {
+    outTempDir = QDir::tempPath() + QStringLiteral("/pv_blend_") + QUuid::createUuid().toString(QUuid::Id128);
+    if (!QDir().mkpath(outTempDir)) {
+        err = "Could not create a temporary folder for the Blender export.";
+        return false;
+    }
+    const QString scriptPath = outTempDir + QStringLiteral("/export_glb.py");
+    QFile script(scriptPath);
+    if (!script.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        err = "Could not write the Blender export script.";
+        return false;
+    }
+    script.write(kBlendExportScript);
+    script.close();
+
+    outGlb = outTempDir + QStringLiteral("/scene.glb");
+    const QStringList args = {
+        QStringLiteral("--background"), QStringLiteral("--factory-startup"), QStringLiteral("--disable-autoexec"),
+        QString::fromStdString(blendPath),
+        QStringLiteral("--python"), scriptPath,
+        QStringLiteral("--"), outGlb
+    };
+    const int code = QProcess::execute(QString::fromStdString(blenderExe), args);
+    if (code != 0 || !QFileInfo::exists(outGlb)) {
+        err = "Blender could not export " + blendPath + " (exit code " + std::to_string(code) + ").";
+        return false;
+    }
+    return true;
 }
 
 ConvertResult MeshConverter::convert(const std::string& inputPath, const std::string& outputPath) {
@@ -84,12 +174,31 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
     } else if (inExt == ".ply") {
         if (!readPly(inputPath, mesh, result.error)) return result;
     } else {
-        LoadResult loaded = ModelLoader::loadFromFile(inputPath);
+        std::string loadPath = inputPath;
+        QString tempDir;
+        if (inExt == ".blend") {
+            // Optional path: needs an installed Blender. The caller checks findBlender() first.
+            const std::string blender = findBlender();
+            if (blender.empty()) {
+                result.error = "Blender not found. Install Blender or choose blender.exe to convert .blend files.";
+                result.blenderMissing = true;
+                return result;
+            }
+            QString glb;
+            if (!exportBlendToGlb(inputPath, blender, glb, tempDir, result.error)) {
+                QDir(tempDir).removeRecursively();
+                return result;
+            }
+            loadPath = glb.toStdString();
+        }
+        LoadResult loaded = ModelLoader::loadFromFile(loadPath);
         if (!loaded.ok || !loaded.model) {
             result.error = loaded.error.empty() ? "Failed to load " + inputPath : loaded.error;
-            return result;
+        } else if (!flattenScene(*loaded.model, mesh, result.error)) {
+            result.error = result.error.empty() ? "Failed to read " + inputPath : result.error;
         }
-        if (!flattenScene(*loaded.model, mesh, result.error)) return result;
+        if (!tempDir.isEmpty()) QDir(tempDir).removeRecursively();
+        if (!result.error.empty()) return result;
     }
 
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0) {

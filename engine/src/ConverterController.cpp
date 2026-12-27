@@ -12,6 +12,29 @@ QString ConverterController::formatsText() const {
     return QString::fromStdString(MeshConverter::supportedFormatsText());
 }
 
+bool ConverterController::blenderAvailable() const {
+    return !MeshConverter::findBlender().empty();
+}
+
+QString ConverterController::blenderPath() const {
+    return QString::fromStdString(MeshConverter::findBlender());
+}
+
+QString ConverterController::setBlenderPath(const QString& pathOrUrl) {
+    const QString path = toLocalPath(pathOrUrl);
+    if (path.isEmpty()) {
+        MeshConverter::setBlenderOverride(std::string());
+        emit blenderChanged();
+        return QString();
+    }
+    if (!QFileInfo(path).isFile()) {
+        return QStringLiteral("That file does not exist.");
+    }
+    MeshConverter::setBlenderOverride(path.toStdString());
+    emit blenderChanged();
+    return QString();
+}
+
 QString ConverterController::toLocalPath(const QString& pathOrUrl) {
     if (pathOrUrl.startsWith(QStringLiteral("file:"))) {
         return QUrl(pathOrUrl).toLocalFile();
