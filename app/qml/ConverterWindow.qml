@@ -39,8 +39,11 @@ Window {
     // "ALL" chip: write every format into "<name>-models/" next to the input.
     property bool allFormats: false
     readonly property bool canConvert: inputSupported && (allFormats || outputUrl !== "")
+    // Parent folder chosen with CHANGE in ALL mode; empty means next to the input.
+    property string allFormatsDir: ""
     readonly property string allFormatsFolder: inputUrl === "" ? ""
-        : stripFileUrl(inputUrl).replace(/\.[^.\/\\]*$/, "") + "-models"
+        : (allFormatsDir !== "" ? allFormatsDir : stripFileUrl(inputUrl).replace(/[\/\\][^\/\\]*$/, ""))
+            + "/" + fileName(inputUrl).replace(/\.[^.\/\\]*$/, "") + "-models"
 
     function extOf(path) {
         const m = path.match(/\.([^.\/\\]+)$/)
@@ -86,7 +89,7 @@ Window {
             blenderAsk.open()
             return
         }
-        const err = allFormats ? converter.startConvertAll(inputUrl) : converter.startConvert(inputUrl, outputUrl)
+        const err = allFormats ? converter.startConvertAll(inputUrl, allFormatsDir) : converter.startConvert(inputUrl, outputUrl)
         if (err !== "")
             setStatus(err, true)
         else
@@ -129,6 +132,16 @@ Window {
             "All Files (*.*)"
         ]
         onAccepted: converterWindow.applyInput(selectedFile.toString())
+    }
+
+    // ALL mode: CHANGE picks the folder that receives the "<name>-models" folder.
+    FolderDialog {
+        id: allFolderDialog
+        title: "Choose folder for all formats"
+        onAccepted: {
+            converterWindow.allFormatsDir = converterWindow.stripFileUrl(selectedFolder.toString())
+            converterWindow.setStatus("", false)
+        }
     }
 
     // Asks the user for blender.exe when a .blend is chosen and Blender is not found.
@@ -376,7 +389,7 @@ Window {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: outputDialog.open()
+                            onClicked: converterWindow.allFormats ? allFolderDialog.open() : outputDialog.open()
                         }
                     }
                 }
@@ -390,7 +403,7 @@ Window {
                         delegate: Rectangle {
                             required property var modelData
                             required property int index
-                            readonly property bool selected: converterWindow.outputIndex === index
+                            readonly property bool selected: !converterWindow.allFormats && converterWindow.outputIndex === index
                             Layout.fillWidth: true
                             Layout.preferredHeight: 38
                             radius: Theme.radiusControl
