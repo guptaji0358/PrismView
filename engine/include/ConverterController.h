@@ -42,9 +42,10 @@ public:
     // The outcome arrives in finished().
     Q_INVOKABLE QString startConvert(const QString& inputPathOrUrl, const QString& outputPathOrUrl);
 
-    // Converts the input to every writable format (OBJ, STL, PLY, GLB) inside "<name>-models/"
-    // next to the input. Same return and finished() contract as startConvert(); finished() reports the folder.
-    Q_INVOKABLE QString startConvertAll(const QString& inputPathOrUrl);
+    // Converts the input to every writable format (OBJ, STL, PLY, GLB) inside "<name>-models/".
+    // The "-models" folder goes into parentDirOrUrl, or next to the input when it is empty.
+    // Same return and finished() contract as startConvert(); finished() reports the folder.
+    Q_INVOKABLE QString startConvertAll(const QString& inputPathOrUrl, const QString& parentDirOrUrl = QString());
 
     // Lets the user point at blender.exe when it is not found automatically.
     // Returns "" when the path is accepted, otherwise the reason it is not.

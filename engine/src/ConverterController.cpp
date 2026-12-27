@@ -95,16 +95,18 @@ QString ConverterController::startConvert(const QString& inputPathOrUrl, const Q
     return launch(in, {out.toStdString()}, out);
 }
 
-QString ConverterController::startConvertAll(const QString& inputPathOrUrl) {
+QString ConverterController::startConvertAll(const QString& inputPathOrUrl, const QString& parentDirOrUrl) {
     const QString in = toLocalPath(inputPathOrUrl);
     if (in.isEmpty()) return QStringLiteral("Choose an input file first.");
     if (!MeshConverter::isReadableExtension(in.toStdString())) {
         return QStringLiteral("Unsupported input format. ") + QString::fromStdString(MeshConverter::supportedFormatsText());
     }
 
-    // Every format goes into "<name>-models/" next to the input, e.g. model.glb -> model-models/model.obj.
+    // Every format goes into "<name>-models/" in the chosen parent folder (default: next to the input),
+    // e.g. model.glb -> model-models/model.obj.
     const QFileInfo info(in);
-    const QString folder = info.absolutePath() + QLatin1Char('/') + info.completeBaseName() + QStringLiteral("-models");
+    const QString parent = parentDirOrUrl.isEmpty() ? info.absolutePath() : toLocalPath(parentDirOrUrl);
+    const QString folder = parent + QLatin1Char('/') + info.completeBaseName() + QStringLiteral("-models");
     if (!QDir().mkpath(folder)) {
         return QStringLiteral("Could not create the folder ") + folder + QStringLiteral(".");
     }
