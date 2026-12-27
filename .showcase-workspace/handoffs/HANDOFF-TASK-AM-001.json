@@ -1,0 +1,29 @@
+{
+  "task_id": "TASK-AM-001",
+  "assigned_skill": "asset-management",
+  "objective": "Inventory PrismView's icons and visual assets into asset-manifest.json and flag missing screenshot slots.",
+  "required_inputs": [
+    ".showcase-workspace/project-brief.json",
+    ".showcase-workspace/content-deck.md"
+  ],
+  "expected_outputs": [
+    ".showcase-workspace/asset-manifest.json"
+  ],
+  "dependencies": [
+    "TASK-PA-001"
+  ],
+  "completion_criteria": [
+    "Every verified_ready entry points to an existing file with recorded dimensions and alt_text",
+    "No original application source assets were modified",
+    "Missing visual slots are marked owner_input_required"
+  ],
+  "status": "review_required",
+  "blockers": [
+    "No screenshots exist in the repository; hero and OG image slots are owner_input_required",
+    "No website public/assets directory exists, so no optimized copies were written",
+    "ICO dimensions were not parsed"
+  ],
+  "created_from": "user",
+  "updated_at": "2026-12-27T00:00:00Z",
+  "notes": "Assets are icons only. Do not create fake product screenshots."
+}

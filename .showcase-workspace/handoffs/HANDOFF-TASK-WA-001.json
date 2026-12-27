@@ -1,0 +1,30 @@
+{
+  "task_id": "TASK-WA-001",
+  "assigned_skill": "website-architecture",
+  "objective": "Choose a minimal stack and document the PrismView showcase site structure, routes, components and data schema.",
+  "required_inputs": [
+    ".showcase-workspace/project-brief.json",
+    ".showcase-workspace/design-system.md"
+  ],
+  "expected_outputs": [
+    ".showcase-workspace/architecture-spec.md"
+  ],
+  "dependencies": [
+    "TASK-PA-001",
+    "TASK-UX-001"
+  ],
+  "completion_criteria": [
+    "Stack decision is justified against the repository evidence",
+    "Directory tree has no ambiguous or overlapping folders",
+    "Every design-system section appears in component_hierarchy",
+    "Unapproved hosting, domain and tooling choices are listed in open_decisions"
+  ],
+  "status": "review_required",
+  "blockers": [
+    "Hosting target is an owner decision",
+    "Site location (inside this repo or separate) is an owner decision"
+  ],
+  "created_from": "user",
+  "updated_at": "2026-12-27T00:00:00Z",
+  "notes": "Repo has no package.json or web project, so the default is plain static HTML, CSS and JS with no build step."
+}

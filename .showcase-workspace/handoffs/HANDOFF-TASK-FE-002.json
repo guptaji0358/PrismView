@@ -1,0 +1,25 @@
+{
+  "task_id": "TASK-FE-002",
+  "assigned_skill": "frontend-development",
+  "objective": "Correct the overstated feature copy about file loaders in website/index.html so it matches the verified evidence.",
+  "required_inputs": [
+    ".showcase-workspace/qa-report.md",
+    ".showcase-workspace/project-brief.json"
+  ],
+  "expected_outputs": [
+    "website/index.html"
+  ],
+  "dependencies": [
+    "TASK-QA-001"
+  ],
+  "completion_criteria": [
+    "Feature card no longer claims dedicated loaders for GLB, glTF, OBJ or STL",
+    "Icon claim is kept only where F-005 confirms icons exist",
+    "Build-log.md records the change"
+  ],
+  "status": "completed",
+  "blockers": [],
+  "created_from": "quality-assurance",
+  "updated_at": "2026-12-27T00:00:00Z",
+  "notes": "Issue M-1 in qa-report.md. Proposed copy: 'Open FBX models and common mesh files, and each supported file type gets its own icon.' Owner to confirm wording."
+}

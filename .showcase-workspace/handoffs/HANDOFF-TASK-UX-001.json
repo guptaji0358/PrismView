@@ -1,0 +1,32 @@
+{
+  "task_id": "TASK-UX-001",
+  "assigned_skill": "ui-ux-design",
+  "objective": "Define PrismView's showcase design system from its verified theme tokens, with WCAG contrast checks and responsive specs.",
+  "required_inputs": [
+    ".showcase-workspace/project-brief.json",
+    "app/themes/prism_dark.json",
+    "app/themes/prism_light.json",
+    "app/themes/midnight_amber.json"
+  ],
+  "expected_outputs": [
+    ".showcase-workspace/design-system.md"
+  ],
+  "dependencies": [
+    "TASK-PA-001"
+  ],
+  "completion_criteria": [
+    "Primary text and background pairs meet WCAG AA, calculated and recorded",
+    "Semantic token set covers surface, text, border, accent and state colours",
+    "Responsive behaviour is specified for mobile, tablet and desktop",
+    "prefers-reduced-motion and focus-visible states are defined"
+  ],
+  "status": "review_required",
+  "blockers": [
+    "Default theme and lead accent are owner decisions",
+    "Light accent #2d6df6 and light danger #d63b52 fail AA as body text, so text variants are specified instead",
+    "Theme.qml was not read; token mapping uses the theme JSON files only"
+  ],
+  "created_from": "user",
+  "updated_at": "2026-12-27T00:00:00Z",
+  "notes": "Contrast values were calculated for this pass. Max width 1120px and line heights are recommendations, not app values."
+}

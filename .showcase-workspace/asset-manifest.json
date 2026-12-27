@@ -1,0 +1,138 @@
+{
+  "meta": {
+    "status": "review_required",
+    "audited_at": "2026-12-27",
+    "source_dir": "app/resources",
+    "target_public_dir": null,
+    "note": "No website public/assets directory exists yet, so no optimized copies were written. Original source assets were not modified."
+  },
+  "brand_assets": [
+    {
+      "id": "BA-001",
+      "source_path": "app/resources/icons/prismview.ico",
+      "format": "ico",
+      "kind": "icon",
+      "size_kb": 31.2,
+      "width": null,
+      "height": null,
+      "light_dark_suitability": "not assessed",
+      "suggested_use": "favicon and app icon source (ICO header not parsed; confirm contained sizes)",
+      "status": "needs_optimization"
+    },
+    {
+      "id": "BA-002",
+      "source_path": "app/resources/icons/prismview_256.png",
+      "format": "png",
+      "kind": "icon",
+      "size_kb": 13.4,
+      "width": 256,
+      "height": 256,
+      "light_dark_suitability": "not assessed",
+      "suggested_use": "web icon or Open Graph logo tile at 256px; a larger source is needed for the 1200x630 social image",
+      "status": "verified_ready"
+    }
+  ],
+  "showcase_media": [
+    {
+      "id": "SM-001",
+      "slot": "file-type icon: FBX",
+      "source_path": "app/resources/filetypes/prismview_fbx.ico",
+      "web_path": null,
+      "format": "ico",
+      "width": null,
+      "height": null,
+      "aspect_ratio": null,
+      "file_size_kb": 24.8,
+      "kind": "icon",
+      "alt_text": "PrismView icon for FBX files",
+      "caption": "Document icon for FBX models",
+      "status": "needs_optimization"
+    },
+    {
+      "id": "SM-002",
+      "slot": "file-type icon: GLB",
+      "source_path": "app/resources/filetypes/prismview_glb.ico",
+      "web_path": null,
+      "format": "ico",
+      "width": null,
+      "height": null,
+      "aspect_ratio": null,
+      "file_size_kb": 24.0,
+      "kind": "icon",
+      "alt_text": "PrismView icon for GLB files",
+      "caption": "Document icon for GLB models",
+      "status": "needs_optimization"
+    },
+    {
+      "id": "SM-003",
+      "slot": "file-type icon: glTF",
+      "source_path": "app/resources/filetypes/prismview_gltf.ico",
+      "web_path": null,
+      "format": "ico",
+      "width": null,
+      "height": null,
+      "aspect_ratio": null,
+      "file_size_kb": 24.0,
+      "kind": "icon",
+      "alt_text": "PrismView icon for glTF files",
+      "caption": "Document icon for glTF models",
+      "status": "needs_optimization"
+    },
+    {
+      "id": "SM-004",
+      "slot": "file-type icon: OBJ",
+      "source_path": "app/resources/filetypes/prismview_obj.ico",
+      "web_path": null,
+      "format": "ico",
+      "width": null,
+      "height": null,
+      "aspect_ratio": null,
+      "file_size_kb": 24.8,
+      "kind": "icon",
+      "alt_text": "PrismView icon for OBJ files",
+      "caption": "Document icon for OBJ models",
+      "status": "needs_optimization"
+    },
+    {
+      "id": "SM-005",
+      "slot": "file-type icon: STL",
+      "source_path": "app/resources/filetypes/prismview_stl.ico",
+      "web_path": null,
+      "format": "ico",
+      "width": null,
+      "height": null,
+      "aspect_ratio": null,
+      "file_size_kb": 23.4,
+      "kind": "icon",
+      "alt_text": "PrismView icon for STL files",
+      "caption": "Document icon for STL models",
+      "status": "needs_optimization"
+    },
+    {
+      "id": "SM-006",
+      "slot": "hero visual (main window screenshot)",
+      "source_path": null,
+      "web_path": null,
+      "format": null,
+      "width": null,
+      "height": null,
+      "aspect_ratio": null,
+      "file_size_kb": null,
+      "kind": "screenshot",
+      "alt_text": null,
+      "caption": null,
+      "status": "owner_input_required"
+    }
+  ],
+  "optimization_actions": [
+    "Convert ICO file-type icons to PNG or SVG renditions for web use, keeping the .ico originals for file associations.",
+    "Parse the ICO headers to record contained sizes and confirm a 256px or larger frame exists for the brand icon.",
+    "Recommend an authentic app screenshot at 1600x1000 or larger, then export WebP and PNG fallback."
+  ],
+  "missing_slots": [
+    {"slot": "hero main window screenshot", "status": "owner_input_required", "capture_spec": "Windows, viewer with a loaded model, default theme, 1600x1000 or larger"},
+    {"slot": "dark and light theme screenshot pair", "status": "owner_input_required", "capture_spec": "Same model and camera view, prism_dark and prism_light themes"},
+    {"slot": "Open Graph social image", "status": "owner_input_required", "capture_spec": "1200x630 image; can reuse a verified screenshot once captured"},
+    {"slot": "demo GIF or video of orbit and convert", "status": "owner_input_required", "capture_spec": "Short clip; optional"}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "task_id": "TASK-CNT-001",
+  "assigned_skill": "content-development",
+  "objective": "Draft verified showcase copy for PrismView using project-brief.json, with owner placeholders for unpublished facts.",
+  "required_inputs": [
+    ".showcase-workspace/project-brief.json"
+  ],
+  "expected_outputs": [
+    ".showcase-workspace/content-deck.md"
+  ],
+  "dependencies": [
+    "TASK-PA-001"
+  ],
+  "completion_criteria": [
+    "Every feature claim maps to a verified item in project-brief.json",
+    "Missing download or install links use explicit owner_input_required placeholders",
+    "Section headings match the planned showcase page sections",
+    "Readability and length limits are satisfied for hero and card summaries"
+  ],
+  "status": "review_required",
+  "blockers": [
+    "Tagline, download link, release status, privacy statements, licence and converter format matrix are owner_input_required",
+    "F-004 converter claim is inferred and flagged for review"
+  ],
+  "created_from": "user",
+  "updated_at": "2026-12-27T00:00:00Z",
+  "notes": "Brief status is review_required, so copy uses only verified facts and flags the rest."
+}
