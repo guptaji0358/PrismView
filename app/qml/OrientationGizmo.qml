@@ -83,7 +83,7 @@ Item {
                 text: modelData.label
                 color: "#000000"
                 font.family: Theme.fontMono
-                font.pixelSize: 8
+                font.pixelSize: Math.round(8 * Theme.fontScale)
                 font.weight: Font.Bold
             }
             MouseArea {

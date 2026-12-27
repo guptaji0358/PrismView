@@ -183,11 +183,13 @@ def generate_qml(themes: dict[str, dict], default_id: str) -> str:
 
     lines.append("")
     lines.append("    // Typography")
+    lines.append("    // User font scale (set from ViewerController.fontScale in Main.qml)")
+    lines.append("    property real fontScale: 1.0")
     for k, v in default_theme["typography"].items():
         if isinstance(v, str):
             lines.append(f"    readonly property string {k}: _active.typography.{k}")
         else:
-            lines.append(f"    readonly property int {k}: _active.typography.{k}")
+            lines.append(f"    readonly property int {k}: Math.round(_active.typography.{k} * fontScale)")
 
     lines.append("")
     lines.append("    // Motion (ms)")

@@ -55,7 +55,8 @@ Item {
             onClicked: viewer.stepFrame(1)
         }
         StudioComboBox {
-            width: 140
+            // Wider so longer clip names are not cut off.
+            width: 200
             implicitHeight: 26
             iconName: "loop"
             enabled: viewer.hasAnimations

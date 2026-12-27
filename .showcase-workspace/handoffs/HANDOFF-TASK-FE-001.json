@@ -1,0 +1,38 @@
+{
+  "task_id": "TASK-FE-001",
+  "assigned_skill": "frontend-development",
+  "objective": "Build the PrismView showcase page as static HTML and CSS from the approved architecture, design, content and asset specs.",
+  "required_inputs": [
+    ".showcase-workspace/architecture-spec.md",
+    ".showcase-workspace/design-system.md",
+    ".showcase-workspace/content-deck.md",
+    ".showcase-workspace/asset-manifest.json"
+  ],
+  "expected_outputs": [
+    "website/index.html",
+    "website/css/tokens.css",
+    "website/css/site.css",
+    ".showcase-workspace/build-log.md"
+  ],
+  "dependencies": [
+    "TASK-WA-001",
+    "TASK-UX-001",
+    "TASK-CNT-001",
+    "TASK-AM-001"
+  ],
+  "completion_criteria": [
+    "Page serves with HTTP 200 for index, CSS and icon",
+    "No broken local asset references",
+    "Owner placeholders render as labelled notices, not dead links",
+    "build-log.md records commands and deviations"
+  ],
+  "status": "review_required",
+  "blockers": [
+    "Hosting and site location are open owner decisions; the site lives in website/ by default",
+    "Tagline, download link, release status, privacy, copyright and licence remain owner_input_required",
+    "JS-driven rendering from data/site.json was not built; the content is static HTML (see build-log deviations)"
+  ],
+  "created_from": "user",
+  "updated_at": "2026-12-27T00:00:00Z",
+  "notes": "No formal validator or Lighthouse audit was run; those belong to quality-assurance."
+}

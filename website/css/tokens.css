@@ -1,0 +1,77 @@
+/* Design tokens from .showcase-workspace/design-system.md.
+   Dark is the default. Light overrides apply when <html data-theme="light"> is set. */
+:root {
+  --bg-canvas: #000000;
+  --bg-surface: #050506;
+  --bg-surface-alt: #0e0e11;
+  --bg-surface-hover: #17171c;
+  --border-subtle: #1c1c23;
+  --border-strong: #33333f;
+  --text-primary: #f5f5f7;
+  --text-muted: #7d7d8a;
+  --text-dim: #45454f;
+  --accent-primary: #c6ff3d;
+  --accent-hover: #d9ff74;
+  --accent-pressed: #a6d92e;
+  --accent-text: #c6ff3d;
+  --text-on-accent: #050505;
+  --state-danger: #ff4d5e;
+  --state-danger-text: #ff4d5e;
+  --state-warn: #ffb020;
+
+  /* Inter is the requested face; Segoe UI and system-ui are the fallbacks. */
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: Consolas, ui-monospace, monospace;
+  --size-micro: 12px;
+  --size-small: 13px;
+  --size-body: 14px;
+  --size-title: 15px;
+  --size-heading: 20px;
+  --size-display: 26px;
+  --display-tracking: -0.03em;
+  --line-height-body: 1.6;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+
+  --radius-small: 2px;
+  --radius-control: 7px;
+  --radius-card: 12px;
+  --radius-panel: 18px;
+  --radius-pill: 999px;
+
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --motion-panel: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --max-width: 1120px;
+  color-scheme: dark;
+}
+
+/* Light (Prism Light Studio) */
+:root[data-theme="light"] {
+  --bg-canvas: #eaedf2;
+  --bg-surface: #f7f8fb;
+  --bg-surface-alt: #ffffff;
+  --bg-surface-hover: #e4e9f1;
+  --border-subtle: #cbd2df;
+  --border-strong: #9aa5b8;
+  --text-primary: #171f2c;
+  --text-muted: #4f5c72;
+  --text-dim: #8a94a6;
+  --accent-primary: #2d6df6;
+  --accent-hover: #4f84f8;
+  --accent-pressed: #1d4ec4;
+  --accent-text: #1d4ec4;
+  --text-on-accent: #ffffff;
+  --state-danger: #d63b52;
+  --state-danger-text: #7d1727;
+  --state-warn: #8a5a00;
+  color-scheme: light;
+}

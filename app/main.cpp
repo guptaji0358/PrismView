@@ -1,3 +1,4 @@
+#include "ConverterController.h"
 #include "ViewerController.h"
 #include "ViewportItem.h"
 
@@ -95,9 +96,11 @@ int main(int argc, char* argv[]) {
     qmlRegisterType<ViewportItem>("PrismView", 1, 0, "ViewportItem");
 
     ViewerController controller;
+    pv::ConverterController converter;
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("viewer"), &controller);
+    engine.rootContext()->setContextProperty(QStringLiteral("converter"), &converter);
 
     QObject::connect(
         &engine,

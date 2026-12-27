@@ -68,12 +68,12 @@
   "typography": {
     "fontFamily": "Segoe UI",
     "fontMono": "Consolas",
-    "sizeTitle": 13,
-    "sizeBody": 12,
-    "sizeSmall": 11,
-    "sizeMicro": 10,
-    "sizeHeading": 18,
-    "sizeDisplay": 24
+    "sizeTitle": 15,
+    "sizeBody": 14,
+    "sizeSmall": 13,
+    "sizeMicro": 12,
+    "sizeHeading": 20,
+    "sizeDisplay": 26
   },
   "motion": {
     "fastMs": 120,

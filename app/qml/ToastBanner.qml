@@ -47,7 +47,7 @@ Rectangle {
             anchors.centerIn: parent
             text: "\u00D7"
             color: dismissArea.containsMouse ? Theme.textOnAccent : Theme.dangerText
-            font.pixelSize: 16
+            font.pixelSize: Math.round(16 * Theme.fontScale)
         }
         MouseArea {
             id: dismissArea

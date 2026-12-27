@@ -32,7 +32,7 @@ Rectangle {
             text: "PRISM"
             color: Theme.text
             font.family: Theme.fontFamily
-            font.pixelSize: 15
+            font.pixelSize: Math.round(15 * Theme.fontScale)
             font.weight: Font.Black
             font.letterSpacing: 2
         }
@@ -42,7 +42,7 @@ Rectangle {
             text: "VIEW"
             color: Theme.accent
             font.family: Theme.fontFamily
-            font.pixelSize: 15
+            font.pixelSize: Math.round(15 * Theme.fontScale)
             font.weight: Font.Black
             font.letterSpacing: 2
         }
@@ -59,7 +59,7 @@ Rectangle {
             font.pixelSize: Theme.sizeMicro
             font.letterSpacing: 1.2
             elide: Text.ElideMiddle
-            width: Math.min(implicitWidth, bar.width * 0.35)
+            width: Math.min(implicitWidth, bar.width * 0.6)
         }
     }
 

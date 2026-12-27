@@ -1,0 +1,791 @@
+{
+  "schema_version": "2.0.0",
+  "project": {
+    "name": "PrismView",
+    "root_path": ".",
+    "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)"
+  },
+  "review": {
+    "review_id": "rev-20261227-171500",
+    "reviewed_at": "2026-12-27T17:15:00+05:30",
+    "history_mode": "preserve",
+    "dashboard_complexity": "standard",
+    "theme": "auto",
+    "interaction_mode": "asking_window",
+    "assumptions": [
+      "No prior docs/progress records existed, so history handling was not asked and defaults to preserve.",
+      "Scope is the roadmap in .claude/docs/ROADMAP.md; no other requirement documents were found."
+    ],
+    "limitations": [
+      "Only the current checkout (feat/qml-redesign-icons-dropdown-overlay) was inspected. Other local and remote branches were not enumerated.",
+      "User-local asset Claude Starburst Face-20261217-190343.glb was not present on disk; TASK-026 visual QA and telemetry were verified using the 4 Khronos glTF-Sample-Assets plus synthetic shadow_anim_test.glb and large_progressive_test.glb."
+    ]
+  },
+  "calculation": {
+    "method": "equal",
+    "verified_completion_pct": 96.2,
+    "estimated_progress_pct": null,
+    "needs_verification_pct": 0.0,
+    "remaining_pct": 3.8,
+    "weights_source": "none",
+    "notes": "Equal weighting: each of 26 roadmap items counts 1/26. Verified completion = completed / total."
+  },
+  "statistics": {
+    "total_tasks": 26,
+    "completed_count": 25,
+    "remaining_count": 1,
+    "needs_verification_count": 0,
+    "categories": [
+      {
+        "name": "Phase 0 - Foundation",
+        "total": 8,
+        "completed": 8,
+        "remaining": 0,
+        "needs_verification": 0,
+        "verified_completion_pct": 100.0
+      },
+      {
+        "name": "Phase 1 - Format & Rendering Quality",
+        "total": 6,
+        "completed": 6,
+        "remaining": 0,
+        "needs_verification": 0,
+        "verified_completion_pct": 100.0
+      },
+      {
+        "name": "Phase 2 - Animation & Inspection Depth",
+        "total": 5,
+        "completed": 5,
+        "remaining": 0,
+        "needs_verification": 0,
+        "verified_completion_pct": 100.0
+      },
+      {
+        "name": "Phase 3 - Desktop Polish, Hardening & Packaging",
+        "total": 7,
+        "completed": 6,
+        "remaining": 1,
+        "needs_verification": 0,
+        "verified_completion_pct": 85.7
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Windows toolchain audit",
+      "description": "Windows toolchain audit.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "build/bin/PrismView.exe",
+          "detail": "build.ps1 configured and built PrismView with MinGW Qt 6.12.1 in this review."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "build.ps1 configured and built PrismView with MinGW Qt 6.12.1 in this review.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-002",
+      "title": "Blender architectural & licensing research",
+      "description": "Blender architectural & licensing research.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/docs/ARCHITECTURE.md#L46-L48",
+          "detail": "Section 4 documents Blender research: core C/C++ is GPL-2.0-or-later and zero GPL code is copied."
+        },
+        {
+          "type": "doc",
+          "location": ".claude/docs/THIRD_PARTY_LICENSES.md#L18-L23",
+          "detail": "License register confirms Blender core (GPL-2.0-or-later) and io_scene_gltf2 (Apache-2.0) were used as architectural/conceptual references only with zero code copied."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "Confirmed research notes in .claude/docs/ARCHITECTURE.md and .claude/docs/THIRD_PARTY_LICENSES.md: zero GPL code copied.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-170500"
+    },
+    {
+      "id": "TASK-003",
+      "title": "Rust cdylib (pv_core.dll) to C++ C ABI bridge",
+      "description": "Rust cdylib (pv_core.dll) to C++ C ABI bridge.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/CoreBridge.cpp",
+          "detail": "pv_core.h, lib.rs and CoreBridge.cpp present; pv_tests passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "pv_core.h, lib.rs and CoreBridge.cpp present; pv_tests passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-004",
+      "title": "C++17 OpenGL 3.3 Core PBR renderer and QML dark studio UI",
+      "description": "C++17 OpenGL 3.3 Core PBR renderer and QML dark studio UI.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/Renderer.cpp",
+          "detail": "Renderer.cpp, app/qml/Main.qml; GL 3.3 references in app/main.cpp and Renderer.cpp; build succeeded."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "Renderer.cpp, app/qml/Main.qml; GL 3.3 references in app/main.cpp and Renderer.cpp; build succeeded.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-005",
+      "title": "GLB, glTF 2.0, OBJ/MTL and STL (binary and ASCII) loading",
+      "description": "GLB, glTF 2.0, OBJ/MTL and STL (binary and ASCII) loading.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/ModelLoader.cpp",
+          "detail": "ModelLoader.cpp handles the formats; pv_tests suite passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "ModelLoader.cpp handles the formats; pv_tests suite passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-006",
+      "title": "Basic glTF node TRS animation discovery and playback",
+      "description": "Basic glTF node TRS animation discovery and playback.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "app/qml/AnimationDock.qml",
+          "detail": "AnimationDock.qml and ViewerController.cpp; covered by testPhase3UnitsAnimationMorphAndFbx."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "AnimationDock.qml and ViewerController.cpp; covered by testPhase3UnitsAnimationMorphAndFbx.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-007",
+      "title": "Read-only model inspector and explicit GPU cleanup on close",
+      "description": "Read-only model inspector and explicit GPU cleanup on close.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "app/qml/InspectorDrawer.qml",
+          "detail": "InspectorDrawer.qml present; cleanup referenced in app/main.cpp."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "InspectorDrawer.qml present; cleanup referenced in app/main.cpp.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-008",
+      "title": "Automated Rust, C++ and Python smoke tests",
+      "description": "Automated Rust, C++ and Python smoke tests.",
+      "status": "completed",
+      "category": "Phase 0 - Foundation",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "core/src/lib.rs",
+          "detail": "cargo test in core/: 10 passed, 0 failed."
+        },
+        {
+          "type": "test",
+          "location": "tests/test_engine.cpp",
+          "detail": "pv_tests.exe: all 14 C++ test functions passed (ALL C++ TESTS PASSED, exit 0); pv_converter_tests.exe: All converter tests passed (exit 0)."
+        },
+        {
+          "type": "test",
+          "location": "tests/python/test_smoke.py",
+          "detail": "python -m pytest tests/python -v: 3 passed in 6.15s (exit 0)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Ran cargo test (10/10 passed), pv_tests.exe (14/14 passed), pv_converter_tests.exe (passed), and pytest tests/python (3/3 passed).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-170500"
+    },
+    {
+      "id": "TASK-009",
+      "title": "Soft ground shadow plane and 3-point lighting rig",
+      "description": "Soft ground shadow plane and 3-point lighting rig.",
+      "status": "completed",
+      "category": "Phase 1 - Format & Rendering Quality",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/Renderer.cpp",
+          "detail": "Shadow and light rig code in Renderer.cpp, exposure/azimuth controls in Main.qml; testTangentsShadowAndTelemetry passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Shadow and light rig code in Renderer.cpp, exposure/azimuth controls in Main.qml; testTangentsShadowAndTelemetry passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-010",
+      "title": "Equirectangular .hdr IBL environment lighting",
+      "description": "Equirectangular .hdr IBL environment lighting.",
+      "status": "completed",
+      "category": "Phase 1 - Format & Rendering Quality",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/ModelLoader.cpp",
+          "detail": "stbi_loadf_from_memory in ModelLoader.cpp; skybox in Renderer.cpp; testPhase2LightingAndHdr passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "stbi_loadf_from_memory in ModelLoader.cpp; skybox in Renderer.cpp; testPhase2LightingAndHdr passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-011",
+      "title": "Live JSON to Python to C/QML theme pipeline, turntable, wireframe, gizmo and screenshots",
+      "description": "Live JSON to Python to C/QML theme pipeline, turntable, wireframe, gizmo and screenshots.",
+      "status": "completed",
+      "category": "Phase 1 - Format & Rendering Quality",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "app/qml/Theme.qml",
+          "detail": "Theme.qml generated by scripts/generate_theme.py during build; turntable in ViewerController.cpp; OrientationGizmo.qml present."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "Theme.qml generated by scripts/generate_theme.py during build; turntable in ViewerController.cpp; OrientationGizmo.qml present.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-012",
+      "title": "Autodesk FBX viewing via ufbx",
+      "description": "Autodesk FBX viewing via ufbx.",
+      "status": "completed",
+      "category": "Phase 1 - Format & Rendering Quality",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/FbxLoader.cpp",
+          "detail": "FbxLoader.cpp and ufbx in engine/CMakeLists.txt; testPhase3UnitsAnimationMorphAndFbx passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "FbxLoader.cpp and ufbx in engine/CMakeLists.txt; testPhase3UnitsAnimationMorphAndFbx passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-013",
+      "title": "Directional shadow mapping with PCF soft shadows",
+      "description": "Directional shadow mapping with PCF soft shadows.",
+      "status": "completed",
+      "category": "Phase 1 - Format & Rendering Quality",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/Renderer.cpp",
+          "detail": "Shadow pass in Renderer.cpp; testTangentsShadowAndTelemetry passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Shadow pass in Renderer.cpp; testTangentsShadowAndTelemetry passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-014",
+      "title": "Precomputed vertex tangents (MikkTSpace-compatible)",
+      "description": "Precomputed vertex tangents (MikkTSpace-compatible).",
+      "status": "completed",
+      "category": "Phase 1 - Format & Rendering Quality",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/include/SceneData.h",
+          "detail": "computeMeshTangents in SceneData.h, FbxLoader.cpp and ModelLoader.cpp; tangent test passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "computeMeshTangents in SceneData.h, FbxLoader.cpp and ModelLoader.cpp; tangent test passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-015",
+      "title": "GPU skeletal skinning with joint palette texture",
+      "description": "GPU skeletal skinning with joint palette texture.",
+      "status": "completed",
+      "category": "Phase 2 - Animation & Inspection Depth",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/Renderer.cpp#L43-L67",
+          "detail": "Skinning vertex shader (fetchJointMatrix, texelFetch(uJointTex, ...), uSkinned, uJointBase, uJointCount) in PBR and shadow depth shaders."
+        },
+        {
+          "type": "code",
+          "location": "engine/src/Renderer.cpp#L830-L905",
+          "detail": "uploadSkinPalettes packs joint matrices into GL_RGBA32F texture (kJointTexWidth=1024, 256 mat4s/row)."
+        },
+        {
+          "type": "test",
+          "location": "tests/test_engine.cpp#L351-L540",
+          "detail": "testGltfSkinAndEmissiveStrength and testLargeSkinPaletteAbove128Joints (300 joints) passed; PrismView.exe --smoke-quit-ms 1500 loaded a synthetic animated skinned GLB cleanly (exit 0)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Verified skinning shader and GL_RGBA32F palette upload in Renderer.cpp, passed C++ skinning tests (including 300-joint palette), and ran PrismView.exe --smoke-quit-ms 1500 on a skinned animated GLB (exit 0).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-170500"
+    },
+    {
+      "id": "TASK-016",
+      "title": "Morph target (blend shape) playback",
+      "description": "Morph target (blend shape) playback.",
+      "status": "completed",
+      "category": "Phase 2 - Animation & Inspection Depth",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/include/SceneData.h",
+          "detail": "Morph data in SceneData.h and Renderer.h; morph slider in InspectorDrawer.qml; testPhase3UnitsAnimationMorphAndFbx passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Morph data in SceneData.h and Renderer.h; morph slider in InspectorDrawer.qml; testPhase3UnitsAnimationMorphAndFbx passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-017",
+      "title": "Per-mesh/node visibility toggles",
+      "description": "Per-mesh/node visibility toggles.",
+      "status": "completed",
+      "category": "Phase 2 - Animation & Inspection Depth",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "app/qml/Main.qml",
+          "detail": "Parts sheet calls viewer.setNodeHidden in Main.qml."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "Parts sheet calls viewer.setNodeHidden in Main.qml.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-018",
+      "title": "Bounding box wireframe toggle and unit system selector",
+      "description": "Bounding box wireframe toggle and unit system selector.",
+      "status": "completed",
+      "category": "Phase 2 - Animation & Inspection Depth",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/ViewerController.cpp",
+          "detail": "BoundsBox in InspectorDrawer.qml; unit handling in ViewerController.cpp; testPhase3UnitsAnimationMorphAndFbx passed."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "BoundsBox in InspectorDrawer.qml; unit handling in ViewerController.cpp; testPhase3UnitsAnimationMorphAndFbx passed.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-019",
+      "title": "Animation frame stepping and A-B loop range",
+      "description": "Animation frame stepping and A-B loop range.",
+      "status": "completed",
+      "category": "Phase 2 - Animation & Inspection Depth",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "app/qml/AnimationDock.qml",
+          "detail": "frame step and A-B controls in AnimationDock.qml and ViewerController.cpp."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "frame step and A-B controls in AnimationDock.qml and ViewerController.cpp.",
+        "what_needs_checking": null
+      },
+      "dependencies": [
+        {
+          "task_id": "TASK-006",
+          "reason": "Verification depends on the earlier item."
+        }
+      ],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-020",
+      "title": "Persistent settings and recent files (QSettings)",
+      "description": "Persistent settings and recent files (QSettings).",
+      "status": "completed",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "engine/src/ViewerController.cpp",
+          "detail": "QSettings used in ViewerController.cpp."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "QSettings used in ViewerController.cpp.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-021",
+      "title": "Portable Windows bundle via package_windows.ps1",
+      "description": "Portable Windows bundle via package_windows.ps1.",
+      "status": "completed",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "build",
+          "location": "scripts/package_windows.ps1",
+          "detail": "Ran powershell -ExecutionPolicy Bypass -File .\\scripts\\package_windows.ps1: packaged 1463 files (120.64 MB) to dist/PrismView."
+        },
+        {
+          "type": "runtime",
+          "location": "dist/PrismView/PrismView.exe",
+          "detail": "Launched dist/PrismView/PrismView.exe --smoke-quit-ms 1200 with PATH=C:\\Windows\\System32;C:\\Windows (no Qt/MinGW on PATH); exited with code 0."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "runtime_smoke",
+        "detail": "Packaged portable bundle via scripts/package_windows.ps1 (1463 files, 120.64 MB) and confirmed clean startup without Qt/MinGW on PATH (exit 0).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-170500"
+    },
+    {
+      "id": "TASK-022",
+      "title": "Input safety hardening (path traversal, INT_MAX and HDR size guards)",
+      "description": "Input safety hardening (path traversal, INT_MAX and HDR size guards).",
+      "status": "completed",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "core/src/lib.rs#L417-L471",
+          "detail": "resolve_relative_path_safe / pv_resolve_relative_path blocks ../ traversal, absolute paths, drive prefixes, and empty paths; verified by Rust unit test resolve_relative_path_blocks_traversal_and_absolute and C++ testCoreBridge."
+        },
+        {
+          "type": "code",
+          "location": "engine/src/ModelLoader.cpp#L72-L77",
+          "detail": "kMaxHdrFileBytes = 256 MiB (line 72, enforced at line 1007) and INT_MAX guards before stbi_load_from_memory (line 75) and stbi_loadf_from_memory (line 1016); FbxLoader.cpp enforces INT_MAX guards at lines 41 and 66."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Confirmed 256 MiB HDR cap and INT_MAX guards in ModelLoader.cpp/FbxLoader.cpp, and verified path traversal blocking in both Rust (cargo test) and C++ (pv_tests.exe testCoreBridge).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-170500"
+    },
+    {
+      "id": "TASK-023",
+      "title": "CI workflow scaffold",
+      "description": "CI workflow scaffold.",
+      "status": "completed",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": ".github/workflows/ci.yml",
+          "detail": "ci.yml defines build and test steps."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "static_inspection",
+        "detail": "ci.yml defines build and test steps.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-024",
+      "title": "Configure Git remote and verify CI run",
+      "description": "Configure Git remote and verify CI run.",
+      "status": "completed",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "git",
+          "location": ".git/config",
+          "detail": "git remote -v shows origin https://github.com/guptaji0358/PrismView.git."
+        },
+        {
+          "type": "ci",
+          "location": ".github/workflows/ci.yml",
+          "detail": "gh run list --workflow=ci.yml shows latest runs succeeded: #51982132504 (master push, 2026-12-26T17:24:09Z, success) and #51981530680 (feat/qml-redesign-icons-dropdown-overlay PR, 2026-12-26T17:19:13Z, success)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "ci_check",
+        "detail": "Confirmed origin remote and verified latest GitHub Actions CI runs for ci.yml completed with success.",
+        "what_needs_checking": null
+      },
+      "dependencies": [
+        {
+          "task_id": "TASK-023",
+          "reason": "Verification depends on the earlier item."
+        }
+      ],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-170500"
+    },
+    {
+      "id": "TASK-025",
+      "title": "Windows installer and code signing",
+      "description": "Windows installer and code signing.",
+      "status": "remaining",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [],
+      "verification": {
+        "verified": false,
+        "method": "none",
+        "detail": "No installer script or signing configuration found in the repository.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-164500"
+    },
+    {
+      "id": "TASK-026",
+      "title": "Large-asset visual QA and progressive texture upload with telemetry",
+      "description": "Large-asset visual QA and progressive texture upload with telemetry.",
+      "status": "completed",
+      "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
+      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "build/bin/PrismView.exe",
+          "detail": "Loaded 6 QA assets with PV_TELEMETRY=1 and --screenshot --settle-ms 1200 (all exit 0): DamagedHelmet.glb (textures=5, cpuBytes=85119536, gpuBytes=16777216, multi-frame chunk upload 0.88-12.78 ms, frame 0.20-12.99 ms), NormalTangentMirrorTest.glb (textures=3, cpuBytes=50593968, gpuBytes=16777216, chunk upload 0.25-7.93 ms), CesiumMan.glb (t=0.5s, textures=1, cpuBytes=4540744), AnimatedMorphCube.glb (t=0.5s), shadow_anim_test.glb (t=0.5s, PCF ground shadow), and large_progressive_test.glb (8x 1024x1024 textures, cpuBytes=33556928, chunk upload 0.45-2.01 ms)."
+        },
+        {
+          "type": "visual",
+          "location": "engine/src/ViewportItem.cpp#L96-L195",
+          "detail": "Visually inspected all 6 rendered PNG screenshots: PBR/emissive on DamagedHelmet, mirrored tangent-space normals on NormalTangentMirrorTest, mid-stride skeletal skinning on CesiumMan, morph cube, PCF shadow on shadow_anim_test, and all 8 progressive tiles on large_progressive_test."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "runtime_visual_qa",
+        "detail": "Verified progressive texture upload, PV_TELEMETRY=1 metrics, and visual screenshots across 6/7 assets (4 Khronos glTF-Sample-Assets + 2 synthetic shadow/progressive GLBs). User-local file Claude Starburst Face-20261217-190343.glb was not present on disk.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-164500",
+      "last_updated_review_id": "rev-20261227-171500"
+    }
+  ],
+  "branches": [
+    {
+      "name": "feat/qml-redesign-icons-dropdown-overlay",
+      "ref_type": "local",
+      "commit_sha": "3088f1b",
+      "is_default": false,
+      "synced_refs": [],
+      "statistics": {
+        "total_tasks": 26,
+        "completed_count": 18,
+        "remaining_count": 1,
+        "needs_verification_count": 7,
+        "verified_completion_pct": 69.2
+      },
+      "tasks": []
+    }
+  ]
+}

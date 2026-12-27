@@ -25,7 +25,7 @@ Item {
         property string value: ""
         property string iconName: ""
         width: parent ? parent.width : 0
-        height: 18
+        height: Math.max(Math.round(18 * Theme.fontScale), valueText.implicitHeight)
         StudioIcon {
             visible: parent.iconName.length > 0
             anchors.left: parent.left
@@ -45,13 +45,15 @@ Item {
             font.letterSpacing: 0.8
         }
         Text {
+            id: valueText
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width * 0.58
+            width: parent.width * 0.7
             horizontalAlignment: Text.AlignRight
             text: parent.value
             color: Theme.text
-            elide: Text.ElideLeft
+            // Stays on one line when it fits; wraps only when a value is too long.
+            wrapMode: Text.WrapAnywhere
             font.family: Theme.fontMono
             font.pixelSize: Theme.sizeSmall
         }
@@ -122,7 +124,7 @@ Item {
                 }
                 StudioComboBox {
                     width: drawer.width - 32 - 130 - 6
-                    implicitHeight: 26
+                    implicitHeight: Math.round(26 * Theme.fontScale)
                     model: ["Meters", "Centimeters", "Millimeters"]
                     iconName: "size"
                     currentIndex: viewer.unitSystem
@@ -131,7 +133,7 @@ Item {
             }
             StudioComboBox {
                 width: parent.width
-                implicitHeight: 26
+                implicitHeight: Math.round(26 * Theme.fontScale)
                 iconName: "shading"
                 itemIcons: ["shading", "axes", "rough", "metal", "grid"]
                 model: ["Standard Shading", "Normals", "Roughness", "Metallic", "UV Checker"]
@@ -178,7 +180,7 @@ Item {
                     width: body.width
                     text: String(modelData)
                     color: Theme.textMuted
-                    elide: Text.ElideMiddle
+                    wrapMode: Text.WrapAnywhere
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.sizeSmall
                 }

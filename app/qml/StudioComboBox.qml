@@ -80,7 +80,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: combo.open ? "\u25B4" : "\u25BE"
         color: Theme.textMuted
-        font.pixelSize: 9
+        font.pixelSize: Math.round(9 * Theme.fontScale)
     }
 
     MouseArea {
@@ -122,7 +122,8 @@ Item {
                     required property int index
                     required property var modelData
                     width: rows.width
-                    height: 26
+                    // Grows with the text size so larger fonts are not clipped.
+                    height: Math.max(26, Math.round(Theme.sizeMicro * 2.2))
                     radius: Theme.radiusSmall
                     color: index === combo.currentIndex ? Theme.accentSoft
                            : (rowArea.containsMouse ? Theme.surfaceHover : "transparent")
