@@ -66,7 +66,7 @@ Window {
         inputUrl = url
         if (!inputSupported) {
             outputUrl = ""
-            setStatus("Unsupported format ." + inputExt + ". Use OBJ, STL, PLY, glTF/GLB or FBX.", true)
+            setStatus("Unsupported format ." + inputExt + ". Use OBJ, STL, PLY, glTF/GLB, FBX or BLEND.", true)
             return
         }
         outputUrl = outputWithFormat(url, outputIndex)
@@ -74,16 +74,35 @@ Window {
     }
 
     // Runs the conversion, or asks for Blender first when a .blend needs it.
+    // Runs the conversion on a worker thread; the result arrives in converter.finished.
     function runConvert() {
+        if (converter.busy)
+            return
         if (needsBlender) {
             blenderAsk.open()
             return
         }
-        const err = converter.convert(inputUrl, outputUrl)
-        if (err === "")
-            setStatus("Saved: " + stripFileUrl(outputUrl), false)
-        else
+        const err = converter.startConvert(inputUrl, outputUrl)
+        if (err !== "")
             setStatus(err, true)
+        else
+            setStatus("Converting…", false)
+    }
+
+    Connections {
+        target: converter
+        function onFinished(error, outputPath) {
+            if (error === "")
+                converterWindow.setStatus("Saved: " + converterWindow.stripFileUrl(outputPath), false)
+            else
+                converterWindow.setStatus(error, true)
+        }
+    }
+
+    // Formats with a PrismView file-type icon (app/resources/filetypes).
+    readonly property var iconExts: ["obj", "stl", "gltf", "glb", "fbx"]
+    function hasIcon(ext) {
+        return iconExts.indexOf(ext) >= 0
     }
 
     function chooseFormat(index) {
@@ -226,22 +245,49 @@ Window {
                 width: parent.width - 40
                 spacing: Theme.spacingSm
 
+                // File-type icon: the same .ico registered for file associations.
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: converterWindow.inputSupported && converterWindow.hasIcon(converterWindow.inputExt)
+                    source: visible ? "image://fileicon/" + converterWindow.inputExt : ""
+                    sourceSize.width: 72
+                    sourceSize.height: 72
+                    width: 72
+                    height: 72
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    asynchronous: true
+                }
+
                 // Format badge: shows the detected format once a file is chosen.
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     visible: converterWindow.inputExt !== ""
-                    width: badgeText.implicitWidth + 20
+                    width: badgeRow.implicitWidth + 20
                     height: 26
                     radius: Theme.radiusPill
                     color: converterWindow.inputSupported ? Theme.accent : Theme.dangerBg
-                    Label {
-                        id: badgeText
+                    Row {
+                        id: badgeRow
                         anchors.centerIn: parent
-                        text: converterWindow.inputExt.toUpperCase()
-                        color: converterWindow.inputSupported ? Theme.textOnAccent : Theme.dangerText
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.sizeMicro
-                        font.bold: true
+                        spacing: 6
+                        Image {
+                            visible: converterWindow.inputSupported && converterWindow.hasIcon(converterWindow.inputExt)
+                            source: visible ? "image://fileicon/" + converterWindow.inputExt : ""
+                            sourceSize.width: 16
+                            sourceSize.height: 16
+                            width: 16
+                            height: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Label {
+                            id: badgeText
+                            text: converterWindow.inputExt.toUpperCase()
+                            color: converterWindow.inputSupported ? Theme.textOnAccent : Theme.dangerText
+                            font.family: Theme.fontMono
+                            font.pixelSize: Theme.sizeMicro
+                            font.bold: true
+                        }
                     }
                 }
 
@@ -261,7 +307,7 @@ Window {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: converterWindow.inputUrl === ""
-                        ? "or click to browse · OBJ · STL · PLY · glTF · GLB · FBX"
+                        ? "or click to browse · OBJ · STL · PLY · glTF · GLB · FBX · BLEND"
                         : "click to choose another file"
                     color: Theme.textMuted
                     font.family: Theme.fontMono
@@ -347,14 +393,26 @@ Window {
                             border.color: selected ? Theme.accent : Theme.border
                             Behavior on color { ColorAnimation { duration: Theme.fastMs } }
 
-                            Label {
+                            Row {
                                 anchors.centerIn: parent
-                                text: modelData.label
-                                color: selected ? Theme.textOnAccent : Theme.textMuted
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.sizeMicro
-                                font.bold: selected
-                                font.letterSpacing: 1
+                                spacing: 6
+                                Image {
+                                    visible: converterWindow.hasIcon(modelData.ext)
+                                    source: visible ? "image://fileicon/" + modelData.ext : ""
+                                    sourceSize.width: 16
+                                    sourceSize.height: 16
+                                    width: 16
+                                    height: 16
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Label {
+                                    text: modelData.label
+                                    color: selected ? Theme.textOnAccent : Theme.textMuted
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: Theme.sizeMicro
+                                    font.bold: selected
+                                    font.letterSpacing: 1
+                                }
                             }
                             MouseArea {
                                 id: chipArea
@@ -392,6 +450,7 @@ Window {
 
             Label {
                 anchors.centerIn: parent
+                visible: !converter.busy
                 text: "CONVERT TO " + converterWindow.writeFormats[converterWindow.outputIndex].label
                 color: converterWindow.canConvert ? Theme.textOnAccent : Theme.textMuted
                 font.family: Theme.fontMono
@@ -399,11 +458,52 @@ Window {
                 font.bold: true
                 font.letterSpacing: 1.5
             }
+
+            // Progress while converting: stage text and a bar over the step count.
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                anchors.topMargin: 6
+                anchors.bottomMargin: 6
+                visible: converter.busy
+                spacing: 4
+                Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "STEP " + converter.step + " OF " + converter.stepCount + " · " + converter.stage
+                    color: Theme.textOnAccent
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.sizeMicro
+                    font.bold: true
+                    elide: Text.ElideMiddle
+                }
+                ProgressBar {
+                    id: convertProgress
+                    Layout.fillWidth: true
+                    from: 0
+                    to: converter.stepCount
+                    value: converter.step - 0.5
+                    background: Rectangle {
+                        implicitHeight: 6
+                        radius: 3
+                        color: Theme.textOnAccent
+                        opacity: 0.25
+                    }
+                    contentItem: Rectangle {
+                        implicitHeight: 6
+                        radius: 3
+                        color: Theme.textOnAccent
+                        width: convertProgress.visualPosition * convertProgress.width
+                    }
+                }
+            }
+
             MouseArea {
                 id: convertArea
                 anchors.fill: parent
                 hoverEnabled: true
-                enabled: converterWindow.canConvert
+                enabled: converterWindow.canConvert && !converter.busy
                 cursorShape: Qt.PointingHandCursor
                 onClicked: converterWindow.runConvert()
             }
