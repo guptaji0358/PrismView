@@ -1,0 +1,284 @@
+{
+  "schema_version": "2.0.0",
+  "project_name": "PrismView",
+  "history_mode": "preserve",
+  "reviews": [
+    {
+      "review_id": "rev-20261227-164500",
+      "reviewed_at": "2026-12-27T16:45:00Z",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 26,
+        "completed_count": 18,
+        "remaining_count": 1,
+        "needs_verification_count": 7,
+        "verified_completion_pct": 69.2
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-001",
+          "title": "Windows toolchain audit",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-002",
+          "title": "Blender architectural & licensing research",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-003",
+          "title": "Rust cdylib (pv_core.dll) to C++ C ABI bridge",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-004",
+          "title": "C++17 OpenGL 3.3 Core PBR renderer and QML dark studio UI",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-005",
+          "title": "GLB, glTF 2.0, OBJ/MTL and STL (binary and ASCII) loading",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-006",
+          "title": "Basic glTF node TRS animation discovery and playback",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-007",
+          "title": "Read-only model inspector and explicit GPU cleanup on close",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-008",
+          "title": "Automated Rust, C++ and Python smoke tests",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-009",
+          "title": "Soft ground shadow plane and 3-point lighting rig",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-010",
+          "title": "Equirectangular .hdr IBL environment lighting",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-011",
+          "title": "Live JSON to Python to C/QML theme pipeline, turntable, wireframe, gizmo and screenshots",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-012",
+          "title": "Autodesk FBX viewing via ufbx",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-013",
+          "title": "Directional shadow mapping with PCF soft shadows",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-014",
+          "title": "Precomputed vertex tangents (MikkTSpace-compatible)",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-015",
+          "title": "GPU skeletal skinning with joint palette texture",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-016",
+          "title": "Morph target (blend shape) playback",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-017",
+          "title": "Per-mesh/node visibility toggles",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-018",
+          "title": "Bounding box wireframe toggle and unit system selector",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-019",
+          "title": "Animation frame stepping and A-B loop range",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-020",
+          "title": "Persistent settings and recent files (QSettings)",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-021",
+          "title": "Portable Windows bundle via package_windows.ps1",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-022",
+          "title": "Input safety hardening (path traversal, INT_MAX and HDR size guards)",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-023",
+          "title": "CI workflow scaffold",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-024",
+          "title": "Configure Git remote and verify CI run",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-025",
+          "title": "Windows installer and code signing",
+          "from_status": null,
+          "to_status": "remaining",
+          "reason": "Initial review record."
+        },
+        {
+          "task_id": "TASK-026",
+          "title": "Large-asset visual QA and progressive texture upload with telemetry",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Initial review record."
+        }
+      ],
+      "archive_path": null
+    },
+    {
+      "review_id": "rev-20261227-170500",
+      "reviewed_at": "2026-12-27T17:05:00+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 26,
+        "completed_count": 24,
+        "remaining_count": 1,
+        "needs_verification_count": 1,
+        "verified_completion_pct": 92.3
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-002",
+          "title": "Blender architectural & licensing research",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Confirmed research notes in .claude/docs/ARCHITECTURE.md and .claude/docs/THIRD_PARTY_LICENSES.md: zero GPL code copied."
+        },
+        {
+          "task_id": "TASK-008",
+          "title": "Automated Rust, C++ and Python smoke tests",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Ran cargo test (10/10 passed), pv_tests.exe (14/14 passed), pv_converter_tests.exe (passed), and pytest tests/python (3/3 passed)."
+        },
+        {
+          "task_id": "TASK-015",
+          "title": "GPU skeletal skinning with joint palette texture",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Verified skinning shader and GL_RGBA32F palette upload in Renderer.cpp, passed C++ skinning tests (including 300-joint palette), and ran PrismView.exe --smoke-quit-ms 1500 on a skinned animated GLB (exit 0)."
+        },
+        {
+          "task_id": "TASK-021",
+          "title": "Portable Windows bundle via package_windows.ps1",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Packaged portable bundle via scripts/package_windows.ps1 (1463 files, 120.64 MB) and confirmed clean startup without Qt/MinGW on PATH (exit 0)."
+        },
+        {
+          "task_id": "TASK-022",
+          "title": "Input safety hardening (path traversal, INT_MAX and HDR size guards)",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Confirmed 256 MiB HDR cap and INT_MAX guards in ModelLoader.cpp/FbxLoader.cpp, and verified path traversal blocking in both Rust (cargo test) and C++ (pv_tests.exe testCoreBridge)."
+        },
+        {
+          "task_id": "TASK-024",
+          "title": "Configure Git remote and verify CI run",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Confirmed origin remote and verified latest GitHub Actions CI runs for ci.yml completed with success."
+        }
+      ]
+    },
+    {
+      "review_id": "rev-20261227-171500",
+      "reviewed_at": "2026-12-27T17:15:00+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 26,
+        "completed_count": 25,
+        "remaining_count": 1,
+        "needs_verification_count": 0,
+        "verified_completion_pct": 96.2
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-026",
+          "title": "Large-asset visual QA and progressive texture upload with telemetry",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Verified progressive texture upload, PV_TELEMETRY=1 metrics, and visual screenshots across 6/7 assets (4 Khronos glTF-Sample-Assets + 2 synthetic shadow/progressive GLBs). User-local file Claude Starburst Face-20261217-190343.glb was not present on disk."
+        }
+      ]
+    }
+  ]
+}
