@@ -18,7 +18,9 @@ Window {
     flags: Qt.Dialog
 
     // Formats the built-in engine can read and write (see MeshConverter.h).
-    readonly property var readableExts: ["obj", "stl", "ply", "gltf", "glb", "fbx"]
+    readonly property var readableExts: ["obj", "stl", "ply", "gltf", "glb", "fbx", "blend"]
+    // .blend needs a Blender install; only that case opens the ask dialog.
+    readonly property bool needsBlender: inputExt === "blend" && !converter.blenderAvailable
     readonly property var writeFormats: [
         { label: "OBJ", ext: "obj", filter: "Wavefront OBJ (*.obj)" },
         { label: "STL", ext: "stl", filter: "Binary STL (*.stl)" },
@@ -71,6 +73,19 @@ Window {
         setStatus("", false)
     }
 
+    // Runs the conversion, or asks for Blender first when a .blend needs it.
+    function runConvert() {
+        if (needsBlender) {
+            blenderAsk.open()
+            return
+        }
+        const err = converter.convert(inputUrl, outputUrl)
+        if (err === "")
+            setStatus("Saved: " + stripFileUrl(outputUrl), false)
+        else
+            setStatus(err, true)
+    }
+
     function chooseFormat(index) {
         outputIndex = index
         if (outputUrl !== "")
@@ -81,15 +96,50 @@ Window {
         id: inputDialog
         title: "Choose model to convert"
         nameFilters: [
-            "Supported 3D Models (*.obj *.stl *.ply *.gltf *.glb *.fbx)",
+            "Supported 3D Models (*.obj *.stl *.ply *.gltf *.glb *.fbx *.blend)",
             "Wavefront OBJ (*.obj)",
             "STL Mesh (*.stl)",
             "PLY Mesh (*.ply)",
             "glTF 2.0 (*.glb *.gltf)",
             "Autodesk FBX (*.fbx)",
+            "Blender Scene (*.blend)",
             "All Files (*.*)"
         ]
         onAccepted: converterWindow.applyInput(selectedFile.toString())
+    }
+
+    // Asks the user for blender.exe when a .blend is chosen and Blender is not found.
+    FileDialog {
+        id: blenderDialog
+        title: "Locate blender.exe"
+        nameFilters: ["Blender executable (blender.exe)", "All Files (*.*)"]
+        onAccepted: {
+            const reason = converter.setBlenderPath(selectedFile.toString())
+            if (reason !== "") {
+                converterWindow.setStatus(reason, true)
+                return
+            }
+            converterWindow.runConvert()
+        }
+    }
+
+    Dialog {
+        id: blenderAsk
+        parent: Overlay.overlay
+        modal: true
+        title: "Blender is needed for .blend files"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Component.onCompleted: standardButton(Dialog.Ok).text = "Locate blender.exe"
+        onAccepted: blenderDialog.open()
+        Label {
+            width: 360
+            wrapMode: Text.WordWrap
+            color: Theme.text
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.sizeBody
+            text: "PrismView does not need Blender for other formats. To convert this .blend file, "
+                + "point PrismView at a Blender install, or cancel and convert a different format."
+        }
     }
 
     FileDialog {
@@ -355,13 +405,7 @@ Window {
                 hoverEnabled: true
                 enabled: converterWindow.canConvert
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    const err = converter.convert(converterWindow.inputUrl, converterWindow.outputUrl)
-                    if (err === "")
-                        converterWindow.setStatus("Saved: " + converterWindow.stripFileUrl(converterWindow.outputUrl), false)
-                    else
-                        converterWindow.setStatus(err, true)
-                }
+                onClicked: converterWindow.runConvert()
             }
         }
     }
