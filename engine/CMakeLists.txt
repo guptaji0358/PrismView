@@ -8,6 +8,15 @@ add_library(pv_engine STATIC
     include/Renderer.h
     include/ViewportItem.h
     include/ViewerController.h
+    include/MeshConverter.h
+    include/MeshConverterInternal.h
+    src/MeshConverter.cpp
+    src/MeshConverterRead.cpp
+    src/MeshConverterPly.cpp
+    src/MeshConverterWrite.cpp
+    src/MeshConverterGlb.cpp
+    include/ConverterController.h
+    src/ConverterController.cpp
     src/CoreBridge.cpp
     src/OrbitCamera.cpp
     src/ModelLoader.cpp

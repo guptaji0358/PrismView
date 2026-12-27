@@ -20,3 +20,17 @@ add_custom_command(TARGET pv_tests POST_BUILD
 )
 
 add_test(NAME pv_tests COMMAND pv_tests)
+
+add_executable(pv_converter_tests
+    test_converter.cpp
+)
+
+target_link_libraries(pv_converter_tests PRIVATE
+    pv_engine
+)
+
+set_target_properties(pv_converter_tests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
+add_test(NAME pv_converter_tests COMMAND pv_converter_tests)
