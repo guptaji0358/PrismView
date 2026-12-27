@@ -5,6 +5,7 @@
     <file alias="prismview_256.png">icons/prismview_256.png</file>
   </qresource>
   <qresource prefix="/filetypes">
+    <file alias="prismview_blend.ico">filetypes/prismview_blend.ico</file>
     <file alias="prismview_fbx.ico">filetypes/prismview_fbx.ico</file>
     <file alias="prismview_glb.ico">filetypes/prismview_glb.ico</file>
     <file alias="prismview_gltf.ico">filetypes/prismview_gltf.ico</file>
