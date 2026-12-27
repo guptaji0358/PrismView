@@ -26,6 +26,7 @@ qt_add_qml_module(PrismView
         qml/OrientationGizmo.qml
         qml/EmptyStateOverlay.qml
         qml/ToastBanner.qml
+        qml/ConverterWindow.qml
         qml/Main.qml
         qml/components/GlassPanel.qml
         qml/components/SpringButton.qml

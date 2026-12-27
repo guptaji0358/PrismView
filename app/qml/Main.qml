@@ -51,6 +51,12 @@ Window {
     Shortcut { sequence: "5"; onActivated: viewer.setCameraPreset(5) }
     Shortcut { sequence: "6"; onActivated: viewer.setCameraPreset(6) }
     Shortcut { sequence: "Escape"; onActivated: window.sheet = "" }
+    Shortcut { sequence: "Ctrl+Shift+E"; onActivated: converterWindow.show(); }
+
+    ConverterWindow {
+        id: converterWindow
+        transientParent: window
+    }
 
     FileDialog {
         id: openDialog
@@ -329,6 +335,13 @@ Window {
                             checked: window.sheet === "capture"
                             tip: "Capture viewport screenshot (PNG / clipboard)"
                             onClicked: window.sheet = window.sheet === "capture" ? "" : "capture"
+                        }
+                        StudioButton {
+                            text: "Convert"
+                            iconName: "open"
+                            implicitHeight: Math.round(26 * Theme.fontScale)
+                            tip: "Convert a 3D model to another format (Ctrl+Shift+E)"
+                            onClicked: converterWindow.show()
                         }
                     }
                 }
