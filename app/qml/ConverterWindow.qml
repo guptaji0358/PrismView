@@ -36,7 +36,11 @@ Window {
 
     readonly property string inputExt: extOf(inputUrl)
     readonly property bool inputSupported: inputUrl !== "" && readableExts.indexOf(inputExt) >= 0
-    readonly property bool canConvert: inputSupported && outputUrl !== ""
+    // "ALL" chip: write every format into "<name>-models/" next to the input.
+    property bool allFormats: false
+    readonly property bool canConvert: inputSupported && (allFormats || outputUrl !== "")
+    readonly property string allFormatsFolder: inputUrl === "" ? ""
+        : stripFileUrl(inputUrl).replace(/\.[^.\/\\]*$/, "") + "-models"
 
     function extOf(path) {
         const m = path.match(/\.([^.\/\\]+)$/)
@@ -82,7 +86,7 @@ Window {
             blenderAsk.open()
             return
         }
-        const err = converter.startConvert(inputUrl, outputUrl)
+        const err = allFormats ? converter.startConvertAll(inputUrl) : converter.startConvert(inputUrl, outputUrl)
         if (err !== "")
             setStatus(err, true)
         else
@@ -344,7 +348,9 @@ Window {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: converterWindow.outputUrl === "" ? "—" : converterWindow.stripFileUrl(converterWindow.outputUrl)
+                        text: converterWindow.allFormats
+                            ? (converterWindow.allFormatsFolder === "" ? "—" : converterWindow.allFormatsFolder + "/  (OBJ · STL · PLY · GLB)")
+                            : (converterWindow.outputUrl === "" ? "—" : converterWindow.stripFileUrl(converterWindow.outputUrl))
                         color: Theme.text
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.sizeMicro
@@ -386,7 +392,7 @@ Window {
                             required property int index
                             readonly property bool selected: converterWindow.outputIndex === index
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 30
+                            Layout.preferredHeight: 38
                             radius: Theme.radiusControl
                             color: selected ? Theme.accent : (chipArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
                             border.width: 1
@@ -399,10 +405,10 @@ Window {
                                 Image {
                                     visible: converterWindow.hasIcon(modelData.ext)
                                     source: visible ? "image://fileicon/" + modelData.ext : ""
-                                    sourceSize.width: 24
-                                    sourceSize.height: 24
-                                    width: 24
-                                    height: 24
+                                    sourceSize.width: 32
+                                    sourceSize.height: 32
+                                    width: 32
+                                    height: 32
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Label {
@@ -419,8 +425,39 @@ Window {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: converterWindow.chooseFormat(index)
+                                onClicked: {
+                                    converterWindow.allFormats = false
+                                    converterWindow.chooseFormat(index)
+                                }
                             }
+                        }
+                    }
+
+                    // All formats: writes OBJ, STL, PLY and GLB into "<name>-models/".
+                    Rectangle {
+                        Layout.preferredWidth: 96
+                        Layout.preferredHeight: 38
+                        radius: Theme.radiusControl
+                        readonly property bool selected: converterWindow.allFormats
+                        color: selected ? Theme.accent : (allArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
+                        border.width: 1
+                        border.color: selected ? Theme.accent : Theme.border
+                        Behavior on color { ColorAnimation { duration: Theme.fastMs } }
+                        Label {
+                            anchors.centerIn: parent
+                            text: "ALL"
+                            color: parent.selected ? Theme.textOnAccent : Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: Theme.sizeMicro
+                            font.bold: parent.selected
+                            font.letterSpacing: 1
+                        }
+                        MouseArea {
+                            id: allArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: converterWindow.allFormats = true
                         }
                     }
                 }
@@ -451,7 +488,9 @@ Window {
             Label {
                 anchors.centerIn: parent
                 visible: !converter.busy
-                text: "CONVERT TO " + converterWindow.writeFormats[converterWindow.outputIndex].label
+                text: converterWindow.allFormats
+                    ? "CONVERT TO ALL FORMATS"
+                    : "CONVERT TO " + converterWindow.writeFormats[converterWindow.outputIndex].label
                 color: converterWindow.canConvert ? Theme.textOnAccent : Theme.textMuted
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.sizeSmall
