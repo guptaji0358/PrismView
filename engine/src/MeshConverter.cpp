@@ -154,8 +154,12 @@ static bool exportBlendToGlb(const std::string& blendPath, const std::string& bl
     return true;
 }
 
-ConvertResult MeshConverter::convert(const std::string& inputPath, const std::string& outputPath) {
+ConvertResult MeshConverter::convert(const std::string& inputPath, const std::string& outputPath,
+                                     const ProgressFn& progress) {
     ConvertResult result;
+    auto report = [&](int step, const std::string& label) {
+        if (progress) progress(step, kProgressSteps, label);
+    };
     if (!isReadableExtension(inputPath)) {
         result.error = "Unsupported input format: " + inputPath + ". " + supportedFormatsText();
         return result;
@@ -167,6 +171,8 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
 
     FlatMesh mesh;
     const std::string inExt = lowerExtension(inputPath);
+    report(1, inExt == ".blend" ? "Exporting " + fs::u8path(inputPath).filename().u8string() + " with Blender"
+                                : "Reading " + fs::u8path(inputPath).filename().u8string());
     if (inExt == ".obj") {
         if (!readObj(inputPath, mesh, result.error)) return result;
     } else if (inExt == ".stl") {
@@ -201,12 +207,14 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
         if (!result.error.empty()) return result;
     }
 
+    report(2, "Preparing mesh");
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0) {
         result.error = "Input has no triangles: " + inputPath;
         return result;
     }
 
     const std::string outExt = lowerExtension(outputPath);
+    report(3, "Writing " + outExt.substr(1) + " file");
     bool wrote = false;
     if (outExt == ".obj") wrote = writeObj(outputPath, mesh, result.error);
     else if (outExt == ".stl") wrote = writeStl(outputPath, mesh, result.error);

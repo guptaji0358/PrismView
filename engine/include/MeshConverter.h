@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <string>
 
 namespace pv {
@@ -26,7 +27,13 @@ struct ConvertResult {
 
 class MeshConverter {
 public:
-    static ConvertResult convert(const std::string& inputPath, const std::string& outputPath);
+    // Progress is reported in fixed steps: 1 = reading, 2 = preparing, 3 = writing.
+    // `label` describes the step for display. Called on the converting thread.
+    using ProgressFn = std::function<void(int step, int stepCount, const std::string& label)>;
+    static constexpr int kProgressSteps = 3;
+
+    static ConvertResult convert(const std::string& inputPath, const std::string& outputPath,
+                                 const ProgressFn& progress = nullptr);
     static bool isReadableExtension(const std::string& path);
     static bool isWritableExtension(const std::string& path);
     static bool isBlendExtension(const std::string& path);
