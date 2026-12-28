@@ -213,7 +213,11 @@ Item {
                     required property var modelData
                     width: body.width
                     text: String(modelData).split(/[\\/]/).pop()
-                    iconName: "file"
+                    // Show the PrismView file-type icon when one exists for this extension, else the generic file glyph.
+                    readonly property string recentExt: String(modelData).split(".").pop().toLowerCase()
+                    readonly property bool recentHasIcon: ["obj", "stl", "gltf", "glb", "fbx", "blend"].indexOf(recentExt) >= 0
+                    imageSource: recentHasIcon ? "image://fileicon/" + recentExt : ""
+                    iconName: recentHasIcon ? "" : "file"
                     variant: "ghost"
                     onClicked: viewer.openModel(modelData)
                 }

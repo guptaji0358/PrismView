@@ -1,5 +1,6 @@
 // Round-trip tests for the built-in mesh converter readers and writers.
 // Uses only MeshConverterInternal functions, so it needs no Qt or Rust core.
+#include "MeshConverter.h"
 #include "MeshConverterInternal.h"
 
 #include <cstdint>
@@ -129,7 +130,31 @@ static void testGlbHeader() {
     CHECK(length == fs::file_size(fs::u8path(p)), "GLB total length must match file size");
 }
 
+static void testBlendExtension() {
+    CHECK(pv::MeshConverter::isBlendExtension("scene.blend"), "isBlendExtension: .blend should match");
+    CHECK(pv::MeshConverter::isBlendExtension("SCENE.BLEND"), "isBlendExtension: case-insensitive match expected");
+    CHECK(!pv::MeshConverter::isBlendExtension("scene.obj"), "isBlendExtension: .obj must not match");
+    CHECK(!pv::MeshConverter::isBlendExtension("scene.blend1"), "isBlendExtension: .blend1 must not match");
+    CHECK(!pv::MeshConverter::isBlendExtension("blend"), "isBlendExtension: bare name must not match");
+}
+
+static void testBlendWithoutBlenderSetsBlenderMissing() {
+    // Only meaningful when no Blender can be found on this machine.
+    if (!pv::MeshConverter::findBlender().empty()) {
+        std::cout << "[skip] Blender is installed; blenderMissing check skipped.\n";
+        return;
+    }
+    const std::string out = tmp("from_blend.obj");
+    const pv::ConvertResult r = pv::MeshConverter::convert(tmp("no_such_scene.blend"), out);
+    CHECK(!r.ok, "convert .blend without Blender must fail");
+    CHECK(r.blenderMissing, "convert .blend without Blender must set blenderMissing");
+    CHECK(!r.error.empty(), "convert .blend without Blender must report an error message");
+    CHECK(!fs::exists(fs::u8path(out)), "failed .blend conversion must not write output");
+}
+
 int main() {
+    testBlendExtension();
+    testBlendWithoutBlenderSetsBlenderMissing();
     testObjRoundTrip();
     testObjQuadFanTriangulation();
     testObjNegativeIndices();

@@ -1,15 +1,57 @@
 #include "ConverterController.h"
 #include "MeshConverter.h"
 
+#include <QDir>
 #include <QFileInfo>
+#include <QMetaObject>
 #include <QUrl>
 
 namespace pv {
 
+namespace {
+// Formats written by "convert to all formats", in the order they are shown.
+const char* const kAllFormatExts[] = {"obj", "stl", "ply", "glb"};
+} // namespace
+
 ConverterController::ConverterController(QObject* parent) : QObject(parent) {}
+
+ConverterController::~ConverterController() {
+    joinWorker();
+}
+
+void ConverterController::joinWorker() {
+    if (worker_.joinable()) worker_.join();
+}
 
 QString ConverterController::formatsText() const {
     return QString::fromStdString(MeshConverter::supportedFormatsText());
+}
+
+int ConverterController::stepCount() const {
+    return stepCount_;
+}
+
+bool ConverterController::blenderAvailable() const {
+    return !MeshConverter::findBlender().empty();
+}
+
+QString ConverterController::blenderPath() const {
+    return QString::fromStdString(MeshConverter::findBlender());
+}
+
+QString ConverterController::setBlenderPath(const QString& pathOrUrl) {
+    const QString path = toLocalPath(pathOrUrl);
+    if (path.isEmpty()) {
+        MeshConverter::setBlenderOverride(std::string());
+        emit blenderChanged();
+        return QString();
+    }
+    if (!QFileInfo(path).isFile()) {
+        return QStringLiteral("That file does not exist.");
+    }
+    MeshConverter::setBlenderOverride(path.toStdString());
+    emit blenderChanged();
+    return QString();
 }
 
 QString ConverterController::toLocalPath(const QString& pathOrUrl) {
@@ -19,9 +61,7 @@ QString ConverterController::toLocalPath(const QString& pathOrUrl) {
     return pathOrUrl;
 }
 
-QString ConverterController::convert(const QString& inputPathOrUrl, const QString& outputPathOrUrl) {
-    const QString in = toLocalPath(inputPathOrUrl);
-    const QString out = toLocalPath(outputPathOrUrl);
+QString ConverterController::validate(const QString& in, const QString& out) const {
     if (in.isEmpty()) {
         return QStringLiteral("Choose an input file first.");
     }
@@ -31,11 +71,99 @@ QString ConverterController::convert(const QString& inputPathOrUrl, const QStrin
     if (QFileInfo(in).absoluteFilePath() == QFileInfo(out).absoluteFilePath()) {
         return QStringLiteral("Input and output must be different files.");
     }
+    return QString();
+}
+
+QString ConverterController::convert(const QString& inputPathOrUrl, const QString& outputPathOrUrl) {
+    const QString in = toLocalPath(inputPathOrUrl);
+    const QString out = toLocalPath(outputPathOrUrl);
+    const QString problem = validate(in, out);
+    if (!problem.isEmpty()) return problem;
 
     const ConvertResult r = MeshConverter::convert(in.toStdString(), out.toStdString());
     if (!r.ok) {
         return QString::fromStdString(r.error.empty() ? std::string("Conversion failed.") : r.error);
     }
+    return QString();
+}
+
+QString ConverterController::startConvert(const QString& inputPathOrUrl, const QString& outputPathOrUrl) {
+    const QString in = toLocalPath(inputPathOrUrl);
+    const QString out = toLocalPath(outputPathOrUrl);
+    const QString problem = validate(in, out);
+    if (!problem.isEmpty()) return problem;
+    return launch(in, {out.toStdString()}, out);
+}
+
+QString ConverterController::startConvertAll(const QString& inputPathOrUrl, const QString& parentDirOrUrl) {
+    const QString in = toLocalPath(inputPathOrUrl);
+    if (in.isEmpty()) return QStringLiteral("Choose an input file first.");
+    if (!MeshConverter::isReadableExtension(in.toStdString())) {
+        return QStringLiteral("Unsupported input format. ") + QString::fromStdString(MeshConverter::supportedFormatsText());
+    }
+
+    // Every format goes into "<name>-models/" in the chosen parent folder (default: next to the input),
+    // e.g. model.glb -> model-models/model.obj.
+    const QFileInfo info(in);
+    const QString parent = parentDirOrUrl.isEmpty() ? info.absolutePath() : toLocalPath(parentDirOrUrl);
+    const QString folder = parent + QLatin1Char('/') + info.completeBaseName() + QStringLiteral("-models");
+    if (!QDir().mkpath(folder)) {
+        return QStringLiteral("Could not create the folder ") + folder + QStringLiteral(".");
+    }
+
+    std::vector<std::string> outs;
+    for (const char* ext : kAllFormatExts) {
+        const QString out = folder + QLatin1Char('/') + info.completeBaseName() + QLatin1Char('.') + QLatin1String(ext);
+        const QString problem = validate(in, out);
+        if (!problem.isEmpty()) return problem;
+        outs.push_back(out.toStdString());
+    }
+    return launch(in, outs, folder);
+}
+
+QString ConverterController::launch(const QString& in, const std::vector<std::string>& outs, const QString& result) {
+    if (busy_.load()) return QStringLiteral("A conversion is already running.");
+
+    // The previous worker has already finished (busy_ is false), so joining cannot block for long.
+    joinWorker();
+    busy_.store(true);
+    step_ = 0;
+    stepCount_ = static_cast<int>(outs.size()) * MeshConverter::kProgressSteps;
+    stage_ = QStringLiteral("Starting");
+    emit progressChanged();
+
+    const std::string inPath = in.toStdString();
+    const QString resultPath = result;
+    worker_ = std::thread([this, inPath, outs, resultPath]() {
+        QString error;
+        for (size_t i = 0; i < outs.size(); ++i) {
+            const int offset = static_cast<int>(i) * MeshConverter::kProgressSteps;
+            const QString fileName = QFileInfo(QString::fromStdString(outs[i])).fileName();
+            const bool multi = outs.size() > 1;
+            const auto progress = [this, offset, fileName, multi](int step, int, const std::string& label) {
+                const QString text = QString::fromStdString(label);
+                const QString stage = multi ? fileName + QStringLiteral(": ") + text : text;
+                QMetaObject::invokeMethod(this, [this, offset, step, stage]() {
+                    step_ = offset + step;
+                    stage_ = stage;
+                    emit progressChanged();
+                }, Qt::QueuedConnection);
+            };
+            const ConvertResult r = MeshConverter::convert(inPath, outs[i], progress);
+            if (!r.ok) {
+                error = QString::fromStdString(r.error.empty() ? std::string("Conversion failed.") : r.error);
+                break;
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, error, resultPath]() {
+            busy_.store(false);
+            step_ = 0;
+            stepCount_ = MeshConverter::kProgressSteps;
+            stage_.clear();
+            emit progressChanged();
+            emit finished(error, resultPath);
+        }, Qt::QueuedConnection);
+    });
     return QString();
 }
 

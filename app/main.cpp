@@ -1,4 +1,5 @@
 #include "ConverterController.h"
+#include "FileIconProvider.h"
 #include "ViewerController.h"
 #include "ViewportItem.h"
 
@@ -101,6 +102,7 @@ int main(int argc, char* argv[]) {
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("viewer"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("converter"), &converter);
+    engine.addImageProvider(QStringLiteral("fileicon"), new FileIconProvider());
 
     QObject::connect(
         &engine,
