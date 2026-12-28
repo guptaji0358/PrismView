@@ -171,6 +171,7 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
 
     FlatMesh mesh;
     const std::string inExt = lowerExtension(inputPath);
+    const std::string outExt = lowerExtension(outputPath);
     report(1, inExt == ".blend" ? "Exporting " + fs::u8path(inputPath).filename().u8string() + " with Blender"
                                 : "Reading " + fs::u8path(inputPath).filename().u8string());
     if (inExt == ".obj") {
@@ -195,6 +196,20 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
                 QDir(tempDir).removeRecursively();
                 return result;
             }
+            if (outExt == ".glb") {
+                // Blender's own GLB keeps materials, textures, animations and all objects.
+                // Flattening to geometry would drop them, so copy the file as-is.
+                QFile::remove(QString::fromStdString(outputPath));
+                const bool copied = QFile::copy(glb, QString::fromStdString(outputPath));
+                QDir(tempDir).removeRecursively();
+                if (!copied) {
+                    result.error = "Could not write " + outputPath;
+                    return result;
+                }
+                report(3, "Writing glb file");
+                result.ok = true;
+                return result;
+            }
             loadPath = glb.toStdString();
         }
         LoadResult loaded = ModelLoader::loadFromFile(loadPath);
@@ -213,7 +228,6 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
         return result;
     }
 
-    const std::string outExt = lowerExtension(outputPath);
     report(3, "Writing " + outExt.substr(1) + " file");
     bool wrote = false;
     if (outExt == ".obj") wrote = writeObj(outputPath, mesh, result.error);
