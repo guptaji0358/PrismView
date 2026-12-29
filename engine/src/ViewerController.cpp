@@ -604,6 +604,7 @@ void ViewerController::onAnimationTick() {
         emit animationChanged();
         return;
     }
+    if (m_scrubbing) return;
     bool stopped = false;
     m_animationTime = advanceAnimationTime(
         m_animationTime,

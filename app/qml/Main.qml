@@ -538,19 +538,19 @@ Window {
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "exposure"; size: 12; color: Theme.textMuted }
                             Text { text: "EXPOSURE " + viewer.exposure.toFixed(2) + " EV"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; from: -2.5; to: 2.5; value: viewer.exposure; onMoved: viewer.exposure = value }
+                        StudioSlider { width: parent.width; from: -2.5; to: 2.5; value: viewer.exposure; onMoved: (v) => viewer.exposure = v }
                         Row {
                             spacing: 6
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "azimuth"; size: 12; color: Theme.textMuted }
                             Text { text: "KEY AZIMUTH " + Math.round(viewer.lightAzimuth) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; from: -180; to: 180; value: viewer.lightAzimuth; onMoved: viewer.lightAzimuth = value }
+                        StudioSlider { width: parent.width; from: -180; to: 180; value: viewer.lightAzimuth; onMoved: (v) => viewer.lightAzimuth = v }
                         Row {
                             spacing: 6
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "elevation"; size: 12; color: Theme.textMuted }
                             Text { text: "KEY ELEVATION " + Math.round(viewer.lightElevation) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; from: 5; to: 85; value: viewer.lightElevation; onMoved: viewer.lightElevation = value }
+                        StudioSlider { width: parent.width; from: 5; to: 85; value: viewer.lightElevation; onMoved: (v) => viewer.lightElevation = v }
                         StudioButton {
                             width: parent.width
                             text: viewer.showGroundShadow ? "Ground shadow: on" : "Ground shadow: off"
@@ -570,7 +570,7 @@ Window {
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "intensity"; size: 12; color: Theme.textMuted }
                             Text { text: "INTENSITY " + viewer.envIntensity.toFixed(2) + "×"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; enabled: viewer.hasEnvironment; from: 0; to: 3; value: viewer.envIntensity; onMoved: viewer.envIntensity = value }
+                        StudioSlider { width: parent.width; enabled: viewer.hasEnvironment; from: 0; to: 3; value: viewer.envIntensity; onMoved: (v) => viewer.envIntensity = v }
                     }
                 }
 
@@ -652,7 +652,7 @@ Window {
                             from: 5
                             to: 120
                             value: viewer.turntableSpeed
-                            onMoved: viewer.turntableSpeed = value
+                            onMoved: (v) => viewer.turntableSpeed = v
                         }
 
                         Row {

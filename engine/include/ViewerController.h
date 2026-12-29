@@ -157,6 +157,8 @@ public:
     Q_INVOKABLE void togglePlayPause();
     Q_INVOKABLE void stopAnimation();
     Q_INVOKABLE void stepFrame(int deltaFrames);
+    // While true (seek bar held), playback ticks do not advance the time.
+    Q_INVOKABLE void setScrubbing(bool scrubbing) { m_scrubbing = scrubbing; }
     Q_INVOKABLE void setLoopPointA();
     Q_INVOKABLE void setLoopPointB();
     Q_INVOKABLE void clearLoopRange();
@@ -344,6 +346,7 @@ private:
 
     int m_currentAnimationIndex = 0;
     bool m_isPlaying = false;
+    bool m_scrubbing = false;
     bool m_loopPlayback = true;
     bool m_loopRangeEnabled = false;
     double m_loopStart = 0.0;

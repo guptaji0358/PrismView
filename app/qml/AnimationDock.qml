@@ -91,7 +91,9 @@ Item {
             from: 0
             to: viewer.animationDuration
             value: viewer.animationTime
-            onMoved: viewer.animationTime = value
+            onMoved: (v) => viewer.animationTime = v
+            // Hold playback while the thumb is held so it cannot run away.
+            onPressedChanged: viewer.setScrubbing(pressed)
         }
     }
 

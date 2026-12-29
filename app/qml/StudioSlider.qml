@@ -1,7 +1,8 @@
 import QtQuick
 
 // Hairline track with an acid-accent fill and a square-ish thumb.
-// Drag or click to set value; emits moved(value) while the user drags.
+// Drag or click; emits moved(newValue). The slider never assigns `value`,
+// so the caller's binding keeps driving the thumb.
 Item {
     id: slider
     property real from: 0
@@ -9,7 +10,9 @@ Item {
     property real value: 0
     readonly property real visualPosition: to === from ? 0 : (value - from) / (to - from)
 
-    signal moved()
+    readonly property bool pressed: area.pressed
+
+    signal moved(real newValue)
 
     implicitWidth: 180
     implicitHeight: 18
@@ -49,8 +52,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
         function setFrom(mx) {
             const f = Math.max(0, Math.min(1, mx / slider.width))
-            slider.value = slider.from + f * (slider.to - slider.from)
-            slider.moved()
+            slider.moved(slider.from + f * (slider.to - slider.from))
         }
         onPressed: (m) => setFrom(m.x)
         onPositionChanged: (m) => { if (pressed) setFrom(m.x) }
