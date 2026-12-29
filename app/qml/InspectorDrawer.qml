@@ -19,26 +19,34 @@ Item {
         SpringAnimation { spring: Theme.springStiffness; damping: Theme.springDamping; mass: Theme.springMass }
     }
 
-    // Shared row: muted label + mono value.
+    // Shared row: muted label + mono value. The value sits beside the label when it
+    // fits, otherwise on its own line underneath, so the two never overlap.
     component PropRow: Item {
+        id: prop
         property string label: ""
         property string value: ""
         property string iconName: ""
+        readonly property real labelX: iconName.length > 0 ? 18 : 0
+        readonly property real lineHeight: Math.round(18 * Theme.fontScale)
+        readonly property bool stacked: labelX + labelText.implicitWidth + 8 + valueText.implicitWidth > width
         width: parent ? parent.width : 0
-        height: Math.max(Math.round(18 * Theme.fontScale), valueText.implicitHeight)
+        height: stacked ? lineHeight + valueText.implicitHeight : lineHeight
         StudioIcon {
-            visible: parent.iconName.length > 0
+            visible: prop.iconName.length > 0
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            name: parent.iconName
+            y: (prop.lineHeight - height) / 2
+            name: prop.iconName
             size: 12
             color: Theme.textMuted
         }
         Text {
-            anchors.left: parent.left
-            anchors.leftMargin: parent.iconName.length > 0 ? 18 : 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: parent.label.toUpperCase()
+            id: labelText
+            x: prop.labelX
+            width: Math.min(implicitWidth, prop.width - x)
+            height: prop.lineHeight
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            text: prop.label.toUpperCase()
             color: Theme.textMuted
             font.family: Theme.fontMono
             font.pixelSize: Theme.sizeMicro
@@ -47,13 +55,13 @@ Item {
         Text {
             id: valueText
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width * 0.7
+            y: prop.stacked ? prop.lineHeight : (prop.lineHeight - height) / 2
+            width: prop.stacked ? prop.width - prop.labelX : implicitWidth
             horizontalAlignment: Text.AlignRight
-            text: parent.value
+            text: prop.value
             color: Theme.text
-            // Stays on one line when it fits; wraps only when a value is too long.
-            wrapMode: Text.WrapAnywhere
+            // Breaks at spaces first, mid-word only for long unbroken names.
+            wrapMode: Text.Wrap
             font.family: Theme.fontMono
             font.pixelSize: Theme.sizeSmall
         }
@@ -101,8 +109,8 @@ Item {
             PropRow { label: "Name"; iconName: "tag"; value: viewer.hasModel ? viewer.modelName : "—" }
             PropRow { label: "Format"; iconName: "format"; value: viewer.formatLabel }
             PropRow { label: "File size"; iconName: "file"; value: viewer.fileSizeFormatted }
-            PropRow { label: "Vertices"; iconName: "vertex"; value: viewer.vertexCount.toLocaleString() }
-            PropRow { label: "Triangles"; iconName: "triangle"; value: viewer.triangleCount.toLocaleString() }
+            PropRow { label: "Vertices"; iconName: "vertex"; value: Number(viewer.vertexCount).toLocaleString(Qt.locale(), "f", 0) }
+            PropRow { label: "Triangles"; iconName: "triangle"; value: Number(viewer.triangleCount).toLocaleString(Qt.locale(), "f", 0) }
             PropRow { label: "Meshes"; iconName: "mesh"; value: String(viewer.meshCount) }
             PropRow { label: "Materials"; iconName: "material"; value: String(viewer.materialCount) }
             PropRow { label: "Textures"; iconName: "texture"; value: String(viewer.textureCount) }
@@ -113,9 +121,20 @@ Item {
             PropRow { label: "Size"; iconName: "size"; value: viewer.dimensionsText }
 
             Section { text: "DISPLAY" }
-            Row {
+            // The units list drops to its own line when its longest name would not fit.
+            Flow {
+                width: parent.width
                 spacing: 6
+                TextMetrics {
+                    id: unitMetrics
+                    text: "MILLIMETERS"
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.sizeMicro
+                    font.letterSpacing: 0.8
+                }
                 StudioButton {
+                    id: boundsButton
+                    implicitHeight: Math.round(26 * Theme.fontScale)
                     text: "Bounds box"
                     iconName: "cube"
                     checked: viewer.showBoundingBox
@@ -123,7 +142,9 @@ Item {
                     onClicked: viewer.showBoundingBox = !viewer.showBoundingBox
                 }
                 StudioComboBox {
-                    width: drawer.width - 32 - 130 - 6
+                    readonly property real beside: body.width - boundsButton.width - 6
+                    // 51 = the dropdown's icon, arrow and margins.
+                    width: beside >= unitMetrics.advanceWidth + 51 ? beside : body.width
                     implicitHeight: Math.round(26 * Theme.fontScale)
                     model: ["Meters", "Centimeters", "Millimeters"]
                     iconName: "size"
@@ -180,7 +201,7 @@ Item {
                     width: body.width
                     text: String(modelData)
                     color: Theme.textMuted
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.sizeSmall
                 }
@@ -194,7 +215,7 @@ Item {
                     width: body.width
                     text: String(modelData)
                     color: Theme.warnText
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.sizeSmall
                 }
