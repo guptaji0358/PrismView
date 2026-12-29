@@ -469,40 +469,42 @@ Window {
                     anchors.topMargin: 8
                     anchors.leftMargin: Theme.edgeMargin + 40
                     width: Math.round(280 * Theme.fontScale)
-                    height: Math.min(360, partsCol.implicitHeight + 24)
+                    height: Math.min(360, showAllButton.height + 6 + partsList.contentHeight + 24)
                     visible: window.sheet === "parts"
 
-                    // Scrolls when a model has more parts than fit in 360 px.
-                    Flickable {
+                    // Keeps the wheel from zooming the model once the list reaches its end.
+                    MouseArea {
                         anchors.fill: parent
-                        anchors.margins: 12
-                        contentWidth: width
-                        contentHeight: partsCol.implicitHeight
+                        acceptedButtons: Qt.NoButton
+                        onWheel: (wheel) => wheel.accepted = true
+                    }
+                    StudioButton {
+                        id: showAllButton
+                        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+                        text: "Show all"
+                        iconName: "eye"
+                        variant: "surface"
+                        onClicked: viewer.showAllNodes()
+                    }
+                    // ListView only builds the rows in view, so large part counts stay instant.
+                    ListView {
+                        id: partsList
+                        anchors {
+                            top: showAllButton.bottom; bottom: parent.bottom; left: parent.left; right: parent.right
+                            topMargin: 6; leftMargin: 12; rightMargin: 12; bottomMargin: 12
+                        }
                         clip: true
+                        spacing: 6
                         boundsBehavior: Flickable.StopAtBounds
-
-                        Column {
-                            id: partsCol
-                            width: parent.width
-                            spacing: 6
-                            StudioButton {
-                                width: partsCol.width
-                                text: "Show all"
-                                iconName: "eye"
-                                variant: "surface"
-                                onClicked: viewer.showAllNodes()
-                            }
-                            Repeater {
-                                model: viewer.nodeVisibility
-                                delegate: StudioButton {
-                                    required property var modelData
-                                    width: partsCol.width
-                                    text: modelData.name
-                                    iconName: modelData.hidden ? "eye_off" : "eye"
-                                    checked: !modelData.hidden
-                                    onClicked: viewer.setNodeHidden(modelData.index, !modelData.hidden)
-                                }
-                            }
+                        model: viewer.nodeVisibility
+                        delegate: StudioButton {
+                            required property var modelData
+                            readonly property bool partHidden: viewer.hiddenRevision >= 0 && viewer.isPartHidden(modelData.index)
+                            width: ListView.view.width
+                            text: modelData.name
+                            iconName: partHidden ? "eye_off" : "eye"
+                            checked: !partHidden
+                            onClicked: viewer.setNodeHidden(modelData.index, !partHidden)
                         }
                     }
                 }

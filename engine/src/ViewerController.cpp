@@ -323,8 +323,10 @@ QVariantList ViewerController::nodeVisibility() const {
         listed[n] = true;
         QVariantMap row;
         row["index"] = mesh.nodeIndex;
-        row["name"] = QString::fromUtf8(m_activeModel->nodes[n].name.c_str());
-        row["hidden"] = n < m_hiddenNodes.size() && m_hiddenNodes[n];
+        const std::string& nodeName = m_activeModel->nodes[n].name;
+        QString name = QString::fromUtf8((nodeName.empty() ? mesh.name : nodeName).c_str());
+        if (name.isEmpty()) name = QStringLiteral("Part %1").arg(list.size() + 1);
+        row["name"] = name;
         list.append(row);
     }
     return list;
@@ -334,14 +336,16 @@ void ViewerController::setNodeHidden(int nodeIndex, bool hidden) {
     if (nodeIndex < 0 || static_cast<size_t>(nodeIndex) >= m_hiddenNodes.size()) return;
     if (m_hiddenNodes[static_cast<size_t>(nodeIndex)] == hidden) return;
     m_hiddenNodes[static_cast<size_t>(nodeIndex)] = hidden;
-    emit viewSettingsChanged();
+    ++m_hiddenRevision;
+    emit hiddenNodesChanged();
     emit requestViewportUpdate();
 }
 
 void ViewerController::showAllNodes() {
     if (std::find(m_hiddenNodes.begin(), m_hiddenNodes.end(), true) == m_hiddenNodes.end()) return;
     std::fill(m_hiddenNodes.begin(), m_hiddenNodes.end(), false);
-    emit viewSettingsChanged();
+    ++m_hiddenRevision;
+    emit hiddenNodesChanged();
     emit requestViewportUpdate();
 }
 
