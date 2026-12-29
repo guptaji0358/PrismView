@@ -51,6 +51,22 @@ Rectangle {
     Row {
         anchors.centerIn: parent
         spacing: 8
+
+        // Same icon Explorer shows for this file type (registered via DefaultIcon).
+        Image {
+            readonly property string ext: viewer.hasModel
+                ? viewer.modelPath.split(".").pop().toLowerCase() : ""
+            anchors.verticalCenter: parent.verticalCenter
+            visible: ["obj", "stl", "gltf", "glb", "fbx", "blend"].indexOf(ext) >= 0
+            source: visible ? "image://fileicon/" + ext : ""
+            sourceSize.width: 36
+            sourceSize.height: 36
+            width: 18
+            height: 18
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
+        }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: viewer.hasModel ? viewer.modelName.toUpperCase() : "NO MODEL"
