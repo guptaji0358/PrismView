@@ -1,4 +1,5 @@
 #include "ViewportItem.h"
+#include "Accumulator.h"
 #include "Renderer.h"
 #include "ViewerController.h"
 
@@ -15,6 +16,7 @@ class ViewportFboRenderer : public QQuickFramebufferObject::Renderer {
 public:
     ViewportFboRenderer() = default;
     ~ViewportFboRenderer() override {
+        m_accumulator.shutdown();
         m_renderer.shutdown();
     }
 
@@ -36,6 +38,7 @@ public:
     void synchronize(QQuickFramebufferObject* item) override {
         auto* vp = static_cast<ViewportItem*>(item);
         m_item = vp;
+        m_sample = 0; // Something changed: start the sample set again.
         ViewerController* ctrl = vp->controller();
         if (!ctrl) {
             m_hasModel = false;
@@ -86,6 +89,7 @@ public:
     void render() override {
         if (!m_initialized) {
             m_initialized = m_renderer.initialize();
+            m_canAccumulate = m_initialized && m_accumulator.initialize();
         }
         if (!m_initialized) return;
 
@@ -141,9 +145,12 @@ public:
         }
 
         const QSize sz = framebufferObject()->size();
-        const auto drawFrame = [&](bool transparentBg) {
+        const GLuint target = framebufferObject()->handle();
+        const auto drawFrame = [&](bool transparentBg, int sample) {
             pv::RenderSettings s = m_settings;
             s.transparentBg = transparentBg;
+            s.sampleIndex = sample;
+            pv::Accumulator::jitter(sample, sz.width(), sz.height(), s.jitterNdcX, s.jitterNdcY);
             m_renderer.render(
                 sz.width(),
                 sz.height(),
@@ -160,11 +167,22 @@ public:
             const ViewportItem::CaptureRequest req = m_pendingCapture;
             m_pendingCapture = ViewportItem::CaptureRequest{};
 
-            drawFrame(req.transparentBg);
+            // A screenshot gets the full sample set before it is read back.
+            drawFrame(req.transparentBg, 0);
+            if (m_canAccumulate) {
+                m_accumulator.begin(target, sz.width(), sz.height());
+                for (int i = 1; i < pv::Accumulator::kSamples; ++i) {
+                    drawFrame(req.transparentBg, i);
+                    m_accumulator.add(target, i);
+                }
+            }
+            m_sample = pv::Accumulator::kSamples;
             QImage captured = framebufferObject()->toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
             if (req.transparentBg) {
                 // Re-render opaque backdrop immediately so the live viewport never flashes.
-                drawFrame(false);
+                drawFrame(false, 0);
+                m_sample = 1;
+                update();
             }
 
             if (m_item) {
@@ -181,7 +199,22 @@ public:
             return;
         }
 
-        drawFrame(false);
+        if (m_sample < pv::Accumulator::kSamples) {
+            if (m_sample == 0) {
+                drawFrame(false, 0);
+            } else {
+                // The framebuffer still holds sample 0 when the second one starts.
+                if (m_sample == 1) m_accumulator.begin(target, sz.width(), sz.height());
+                drawFrame(false, m_sample);
+                m_accumulator.add(target, m_sample);
+            }
+            // Uploads change the picture, so sampling waits until they finish.
+            if (m_canAccumulate && !m_renderer.hasPendingUploads()) {
+                if (++m_sample < pv::Accumulator::kSamples) update();
+            } else {
+                m_sample = 0;
+            }
+        }
 
         if (m_telemetry && m_framesSinceUpload >= 0 && m_framesSinceUpload < kTelemetryFrameWindow) {
             qInfo().noquote() << QStringLiteral("[telemetry] frame=%1 ms=%2 gpuMeshes=%3 pending=%4")
@@ -198,6 +231,9 @@ private:
     const bool m_telemetry = qEnvironmentVariableIsSet("PV_TELEMETRY");
     int m_framesSinceUpload = -1;
     pv::Renderer m_renderer;
+    pv::Accumulator m_accumulator;
+    bool m_canAccumulate = false;
+    int m_sample = 0;
     QPointer<ViewportItem> m_item;
     bool m_initialized = false;
     bool m_sceneDirty = false;
