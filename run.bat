@@ -13,13 +13,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%build.ps1"
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed. See messages above.
-    pause
+    set /p "=Press Enter to close this window..."
     exit /b 1
 )
 
 if not exist "%APP_EXE%" (
     echo [ERROR] Executable not found: %APP_EXE%
-    pause
+    set /p "=Press Enter to close this window..."
     exit /b 1
 )
 
@@ -27,4 +27,6 @@ echo === Launching PrismView ===
 set "PATH=%QT_BIN%;%PATH%"
 start "" "%APP_EXE%" %*
 
+echo.
+set /p "=Press Enter to close this window..."
 endlocal
