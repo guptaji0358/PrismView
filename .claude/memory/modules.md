@@ -4,10 +4,11 @@
 
 - `CMakeLists.txt` — Root CMake config (C++17, Qt 6.5+, `QTP0001`/`QTP0004` NEW, imports `pv_core.dll` + implib, adds `engine/`, `app/`, optional `tests/`).
 - `build.ps1` — Runs `scripts/generate_theme.py`, builds Rust `pv_core`, configures/builds CMake+Ninja, optionally runs Rust/C++/Python tests.
-- `run.bat` — Rebuilds via `build.ps1`, sets Qt/MinGW `PATH`, launches `build\bin\PrismView.exe` forwarding CLI args.
-- `scripts/check_env.ps1` — Prints availability of Rust, CMake, Ninja, MinGW, Qt 6.12.1, Python, Git.
+- `run.bat` — Rebuilds via `build.ps1`, sets the Qt `PATH`, launches `build\bin\PrismView.exe` forwarding CLI args.
+- `scripts/check_env.ps1` — Prints availability of MSVC Rust, CMake, Ninja, `cl`, the Qt MSVC kit, Python, Git.
+- `scripts/toolchain.ps1` — Shared setup: Qt path (`PV_QT_DIR` override), Visual Studio dev shell, MSVC Rust.
 - `scripts/generate_theme.py` — Stdlib Python generator converting all `app/themes/*.json` presets (`prism_dark`, `midnight_amber`, `prism_light`) into live-switchable `app/qml/Theme.qml` (singleton, guarding `^on[A-Z]`) and `engine/include/pv_theme_tokens.h` (pure C99 defaults from `prism_dark.json`).
-- `scripts/package_windows.ps1` — Uses `windeployqt.exe` + MinGW runtime DLL copy to build portable `dist/PrismView/` (ignored by Git).
+- `scripts/package_windows.ps1` — Uses `windeployqt.exe` + MSVC runtime DLL copy to build portable `dist/PrismView/` (ignored by Git).
 
 ## `core/` (Rust Core Library)
 

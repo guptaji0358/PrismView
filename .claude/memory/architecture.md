@@ -11,7 +11,7 @@
 ## Key Technical Decisions
 
 ### Rust `cdylib` + C ABI (`core/include/pv_core.h`)
-- **Why not `staticlib`:** On this machine, `rustc 1.100.0` is built by MSYS2 (`x86_64-pc-windows-gnu`, GCC 16 / LLVM 23), while Qt 6.12.1 uses `mingw1510_64` (GCC 15.1.0). A `cdylib` (`pv_core.dll`) isolates CRT/unwind/libgcc boundaries cleanly.
+- **Why not `staticlib`:** A `cdylib` (`pv_core.dll`) with a C ABI keeps the Rust and C++ runtimes separate. It was chosen under the earlier mixed MinGW setup and is kept under MSVC.
 - **Memory ownership:** Strings allocated by Rust are freed exclusively via `pv_string_free` / `pv_file_probe_free`. `CoreBridge` wraps this with RAII in C++.
 - **Call granularity:** Coarse-grained (file probing, path helpers, generation counters); never called per-vertex or per-frame inside the render loop.
 

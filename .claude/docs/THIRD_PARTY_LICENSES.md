@@ -13,7 +13,7 @@ PrismView maintains strict license hygiene. **No GPL source code from Blender is
 
 | Framework | License | Integration Boundary |
 |---|---|---|
-| Qt 6.12.1 (MinGW) | LGPL-3.0 (dynamic linking) | Linked dynamically as system framework; no Qt source modified |
+| Qt 6.12.0 (MSVC) | LGPL-3.0 (dynamic linking) | Linked dynamically as system framework; no Qt source modified |
 
 ## Reference Implementations Researched (Not Copied)
 

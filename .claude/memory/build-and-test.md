@@ -4,15 +4,15 @@
 
 | Tool | Verified Path / Version |
 |---|---|
-| Rust / Cargo | `rustc 1.100.0`, `cargo 1.100.0` (`x86_64-pc-windows-gnu`, MSYS2) |
-| Qt 6 | `D:\Library\Qt6\6.12.1\mingw_64` (Qt 6.12.1 MinGW 64-bit) |
-| C/C++ Compiler | `D:\Library\Qt6\Tools\mingw1510_64\bin\g++.exe` (GCC 15.1.0) |
-| CMake | `D:\Library\Qt6\Tools\CMake_64\bin\cmake.exe` (3.30.5) |
-| Ninja | `D:\Library\Qt6\Tools\Ninja\ninja.exe` |
+| Rust / Cargo | rustup `stable-x86_64-pc-windows-msvc` |
+| Qt 6 | `E:\sdktest\Qt6\6.12.0\msvc2022_64` (removable drive; override with `PV_QT_DIR`) |
+| C/C++ Compiler | MSVC `cl.exe` from Visual Studio 2026 (toolset 14.52) |
+| CMake | Visual Studio bundled CMake |
+| Ninja | Visual Studio bundled Ninja |
 | Python / pytest | Python 3.13.15 / pytest 9.1.1 |
 | GPU (dev host) | Intel(R) UHD Graphics (driver `32.0.101.7076`) |
 
-Visual Studio Community 2026 and `D:\Library\Qt6\6.12.0\msvc2022_64` are also installed, but `rustup` / MSVC Rust target are not present, so the build targets the unified **GNU ABI**.
+`scripts\toolchain.ps1` sets up the Visual Studio dev shell, Qt and the MSVC Rust toolchain for the build, check and package scripts. The MSYS2 `cargo` on `PATH` is not used. MinGW Qt was removed on 2026-12-29 and is not supported.
 
 ## Build & Run Commands
 
@@ -36,14 +36,14 @@ Visual Studio Community 2026 and `D:\Library\Qt6\6.12.0\msvc2022_64` are also in
 ## Runtime Outputs
 
 - `build\bin\PrismView.exe` — main desktop executable.
-- `build\bin\pv_core.dll` — copied post-build from `core\target\release\`.
+- `build\bin\pv_core.dll` — copied post-build from `core\target\x86_64-pc-windows-msvc\release\`.
 - `build\bin\pv_tests.exe` — C++ test binary.
 
-If launching `PrismView.exe` directly without `run.bat`, prepend `D:\Library\Qt6\Tools\mingw1510_64\bin;D:\Library\Qt6\6.12.1\mingw_64\bin` to `PATH`.
+If launching `PrismView.exe` directly without `run.bat`, prepend `E:\sdktest\Qt6\6.12.0\msvc2022_64\bin` to `PATH`.
 
 ## Verified Test Baseline (v0.1.0)
 
-Last verified full run (`build.ps1 -SkipRust -RunTests`, on `c844c44`, which includes the dropdown overlay from `f3b6041`):
+Last verified full run (`build.ps1 -RunTests`, 2026-12-29, MSVC + Qt 6.12.0; `pv_converter_tests.exe` run separately and passed):
 - **Rust (`cargo test` in `core/`):** 10 passed, 0 failed (format probing, GLB/STL headers, FBX status, generation tokens, recent files ring, relative-path guard).
 - **C++ (`pv_tests.exe`):** `ALL C++ TESTS PASSED.` (bridge, camera/ortho, repeated cube cleanup, OBJ/MTL quad triangulation + missing texture warning, ASCII STL, invalid/empty/missing/FBX files, animated GLB matrix eval, out-of-order glTF parent/child world matrices and cycle guard).
 - **Python (`pytest tests/python -v`):** 3 passed (artifacts, `pv_tests.exe` with generated `animated_cube.glb`, `PrismView.exe --smoke-quit-ms 1200 animated_cube.glb` exit 0).
