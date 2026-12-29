@@ -1,4 +1,5 @@
 #include "ViewerController.h"
+#include "TriangleOrder.h"
 #include "CoreBridge.h"
 #include "ModelLoader.h"
 
@@ -38,6 +39,9 @@ ViewerController::ViewerController(QObject* parent)
     m_turntableTimer.setInterval(16);
     connect(&m_turntableTimer, &QTimer::timeout, this, &ViewerController::onTurntableTick);
 
+    m_zoomTimer.setInterval(16);
+    connect(&m_zoomTimer, &QTimer::timeout, this, &ViewerController::onZoomTick);
+
     connect(&m_loadWatcher, &QFutureWatcher<AsyncLoadOutcome>::finished, this, [this]() {
         const AsyncLoadOutcome out = m_loadWatcher.result();
         // Discard stale results if another load or close occurred.
@@ -71,6 +75,7 @@ ViewerController::~ViewerController() {
     }
     m_animTimer.stop();
     m_turntableTimer.stop();
+    m_zoomTimer.stop();
 }
 
 QStringList ViewerController::deduplicateRecents(const QStringList& paths, int maxItems) {
@@ -251,6 +256,7 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
         outcome.ok = res.ok;
         outcome.error = QString::fromStdString(res.error);
         if (res.ok && res.model) {
+            pv::optimizeTriangleOrder(*res.model);
             outcome.model = std::shared_ptr<pv::SceneModel>(std::move(res.model));
         }
         return outcome;
@@ -270,6 +276,7 @@ void ViewerController::loadReferenceCube() {
 }
 
 void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
+    cancelZoom();
     m_animTimer.stop();
     m_isPlaying = false;
     m_currentAnimationIndex = 0;
@@ -350,6 +357,7 @@ void ViewerController::showAllNodes() {
 }
 
 void ViewerController::closeModel() {
+    cancelZoom();
     pv::CoreBridge::nextGeneration(); // Cancel any pending async load
     m_isLoading = false;
     m_animTimer.stop();
@@ -454,16 +462,42 @@ void ViewerController::pan(float deltaX, float deltaY, float viewportHeight) {
     emit requestViewportUpdate();
 }
 
+float ViewerController::wheelZoomShare(float pendingSteps, float dtSec) {
+    constexpr float kEaseSeconds = 0.045f;
+    const float share = pendingSteps * (1.0f - std::exp(-std::max(dtSec, 0.0f) / kEaseSeconds));
+    // Finish once what would be left is too small to see (about 0.3 % of the distance).
+    return std::abs(pendingSteps - share) < 0.02f ? pendingSteps : share;
+}
+
 void ViewerController::zoom(float wheelSteps) {
+    m_pendingZoomSteps += wheelSteps;
+    if (!m_zoomTimer.isActive()) {
+        m_zoomClock.start();
+        m_zoomTimer.start();
+    }
+}
+
+void ViewerController::cancelZoom() {
+    m_pendingZoomSteps = 0.0f;
+    m_zoomTimer.stop();
+}
+
+void ViewerController::onZoomTick() {
+    const float dt = std::min(static_cast<float>(m_zoomClock.restart()) / 1000.0f, 0.1f);
+    const float share = wheelZoomShare(m_pendingZoomSteps, dt);
+    m_pendingZoomSteps -= share;
+    if (m_pendingZoomSteps == 0.0f) m_zoomTimer.stop();
+    if (share == 0.0f) return;
     {
         QMutexLocker lock(&m_mutex);
-        m_camera.zoom(wheelSteps);
+        m_camera.zoom(share);
     }
     emit cameraChanged();
     emit requestViewportUpdate();
 }
 
 void ViewerController::resetCamera() {
+    cancelZoom();
     {
         QMutexLocker lock(&m_mutex);
         m_camera.reset();
@@ -477,6 +511,7 @@ void ViewerController::resetCamera() {
 }
 
 void ViewerController::fitModel(float viewportWidth, float viewportHeight) {
+    cancelZoom();
     // Ignore degenerate sizes (e.g. before the item is laid out) and keep the last valid aspect.
     const float aspect = (viewportHeight > 1.0f && viewportWidth > 1.0f)
         ? (viewportWidth / viewportHeight)
@@ -495,6 +530,7 @@ void ViewerController::fitModel(float viewportWidth, float viewportHeight) {
 }
 
 void ViewerController::setCameraPreset(int presetIndex) {
+    cancelZoom();
     {
         QMutexLocker lock(&m_mutex);
         m_camera.applyPreset(static_cast<pv::CameraPreset>(presetIndex));
@@ -541,6 +577,7 @@ void ViewerController::togglePlayPause() {
     if (!hasAnimations()) return;
     m_isPlaying = !m_isPlaying;
     if (m_isPlaying) {
+        m_animClock.start();
         m_animTimer.start();
     } else {
         m_animTimer.stop();
@@ -608,11 +645,13 @@ void ViewerController::onAnimationTick() {
         emit animationChanged();
         return;
     }
+    // Ticks arrive late under a heavy scene, so advance by the time that passed.
+    const double elapsedSec = std::min(static_cast<double>(m_animClock.restart()) / 1000.0, 0.1);
     if (m_scrubbing) return;
     bool stopped = false;
     m_animationTime = advanceAnimationTime(
         m_animationTime,
-        0.016 * m_playbackSpeed,
+        elapsedSec * m_playbackSpeed,
         dur,
         m_loopPlayback,
         m_loopRangeEnabled,

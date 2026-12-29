@@ -116,6 +116,9 @@ public:
     static QStringList deduplicateRecents(const QStringList& paths, int maxItems = 10);
     static QString formatBoundsVec(const pv::Vec3& v, int unitSystem);
     static QString formatDimensions(const pv::Vec3& size, int unitSystem);
+    // The part of a pending wheel zoom to apply after `dtSec`, so a wheel notch
+    // glides instead of jumping. The parts add up to exactly `pendingSteps`.
+    static float wheelZoomShare(float pendingSteps, float dtSec);
     static double advanceAnimationTime(
         double curTime,
         double dt,
@@ -306,6 +309,8 @@ private:
     void applyLoadedModel(std::shared_ptr<pv::SceneModel> model);
     void onAnimationTick();
     void onTurntableTick();
+    void onZoomTick();
+    void cancelZoom();
     void syncTurntableTimer();
     void persistCurrentSettings() const;
     void restorePersistedSettings();
@@ -352,6 +357,10 @@ private:
     QTimer m_turntableTimer;
     QElapsedTimer m_turntableClock;
 
+    float m_pendingZoomSteps = 0.0f;
+    QTimer m_zoomTimer;
+    QElapsedTimer m_zoomClock;
+
     int m_currentAnimationIndex = 0;
     bool m_isPlaying = false;
     bool m_scrubbing = false;
@@ -362,6 +371,7 @@ private:
     double m_playbackSpeed = 1.0;
     double m_animationTime = 0.0;
     QTimer m_animTimer;
+    QElapsedTimer m_animClock; // real time between animation ticks
 
     QFutureWatcher<AsyncLoadOutcome> m_loadWatcher;
 };

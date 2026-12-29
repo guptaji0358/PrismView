@@ -184,6 +184,13 @@ private:
     GLuint m_shadowFbo = 0;
     GLuint m_shadowDepthTex = 0;
     int m_shadowMapSize = 2048;
+    // What the shadow map was last drawn from. It does not depend on the camera,
+    // so it is redrawn only when the light or the geometry changes.
+    bool m_shadowValid = false;
+    Mat4 m_shadowLightMat;
+    std::vector<Mat4> m_shadowWorldMatrices;
+    std::vector<bool> m_shadowHiddenNodes;
+    size_t m_shadowMeshCount = 0;
 
     GLuint m_jointPaletteTex = 0;
     int m_jointTexRows = 0;

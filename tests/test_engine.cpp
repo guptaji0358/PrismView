@@ -3,9 +3,12 @@
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
 #include "Renderer.h"
+#include "TriangleOrder.h"
 #include "ViewerController.h"
 
 #include <QSettings>
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <cstring>
@@ -602,6 +605,17 @@ static void testPhase1SettingsAndHelpers() {
     cam.rotateYaw(45.0f);
     CHECK(std::fabs(cam.yawDegrees() - (yaw0 + 45.0f)) < 1e-4f, "rotateYaw advances yaw accurately");
 
+    // Wheel zoom glide: moves part way each frame and ends exactly on the target
+    float pendingZoom = 3.0f;
+    float appliedZoom = 0.0f;
+    for (int i = 0; i < 60 && pendingZoom != 0.0f; ++i) {
+        const float share = ViewerController::wheelZoomShare(pendingZoom, 0.016f);
+        CHECK(share > 0.0f && share <= pendingZoom, "wheelZoomShare moves toward the target without passing it");
+        pendingZoom -= share;
+        appliedZoom += share;
+    }
+    CHECK(pendingZoom == 0.0f && std::fabs(appliedZoom - 3.0f) < 1e-4f, "wheel zoom finishes on the target");
+
     // Screenshot path normalization
     CHECK(ViewerController::ensurePngPath("C:/tmp/shot") == "C:/tmp/shot.png", "ensurePngPath appends .png");
     CHECK(ViewerController::ensurePngPath("C:/tmp/shot.PNG") == "C:/tmp/shot.PNG", "ensurePngPath preserves .PNG");
@@ -845,6 +859,50 @@ static void testTangentsShadowAndTelemetry() {
     CHECK(model.stats.estimatedCpuMemoryBytes >= 3 * sizeof(pv::Vertex) + 3 * sizeof(uint32_t), "CPU memory telemetry reports mesh bytes");
 }
 
+static void testTriangleOrder() {
+    std::cout << "Running testTriangleOrder...\n";
+    // A 40 x 40 grid written one row of cells apart, so neighbours are far from each other.
+    constexpr uint32_t kSide = 40;
+    std::vector<uint32_t> indices;
+    for (uint32_t pass = 0; pass < 2; ++pass) {
+        for (uint32_t y = pass; y < kSide; y += 2) {
+            for (uint32_t x = 0; x < kSide; ++x) {
+                const uint32_t a = y * (kSide + 1) + x, b = a + 1, c = a + kSide + 1, d = c + 1;
+                indices.insert(indices.end(), {a, b, c, b, d, c});
+            }
+        }
+    }
+    const size_t vertexCount = (kSide + 1) * (kSide + 1);
+    // Triangles in a comparable form: rotation removed, winding kept.
+    const auto triangles = [](const std::vector<uint32_t>& list) {
+        std::vector<std::array<uint32_t, 3>> out;
+        for (size_t i = 0; i + 2 < list.size(); i += 3) {
+            std::array<uint32_t, 3> t{list[i], list[i + 1], list[i + 2]};
+            std::rotate(t.begin(), std::min_element(t.begin(), t.end()), t.end());
+            out.push_back(t);
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    const auto transforms = [vertexCount](const std::vector<uint32_t>& list) {
+        std::vector<size_t> entered(vertexCount, 0);
+        size_t clock = 17, misses = 0;
+        for (const uint32_t i : list) {
+            if (clock - entered[i] > 16) { entered[i] = clock++; ++misses; }
+        }
+        return misses;
+    };
+    std::vector<uint32_t> ordered = indices;
+    pv::optimizeTriangleOrder(ordered, vertexCount);
+    CHECK(triangles(ordered) == triangles(indices), "reorder keeps every triangle and its winding");
+    CHECK(transforms(ordered) * 4 < transforms(indices) * 3, "reorder reuses more cached vertices");
+
+    std::vector<uint32_t> outOfRange{0, 1, 2, 0, 2, 9};
+    const std::vector<uint32_t> before = outOfRange;
+    pv::optimizeTriangleOrder(outOfRange, 3);
+    CHECK(outOfRange == before, "reorder leaves invalid index data alone");
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -862,6 +920,7 @@ int main(int argc, char* argv[]) {
     testPhase2LightingAndHdr();
     testPhase3UnitsAnimationMorphAndFbx();
     testTangentsShadowAndTelemetry();
+    testTriangleOrder();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";
