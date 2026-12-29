@@ -605,6 +605,17 @@ static void testPhase1SettingsAndHelpers() {
     cam.rotateYaw(45.0f);
     CHECK(std::fabs(cam.yawDegrees() - (yaw0 + 45.0f)) < 1e-4f, "rotateYaw advances yaw accurately");
 
+    // Wheel zoom glide: moves part way each frame and ends exactly on the target
+    float pendingZoom = 3.0f;
+    float appliedZoom = 0.0f;
+    for (int i = 0; i < 60 && pendingZoom != 0.0f; ++i) {
+        const float share = ViewerController::wheelZoomShare(pendingZoom, 0.016f);
+        CHECK(share > 0.0f && share <= pendingZoom, "wheelZoomShare moves toward the target without passing it");
+        pendingZoom -= share;
+        appliedZoom += share;
+    }
+    CHECK(pendingZoom == 0.0f && std::fabs(appliedZoom - 3.0f) < 1e-4f, "wheel zoom finishes on the target");
+
     // Screenshot path normalization
     CHECK(ViewerController::ensurePngPath("C:/tmp/shot") == "C:/tmp/shot.png", "ensurePngPath appends .png");
     CHECK(ViewerController::ensurePngPath("C:/tmp/shot.PNG") == "C:/tmp/shot.PNG", "ensurePngPath preserves .PNG");
