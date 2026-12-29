@@ -1,9 +1,10 @@
 import QtQuick
 
-// Bottom transport island: play/stop, scrub with loop range, clip and speed.
+// Bottom transport island: seek bar and frame readout on top, then play/stop,
+// clip, loop range and speed. Two rows so nothing overlaps in narrow windows.
 Item {
     id: dock
-    height: Theme.dockHeight + 4
+    height: Theme.dockHeight + 34
 
     readonly property real dur: Math.max(viewer.animationDuration, 0.01)
 
@@ -19,7 +20,8 @@ Item {
         id: transport
         anchors.left: parent.left
         anchors.leftMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: (Theme.dockHeight + 4 - height) / 2
         spacing: 6
 
         StudioButton {
@@ -55,8 +57,9 @@ Item {
             onClicked: viewer.stepFrame(1)
         }
         StudioComboBox {
-            // Wider so longer clip names are not cut off.
-            width: 200
+            // Wide for long clip names; shrinks when the window is narrow.
+            // 218 = the four transport buttons with their gaps and margin.
+            width: Math.max(90, Math.min(200, dock.width - 218 - loopRow.width - 36))
             implicitHeight: 26
             iconName: "loop"
             enabled: viewer.hasAnimations
@@ -69,11 +72,12 @@ Item {
     // Scrubber between transport and readout.
     Item {
         id: scrub
-        anchors.left: transport.right
+        anchors.left: parent.left
         anchors.leftMargin: 14
         anchors.right: readout.left
         anchors.rightMargin: 14
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 8
         height: 22
 
         // Loop range highlight behind the slider.
@@ -99,10 +103,10 @@ Item {
 
     Text {
         id: readout
-        anchors.right: loopRow.left
+        anchors.right: parent.right
         anchors.rightMargin: 14
-        anchors.verticalCenter: parent.verticalCenter
-        width: 110
+        anchors.verticalCenter: scrub.verticalCenter
+        width: Math.max(110, implicitWidth)
         horizontalAlignment: Text.AlignRight
         text: viewer.hasAnimations
             ? viewer.currentFrame + "/" + viewer.totalFrames + "f · " + Math.round(viewer.animationFps) + "fps"
@@ -117,7 +121,7 @@ Item {
         id: loopRow
         anchors.right: parent.right
         anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: transport.verticalCenter
         spacing: 6
 
         StudioButton {
@@ -139,8 +143,10 @@ Item {
             onClicked: viewer.setLoopPointB()
         }
         StudioButton {
-            text: "Clear"
             iconName: "close_model"
+            implicitWidth: 34
+            horizontalPadding: 0
+            tip: "Clear loop range"
             visible: viewer.loopRangeEnabled
             onClicked: viewer.clearLoopRange()
         }
