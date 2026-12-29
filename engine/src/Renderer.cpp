@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstring>
 
 namespace pv {
 
@@ -784,6 +785,7 @@ void Renderer::uploadEnvironment(const EnvironmentMap& env) {
 }
 
 void Renderer::buildShadowMap() {
+    m_shadowValid = false;
     releaseShadowMap();
     // initialize() runs inside the first render() call while Qt's viewport FBO is bound.
     // Restore that binding instead of unbinding to 0, which would send later frames
@@ -1140,6 +1142,7 @@ void Renderer::findColorTextures(const SceneModel& model) {
 }
 
 void Renderer::releaseScene() {
+    m_shadowValid = false;
     m_pendingSource.reset();
     m_nextPendingMesh = 0;
     m_nextPendingTexture = 0;
@@ -1393,6 +1396,7 @@ void Renderer::render(
                 glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
                 glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(morphed.size() * sizeof(Vertex)), morphed.data());
                 glBindBuffer(GL_ARRAY_BUFFER, 0);
+                m_shadowValid = false;
             }
             gpu.lastMorphWeights = weights;
         }
@@ -1402,8 +1406,23 @@ void Renderer::render(
 
     const bool useShadowMap = (m_shadowFbo != 0 && m_shadowDepthTex != 0 && settings.showGroundShadow && settings.shadingMode == ShadingMode::MaterialPreview);
     const Mat4 lightSpaceMat = computeDirectionalLightMatrix(model->bounds, rig.keyDir);
-    if (useShadowMap) {
+    // Skinned poses follow from the node matrices, so these cover animation too.
+    const auto sameMatrix = [](const Mat4& a, const Mat4& b) {
+        return std::memcmp(a.m, b.m, sizeof(a.m)) == 0;
+    };
+    const bool shadowStale = !m_shadowValid
+        || m_shadowMeshCount != m_gpuMeshes.size()
+        || m_shadowHiddenNodes != hiddenNodes
+        || !sameMatrix(m_shadowLightMat, lightSpaceMat)
+        || !std::equal(worldMatrices.begin(), worldMatrices.end(),
+                       m_shadowWorldMatrices.begin(), m_shadowWorldMatrices.end(), sameMatrix);
+    if (useShadowMap && shadowStale) {
         renderShadowMap(*model, worldMatrices, hiddenNodes, lightSpaceMat);
+        m_shadowValid = true;
+        m_shadowLightMat = lightSpaceMat;
+        m_shadowWorldMatrices = worldMatrices;
+        m_shadowHiddenNodes = hiddenNodes;
+        m_shadowMeshCount = m_gpuMeshes.size();
     }
 
     // Soft ground contact shadow plane under model bounds
