@@ -1,6 +1,6 @@
 # Third-Party Attribution & License Register
 
-PrismView maintains strict license hygiene. **No GPL source code from Blender is copied into this repository.**
+PrismView maintains strict license hygiene. **This repository contains Blender source code, mostly GPL-2.0-or-later**, under `third_party/blender/`. The current CMake files do not compile or link it.
 
 ## Vendored Third-Party Files
 
@@ -8,6 +8,10 @@ PrismView maintains strict license hygiene. **No GPL source code from Blender is
 |---|---|---|---|---|---|
 | `third_party/cgltf.h` | cgltf (v1.14) | https://github.com/jkuhlmann/cgltf | MIT | `third_party/LICENSE.cgltf` | None (unmodified) |
 | `third_party/stb_image.h` | stb_image | https://github.com/nothings/stb | MIT / Public Domain (dual) | `third_party/LICENSE.stb_image` | None (unmodified) |
+| `third_party/ufbx.h`, `third_party/ufbx.c` | ufbx | https://github.com/ufbx/ufbx | MIT / Public Domain (dual) | `third_party/LICENSE.ufbx` | Not recorded |
+| `third_party/blender/` (partial tree: `extern/`, `intern/`, `source/`) | Blender | https://github.com/blender/blender | Per-file SPDX: mostly GPL-2.0-or-later; also Apache-2.0, BSD-2-Clause, BSD-3-Clause, MIT, Zlib | Per-file headers; some `extern/` folders have their own. No GPL licence text is included | Upstream version and modifications not recorded |
+
+Distributing this repository, including the Blender folder, means meeting the GPL terms for that code (include the licence text, keep the notices). Linking any of it into PrismView would put the combined program under the GPL.
 
 ## Linked External Frameworks
 
@@ -15,9 +19,9 @@ PrismView maintains strict license hygiene. **No GPL source code from Blender is
 |---|---|---|
 | Qt 6.12.0 (MSVC) | LGPL-3.0 (dynamic linking) | Linked dynamically as system framework; no Qt source modified |
 
-## Reference Implementations Researched (Not Copied)
+## Reference Implementations Researched
 
 | Project | Component | License | How Used |
 |---|---|---|---|
-| Blender (`blender/blender`) | Core C/C++ (`blenlib`, `bmesh`, `makesdna`) | GPL-2.0-or-later | Architectural study only. **Zero code copied.** |
-| Blender (`blender/blender`) | `io_scene_gltf2` | Apache-2.0 | Conceptual reference for glTF Y-up convention, split normals, and PBR metallic-roughness semantics. **Zero code copied.** |
+| Blender (`blender/blender`) | Core C/C++ (`blenlib`, `bmesh`, `makesdna`) | GPL-2.0-or-later | Architectural study. Source is vendored in `third_party/blender/` but not used by the build. |
+| Blender (`blender/blender`) | `io_scene_gltf2` | Apache-2.0 | Conceptual reference for glTF Y-up convention, split normals, and PBR metallic-roughness semantics. No code copied into PrismView sources. |

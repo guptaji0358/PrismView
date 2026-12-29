@@ -43,9 +43,9 @@ The Rust core currently uses only `std`, ensuring fast, reproducible, offline co
 - GPU resource ownership stays strictly on the Scene Graph render thread.
 - `closeModel()` resets the `std::shared_ptr<SceneModel>` and increments `sceneRevision`, causing `ViewportFboRenderer::render()` to invoke `Renderer::releaseScene()` and delete every VAO, VBO, EBO, and texture handle.
 
-### 4. Blender Reference Study (No GPL Code Copied)
+### 4. Blender Reference Study
 Blender (`https://github.com/blender/blender`) was researched as an engineering reference:
-- Core Blender C/C++ code is **GPL-2.0-or-later**; **no GPL code** is copied into PrismView.
+- Core Blender C/C++ code is **GPL-2.0-or-later**; a partial copy is vendored in `third_party/blender/`, but it is not compiled or linked into PrismView (see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
 - `io_scene_gltf2` (**Apache-2.0**) informed conceptual handling of glTF Y-up coordinate conventions, split normals, and metallic-roughness material mapping.
 - `mathutils` / `blenlib` informed API conventions for `Vec3`, `Quat`, `Mat4`, and `AABB` in our independent `engine/include/MathTypes.h`.
 - Actual file parsing uses permissive MIT / Public Domain libraries (`cgltf.h`, `stb_image.h`) and independent C++ parsers (OBJ/MTL, STL).
