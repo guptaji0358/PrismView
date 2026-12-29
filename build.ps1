@@ -8,13 +8,9 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$QtDir = "D:\Library\Qt6\6.12.1\mingw_64"
-$MingwBin = "D:\Library\Qt6\Tools\mingw1510_64\bin"
-$CMakeExe = "D:\Library\Qt6\Tools\CMake_64\bin\cmake.exe"
-$NinjaExe = "D:\Library\Qt6\Tools\Ninja\ninja.exe"
+. (Join-Path $Root "scripts\toolchain.ps1")
+Enter-PvToolchain
 $BuildDir = Join-Path $Root "build"
-
-$env:PATH = "$MingwBin;$QtDir\bin;$env:PATH"
 
 Write-Host "=== [0/4] Generating theme tokens (Python -> C + QML) ===" -ForegroundColor Cyan
 python (Join-Path $Root "scripts\generate_theme.py")
@@ -24,20 +20,20 @@ if (-not $SkipRust) {
     Write-Host "=== [1/4] Building Rust core (pv_core) ===" -ForegroundColor Cyan
     Push-Location (Join-Path $Root "core")
     try {
-        cargo build --release
+        & $Cargo build --release --target $RustTarget
         if ($LASTEXITCODE -ne 0) { throw "Cargo build failed" }
     } finally {
         Pop-Location
     }
 }
 
-Write-Host "=== [2/4] Configuring CMake + Qt 6.12.1 (MinGW) ===" -ForegroundColor Cyan
+Write-Host "=== [2/4] Configuring CMake + Qt (MSVC) ===" -ForegroundColor Cyan
 & $CMakeExe -S $Root -B $BuildDir -G Ninja `
     "-DCMAKE_BUILD_TYPE=$Config" `
     "-DCMAKE_PREFIX_PATH=$QtDir" `
     "-DCMAKE_MAKE_PROGRAM=$NinjaExe" `
-    "-DCMAKE_C_COMPILER=$MingwBin\gcc.exe" `
-    "-DCMAKE_CXX_COMPILER=$MingwBin\g++.exe"
+    "-DCMAKE_C_COMPILER=cl.exe" `
+    "-DCMAKE_CXX_COMPILER=cl.exe"
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
 
 Write-Host "=== [3/4] Building PrismView + Tests ===" -ForegroundColor Cyan
@@ -48,7 +44,7 @@ if ($RunTests) {
     Write-Host "=== [4/4] Running Automated Tests ===" -ForegroundColor Cyan
     Push-Location (Join-Path $Root "core")
     try {
-        cargo test
+        & $Cargo test --target $RustTarget
         if ($LASTEXITCODE -ne 0) { throw "Rust tests failed" }
     } finally {
         Pop-Location

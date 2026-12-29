@@ -6,6 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
+# windows.h must not define min/max macros over std::min/std::max.
+if(MSVC)
+    add_compile_definitions(NOMINMAX)
+endif()
+
 option(PV_BUILD_TESTS "Build C++ unit tests" ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS
@@ -28,17 +33,14 @@ if(COMMAND qt_policy)
 endif()
 
 # Rust core shared library (built by Cargo via build.ps1 or ExternalProject)
-set(PV_CORE_LIB_DIR "${CMAKE_SOURCE_DIR}/core/target/release" CACHE PATH "Directory containing pv_core.dll / import library")
-if(EXISTS "${PV_CORE_LIB_DIR}/libpv_core.dll.a")
-    set(PV_CORE_IMPLIB "${PV_CORE_LIB_DIR}/libpv_core.dll.a")
-elseif(EXISTS "${PV_CORE_LIB_DIR}/pv_core.dll.lib")
-    set(PV_CORE_IMPLIB "${PV_CORE_LIB_DIR}/pv_core.dll.lib")
-else()
-    message(FATAL_ERROR "Rust pv_core import library not found in ${PV_CORE_LIB_DIR}. Run cargo build --release in core/ first (or use build.ps1).")
+set(PV_CORE_LIB_DIR "${CMAKE_SOURCE_DIR}/core/target/x86_64-pc-windows-msvc/release" CACHE PATH "Directory containing pv_core.dll / import library")
+set(PV_CORE_IMPLIB "${PV_CORE_LIB_DIR}/pv_core.dll.lib")
+if(NOT EXISTS "${PV_CORE_IMPLIB}")
+    message(FATAL_ERROR "Rust pv_core import library not found in ${PV_CORE_LIB_DIR}. Run build.ps1.")
 endif()
 set(PV_CORE_DLL "${PV_CORE_LIB_DIR}/pv_core.dll")
 if(NOT EXISTS "${PV_CORE_DLL}")
-    message(FATAL_ERROR "Rust pv_core.dll not found in ${PV_CORE_LIB_DIR}. Run cargo build --release in core/ first.")
+    message(FATAL_ERROR "Rust pv_core.dll not found in ${PV_CORE_LIB_DIR}. Run build.ps1.")
 endif()
 
 add_library(pv_core SHARED IMPORTED GLOBAL)

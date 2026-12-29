@@ -6,9 +6,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$QtDir = "D:\Library\Qt6\6.12.1\mingw_64"
-$QtBin = Join-Path $QtDir "bin"
-$MingwBin = "D:\Library\Qt6\Tools\mingw1510_64\bin"
+. (Join-Path $PSScriptRoot "toolchain.ps1")
+Enter-PvToolchain
 $WindeployQt = Join-Path $QtBin "windeployqt.exe"
 
 $BuildBin = Join-Path $Root "build\bin"
@@ -27,8 +26,6 @@ if (-not (Test-Path $WindeployQt)) {
     throw "Missing windeployqt.exe at $WindeployQt."
 }
 
-$env:PATH = "$MingwBin;$QtBin;$env:PATH"
-
 Write-Host "=== Packaging PrismView ($Config) -> $OutPath ===" -ForegroundColor Cyan
 if (Test-Path $OutPath) {
     Remove-Item -Recurse -Force $OutPath
@@ -45,19 +42,15 @@ Copy-Item (Join-Path $Root "app\resources\filetypes\*.ico") $IconOut -Force
 Copy-Item (Join-Path $Root "app\resources\icons\prismview.ico") $IconOut -Force
 
 $modeFlag = if ($Config -eq "Debug") { "--debug" } else { "--release" }
-& $WindeployQt $modeFlag --qmldir $QmlDir --no-translations --compiler-runtime (Join-Path $OutPath "PrismView.exe")
+& $WindeployQt $modeFlag --qmldir $QmlDir --no-translations --no-compiler-runtime (Join-Path $OutPath "PrismView.exe")
 if ($LASTEXITCODE -ne 0) {
     throw "windeployqt.exe failed with exit code $LASTEXITCODE"
 }
 
-# Guarantee MinGW runtime DLLs are bundled alongside Qt DLLs for clean PATH launches
-foreach ($dll in @("libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll")) {
-    $src = Join-Path $MingwBin $dll
-    $dst = Join-Path $OutPath $dll
-    if ((Test-Path $src) -and -not (Test-Path $dst)) {
-        Copy-Item $src $dst -Force
-    }
-}
+# Bundle the MSVC runtime DLLs so the package runs without the Visual C++ Redistributable.
+$crt = Get-ChildItem (Join-Path $env:VCToolsRedistDir "x64") -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+if (-not $crt) { throw "MSVC runtime DLLs not found under $env:VCToolsRedistDir" }
+Copy-Item (Join-Path $crt.FullName "*.dll") $OutPath -Force
 
 $files = Get-ChildItem -Recurse -File $OutPath
 $totalMb = [math]::Round((($files | Measure-Object -Property Length -Sum).Sum / 1MB), 2)
