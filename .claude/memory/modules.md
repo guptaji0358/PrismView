@@ -28,6 +28,7 @@
 - `engine/include/Renderer.h`, `engine/src/Renderer.cpp` — OpenGL 3.3 Core shaders (PBR GGX, Solid, Wireframe, Wireframe Overlay, debug channels, exposure + lighting rig presets + `evaluateLightingRig`, HDR IBL + skybox, soft ground shadow, dynamic morph VBOs, BBox overlay, grid/axes).
 - `engine/include/EnvironmentFilter.h`, `engine/src/EnvironmentFilter.cpp` — prefiltered environment, irradiance and BRDF LUT built on HDR upload.
 - `engine/include/Accumulator.h`, `engine/src/Accumulator.cpp` — still-camera jittered sample averaging on the viewport framebuffer.
+- `engine/include/TriangleOrder.h`, `engine/src/TriangleOrder.cpp` — vertex-cache triangle reorder (Tipsify), run on the load worker thread for every non-Blend mesh; vertices and winding unchanged.
 - `engine/include/ShaderCommon.h` — GLSL shared by shaders (AgX, equirect mapping).
 - `engine/include/PartSplitter.h`, `engine/src/PartSplitter.cpp` — Part nodes for formats without a hierarchy: STL pieces that share no vertex position become `Part N` (largest first; over 1000 pieces stays whole). OBJ parts come from `o`/`g` names (one mesh per part and material).
 - `engine/include/ViewportItem.h`, `engine/src/ViewportItem.cpp` — `QQuickFramebufferObject` hosting `ViewportFboRenderer` with revision-based scene/HDR sync and render-thread PNG/clipboard screenshot capture (incl. transparent BG).

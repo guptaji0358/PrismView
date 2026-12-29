@@ -1,4 +1,5 @@
 #include "ViewerController.h"
+#include "TriangleOrder.h"
 #include "CoreBridge.h"
 #include "ModelLoader.h"
 
@@ -251,6 +252,7 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
         outcome.ok = res.ok;
         outcome.error = QString::fromStdString(res.error);
         if (res.ok && res.model) {
+            pv::optimizeTriangleOrder(*res.model);
             outcome.model = std::shared_ptr<pv::SceneModel>(std::move(res.model));
         }
         return outcome;
