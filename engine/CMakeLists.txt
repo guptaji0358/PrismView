@@ -6,6 +6,9 @@ add_library(pv_engine STATIC
     include/ModelLoader.h
     include/FbxLoader.h
     include/Renderer.h
+    include/ShaderCommon.h
+    include/EnvironmentFilter.h
+    include/Accumulator.h
     include/ViewportItem.h
     include/ViewerController.h
     include/MeshConverter.h
@@ -24,6 +27,8 @@ add_library(pv_engine STATIC
     src/PartSplitter.cpp
     src/FbxLoader.cpp
     src/Renderer.cpp
+    src/EnvironmentFilter.cpp
+    src/Accumulator.cpp
     src/ViewportItem.cpp
     src/ViewerController.cpp
     ${CMAKE_SOURCE_DIR}/third_party/ufbx.c

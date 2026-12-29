@@ -1,9 +1,12 @@
 #include "Renderer.h"
+#include "ShaderCommon.h"
 #include "pv_theme_tokens.h"
 
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QMatrix4x4>
+#include <QOpenGLContext>
+#include <QVector2D>
 #include <QVector3D>
 #include <QVector4D>
 #include <algorithm>
@@ -11,6 +14,10 @@
 #include <cmath>
 
 namespace pv {
+
+// GL_EXT_texture_filter_anisotropic
+constexpr GLenum kTextureMaxAnisotropy = 0x84FE;
+constexpr GLenum kMaxTextureMaxAnisotropy = 0x84FF;
 
 static_assert(sizeof(Mat4) == 16 * sizeof(float), "Mat4 must be tightly packed column-major floats");
 
@@ -83,8 +90,7 @@ void main() {
 }
 )";
 
-const char* kPbrFragmentShader = R"(
-#version 330 core
+const char* kPbrFragmentShader = PV_GLSL_VERSION PV_GLSL_AGX PV_GLSL_EQUIRECT R"(
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec4 vWorldTangent;
@@ -107,6 +113,8 @@ uniform int uHasMetalRoughTex;
 uniform sampler2D uMetalRoughTex;
 uniform int uHasEmissiveTex;
 uniform sampler2D uEmissiveTex;
+uniform int uDecodeBaseColor; // 1 when the texture is not already sRGB-decoded
+uniform int uDecodeEmissive;
 uniform int uHasOcclusionTex;
 uniform sampler2D uOcclusionTex;
 uniform float uOcclusionStrength;
@@ -131,7 +139,9 @@ uniform float uAmbientScale;
 
 // Optional equirectangular HDR environment map
 uniform int uHasEnvMap;
-uniform sampler2D uEnvTex;
+uniform sampler2D uPrefilterTex;  // GGX-prefiltered, roughness per mip
+uniform sampler2D uIrradianceTex;
+uniform sampler2D uBrdfLut;
 uniform float uEnvIntensity;
 uniform float uEnvRotRad;
 uniform float uEnvMaxLod;
@@ -139,16 +149,11 @@ uniform float uEnvMaxLod;
 // Optional directional PCF shadow map (key light)
 uniform int uHasShadowMap;
 uniform sampler2D uShadowMap;
+uniform int uSampleIndex;
 
 const float PI = 3.14159265359;
 
-vec2 dirToEquirectUv(vec3 d, float rotRad) {
-    float phi = atan(d.z, d.x) + rotRad;
-    float theta = asin(clamp(d.y, -1.0, 1.0));
-    return vec2(phi * 0.15915494 + 0.5, 0.5 - theta * 0.31830989);
-}
-
-// 3x3 PCF soft shadow factor for the directional key light (1.0 = lit, 0.0 = shadowed).
+// 16-tap Vogel disk soft shadow factor, rotated per pixel and per sample, for the directional key light (1.0 = lit, 0.0 = shadowed).
 float computeShadowFactor(vec4 lightSpacePos, vec3 N, vec3 L) {
     if (uHasShadowMap == 0) return 1.0;
     vec3 projCoords = lightSpacePos.xyz / max(lightSpacePos.w, 1e-6);
@@ -158,14 +163,16 @@ float computeShadowFactor(vec4 lightSpacePos, vec3 N, vec3 L) {
     }
     float bias = max(0.0025 * (1.0 - max(dot(N, L), 0.0)), 0.0005);
     vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float rotation = 6.28318531 * fract(noise + float(uSampleIndex) * 0.61803399);
     float shadow = 0.0;
-    for (int x = -1; x <= 1; ++x) {
-        for (int y = -1; y <= 1; ++y) {
-            float pcfDepth = texture(uShadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
-            shadow += (projCoords.z - bias > pcfDepth) ? 1.0 : 0.0;
-        }
+    for (int i = 0; i < 16; ++i) {
+        float r = sqrt((float(i) + 0.5) / 16.0) * 3.0; // radius in shadow texels
+        float a = float(i) * 2.39996323 + rotation;
+        float pcfDepth = texture(uShadowMap, projCoords.xy + vec2(cos(a), sin(a)) * r * texelSize).r;
+        shadow += (projCoords.z - bias > pcfDepth) ? 1.0 : 0.0;
     }
-    return 1.0 - (shadow / 9.0) * 0.94;
+    return 1.0 - (shadow / 16.0) * 0.94;
 }
 
 // Normal mapping: prefers precomputed orthogonalized vertex tangents (MikkTSpace-compatible),
@@ -265,7 +272,8 @@ void main() {
     vec4 baseSample = uBaseColorFactor;
     if (uHasBaseColorTex != 0) {
         vec4 tex = texture(uBaseColorTex, vUv);
-        baseSample *= vec4(pow(tex.rgb, vec3(2.2)), tex.a);
+        if (uDecodeBaseColor != 0) tex.rgb = pow(tex.rgb, vec3(2.2));
+        baseSample *= tex;
     }
 
     float metallic = clamp(uMetallicFactor, 0.0, 1.0);
@@ -279,6 +287,13 @@ void main() {
     if (uHasNormalTex != 0) {
         N = perturbNormal(N, vWorldPos, vUv, vWorldTangent);
     }
+
+    // Specular anti-aliasing: widen highlights where the normal varies within a pixel.
+    vec3 dndx = dFdx(N);
+    vec3 dndy = dFdy(N);
+    float kernel = min(0.5 * (dot(dndx, dndx) + dot(dndy, dndy)), 0.18);
+    float alphaSq = roughness * roughness * roughness * roughness;
+    float filteredRoughness = sqrt(sqrt(clamp(alphaSq + kernel, 0.0, 1.0)));
 
     // Read-only debug inspection channels
     if (uDebugMode == 1) {
@@ -310,22 +325,24 @@ void main() {
     float keyShadow = computeShadowFactor(vLightSpacePos, N, uKeyDir);
     vec3 Lo = vec3(0.0);
     // 3-point studio lighting rig (driven by lighting preset + azimuth/elevation)
-    Lo += evalDirLight(N, V, uKeyDir, uKeyColor, albedo, metallic, roughness, F0) * keyShadow;
-    Lo += evalDirLight(N, V, uFillDir, uFillColor, albedo, metallic, roughness, F0);
-    Lo += evalDirLight(N, V, uRimDir, uRimColor, albedo, metallic, roughness, F0);
+    Lo += evalDirLight(N, V, uKeyDir, uKeyColor, albedo, metallic, filteredRoughness, F0) * keyShadow;
+    Lo += evalDirLight(N, V, uFillDir, uFillColor, albedo, metallic, filteredRoughness, F0);
+    Lo += evalDirLight(N, V, uRimDir, uRimColor, albedo, metallic, filteredRoughness, F0);
 
     vec3 envAmbient;
     vec3 envSpec;
     if (uHasEnvMap != 0) {
         vec2 diffUv = dirToEquirectUv(N, uEnvRotRad);
-        vec3 irradiance = textureLod(uEnvTex, diffUv, max(uEnvMaxLod - 1.5, 0.0)).rgb;
+        vec3 irradiance = textureLod(uIrradianceTex, diffUv, 0.0).rgb;
         vec3 R = reflect(-V, N);
         vec2 specUv = dirToEquirectUv(R, uEnvRotRad);
-        vec3 prefiltered = textureLod(uEnvTex, specUv, roughness * uEnvMaxLod).rgb;
-        vec3 F = fresnelSchlick(max(dot(N, V), 0.0), F0);
+        vec3 prefiltered = textureLod(uPrefilterTex, specUv, filteredRoughness * uEnvMaxLod).rgb;
+        float NdotV = max(dot(N, V), 0.001);
+        vec2 brdf = texture(uBrdfLut, vec2(NdotV, filteredRoughness)).rg;
+        vec3 F = F0 + (max(vec3(1.0 - filteredRoughness), F0) - F0) * pow(1.0 - NdotV, 5.0);
         vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
-        envAmbient = kD * irradiance * albedo * (0.65 * uEnvIntensity);
-        envSpec = prefiltered * F * (1.0 - roughness * 0.65) * uEnvIntensity;
+        envAmbient = kD * irradiance * albedo * uEnvIntensity;
+        envSpec = prefiltered * (F0 * brdf.x + brdf.y) * uEnvIntensity;
     } else {
         // Hemisphere environment ambient + subtle fresnel sheen
         float hemi = N.y * 0.5 + 0.5;
@@ -341,13 +358,13 @@ void main() {
 
     vec3 emissive = uEmissiveFactor;
     if (uHasEmissiveTex != 0) {
-        emissive *= pow(texture(uEmissiveTex, vUv).rgb, vec3(2.2));
+        vec3 emissiveTex = texture(uEmissiveTex, vUv).rgb;
+        if (uDecodeEmissive != 0) emissiveTex = pow(emissiveTex, vec3(2.2));
+        emissive *= emissiveTex;
     }
 
     vec3 color = ((envAmbient + envSpec) * ao + Lo + emissive) * exp2(uExposureEv);
-    // ACES-inspired filmic tonemapping + sRGB gamma
-    color = color / (color + vec3(1.0));
-    color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
+    color = agxTonemap(color);
 
     // Opaque materials must never be see-through: the base-colour alpha is ignored
     // (glTF default). Only Mask (cutout) and Blend materials use it.
@@ -479,8 +496,7 @@ void main() {
 }
 )";
 
-const char* kSkyboxFragmentShader = R"(
-#version 330 core
+const char* kSkyboxFragmentShader = PV_GLSL_VERSION PV_GLSL_AGX PV_GLSL_EQUIRECT R"(
 in vec2 vNdc;
 out vec4 FragColor;
 
@@ -493,19 +509,13 @@ uniform float uAspect;
 uniform float uEnvRotRad;
 uniform float uEnvIntensity;
 uniform float uExposureEv;
-
-vec2 dirToEquirectUv(vec3 d, float rotRad) {
-    float phi = atan(d.z, d.x) + rotRad;
-    float theta = asin(clamp(d.y, -1.0, 1.0));
-    return vec2(phi * 0.15915494 + 0.5, 0.5 - theta * 0.31830989);
-}
+uniform vec2 uJitter;
 
 void main() {
-    vec3 dir = normalize(uCamForward + uCamRight * (vNdc.x * uAspect * uTanHalfFov) + uCamUp * (vNdc.y * uTanHalfFov));
+    vec2 ndc = vNdc - uJitter;
+    vec3 dir = normalize(uCamForward + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
     vec3 hdr = textureLod(uEnvTex, dirToEquirectUv(dir, uEnvRotRad), 0.0).rgb * uEnvIntensity * exp2(uExposureEv);
-    vec3 mapped = hdr / (hdr + vec3(1.0));
-    mapped = pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2));
-    FragColor = vec4(mapped, 1.0);
+    FragColor = vec4(agxTonemap(hdr), 1.0);
 }
 )";
 
@@ -578,6 +588,10 @@ bool Renderer::initialize() {
     buildGridAndAxes();
     buildAuxGeometry();
     buildShadowMap();
+    setupTextureSampling();
+    if (!m_envFilter.initialize()) {
+        return false;
+    }
     m_initialized = true;
     return true;
 }
@@ -587,6 +601,7 @@ void Renderer::shutdown() {
     releaseScene();
     releaseEnvironment();
     releaseShadowMap();
+    m_envFilter.shutdown();
     if (m_gridVbo) { glDeleteBuffers(1, &m_gridVbo); m_gridVbo = 0; }
     if (m_gridVao) { glDeleteVertexArrays(1, &m_gridVao); m_gridVao = 0; }
     if (m_axesVbo) { glDeleteBuffers(1, &m_axesVbo); m_axesVbo = 0; }
@@ -733,16 +748,15 @@ void Renderer::renderBoundingBox(const QMatrix4x4& viewProj, const AABB& bounds)
 void Renderer::releaseEnvironment() {
     if (!m_initialized) {
         m_envTexture = 0;
-        m_envMaxLod = 0.0f;
         m_envGpuBytes = 0;
         updateGpuMemoryEstimate();
         return;
     }
+    m_envFilter.release();
     if (m_envTexture) {
         glDeleteTextures(1, &m_envTexture);
         m_envTexture = 0;
     }
-    m_envMaxLod = 0.0f;
     m_envGpuBytes = 0;
     updateGpuMemoryEstimate();
 }
@@ -762,9 +776,10 @@ void Renderer::uploadEnvironment(const EnvironmentMap& env) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, env.width, env.height, 0, GL_RGBA, GL_FLOAT, env.rgbaPixels.data());
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
-    m_envMaxLod = std::floor(std::log2(static_cast<float>(std::max(env.width, env.height))));
+    m_envFilter.build(m_envTexture, env.width, env.height);
     // GL_RGBA16F = 8 bytes/pixel, mip chain adds ~1/3 overhead.
-    m_envGpuBytes = static_cast<uint64_t>(static_cast<double>(env.width) * static_cast<double>(env.height) * 8.0 * 1.3333);
+    m_envGpuBytes = static_cast<uint64_t>(static_cast<double>(env.width) * static_cast<double>(env.height) * 8.0 * 1.3333)
+                  + m_envFilter.gpuBytes();
     updateGpuMemoryEstimate();
 }
 
@@ -976,7 +991,7 @@ void Renderer::renderShadowMap(
     glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 }
 
-void Renderer::renderSkybox(const OrbitCamera& camera, float aspect, float envRotRad, float envIntensity, float exposureEv) {
+void Renderer::renderSkybox(const OrbitCamera& camera, float aspect, const RenderSettings& settings) {
     if (!m_skyboxShader || !m_envTexture || !m_emptyVao) return;
     const Vec3 eye = camera.eyePosition();
     const Vec3 forward = (camera.target() - eye).normalized();
@@ -995,9 +1010,10 @@ void Renderer::renderSkybox(const OrbitCamera& camera, float aspect, float envRo
     m_skyboxShader->setUniformValue("uCamForward", QVector3D(forward.x, forward.y, forward.z));
     m_skyboxShader->setUniformValue("uTanHalfFov", tanHalfFov);
     m_skyboxShader->setUniformValue("uAspect", aspect);
-    m_skyboxShader->setUniformValue("uEnvRotRad", envRotRad);
-    m_skyboxShader->setUniformValue("uEnvIntensity", envIntensity);
-    m_skyboxShader->setUniformValue("uExposureEv", exposureEv);
+    m_skyboxShader->setUniformValue("uEnvRotRad", degToRad(settings.envRotationDeg));
+    m_skyboxShader->setUniformValue("uEnvIntensity", settings.envIntensity);
+    m_skyboxShader->setUniformValue("uExposureEv", settings.exposureEv);
+    m_skyboxShader->setUniformValue("uJitter", QVector2D(settings.jitterNdcX, settings.jitterNdcY));
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_2D, m_envTexture);
     glBindVertexArray(m_emptyVao);
@@ -1093,6 +1109,36 @@ void Renderer::buildGridAndAxes() {
     glBindVertexArray(0);
 }
 
+void Renderer::setupTextureSampling() {
+    const QOpenGLContext* context = QOpenGLContext::currentContext();
+    if (context && context->hasExtension(QByteArrayLiteral("GL_EXT_texture_filter_anisotropic"))) {
+        GLfloat maxSupported = 1.0f;
+        glGetFloatv(kMaxTextureMaxAnisotropy, &maxSupported);
+        m_maxAnisotropy = std::min(maxSupported, 16.0f);
+    }
+}
+
+// Base colour and emissive textures hold sRGB. A texture that a material also
+// reads as data stays linear RGBA8, and the shader decodes its colour use.
+void Renderer::findColorTextures(const SceneModel& model) {
+    std::vector<bool> color(model.textures.size(), false);
+    std::vector<bool> data(model.textures.size(), false);
+    const auto mark = [](std::vector<bool>& flags, int index) {
+        if (index >= 0 && static_cast<size_t>(index) < flags.size()) flags[static_cast<size_t>(index)] = true;
+    };
+    for (const auto& mat : model.materials) {
+        mark(color, mat.baseColorTexture);
+        mark(color, mat.emissiveTexture);
+        mark(data, mat.normalTexture);
+        mark(data, mat.metallicRoughnessTexture);
+        mark(data, mat.occlusionTexture);
+    }
+    m_textureIsSrgb.assign(model.textures.size(), false);
+    for (size_t i = 0; i < model.textures.size(); ++i) {
+        m_textureIsSrgb[i] = color[i] && !data[i];
+    }
+}
+
 void Renderer::releaseScene() {
     m_pendingSource.reset();
     m_nextPendingMesh = 0;
@@ -1131,6 +1177,7 @@ void Renderer::uploadScene(std::shared_ptr<const SceneModel> modelPtr) {
     // immediately; the real pixels are streamed in by uploadPendingTextures().
     static const uint8_t kPlaceholderPixel[4] = {255, 255, 255, 255};
     m_gpuTextures.reserve(model.textures.size());
+    findColorTextures(model);
     for (size_t ti = 0; ti < model.textures.size(); ++ti) {
         GLuint id = 0;
         glGenTextures(1, &id);
@@ -1141,6 +1188,9 @@ void Renderer::uploadScene(std::shared_ptr<const SceneModel> modelPtr) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, kPlaceholderPixel);
         glGenerateMipmap(GL_TEXTURE_2D);
+        if (m_maxAnisotropy > 1.0f) {
+            glTexParameterf(GL_TEXTURE_2D, kTextureMaxAnisotropy, m_maxAnisotropy);
+        }
         m_gpuTextures.push_back(id);
     }
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -1220,7 +1270,8 @@ void Renderer::uploadPendingResources(int maxTextures, uint64_t meshBudgetBytes)
     while (!meshTurn && uploaded < maxTextures && m_nextPendingTexture < textures.size()) {
         const auto& tex = textures[m_nextPendingTexture];
         glBindTexture(GL_TEXTURE_2D, m_gpuTextures[m_nextPendingTexture]);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, tex.width, tex.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, tex.pixels.data());
+        const GLint format = m_textureIsSrgb[m_nextPendingTexture] ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+        glTexImage2D(GL_TEXTURE_2D, 0, format, tex.width, tex.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, tex.pixels.data());
         glGenerateMipmap(GL_TEXTURE_2D);
         m_textureGpuBytes += static_cast<uint64_t>(static_cast<double>(tex.width) * static_cast<double>(tex.height) * 4.0 * 1.3333);
         ++m_nextPendingTexture;
@@ -1285,7 +1336,11 @@ void Renderer::render(
 
     const float aspect = static_cast<float>(width) / static_cast<float>(std::max(height, 1));
     const Mat4 view = camera.viewMatrix();
-    const Mat4 proj = camera.projectionMatrix(aspect);
+    Mat4 proj = camera.projectionMatrix(aspect);
+    for (int col = 0; col < 4; ++col) {
+        proj.m[col * 4 + 0] += settings.jitterNdcX * proj.m[col * 4 + 3];
+        proj.m[col * 4 + 1] += settings.jitterNdcY * proj.m[col * 4 + 3];
+    }
     const Mat4 viewProjMat = Mat4::multiply(proj, view);
     const QMatrix4x4 viewProj = toQMatrix(viewProjMat);
     const float envRotRad = degToRad(settings.envRotationDeg);
@@ -1293,7 +1348,7 @@ void Renderer::render(
 
     // Optional equirectangular HDR skybox backdrop
     if (settings.showSkybox && !settings.transparentBg && m_envTexture != 0) {
-        renderSkybox(camera, aspect, envRotRad, settings.envIntensity, settings.exposureEv);
+        renderSkybox(camera, aspect, settings);
     }
 
     // Grid & Axes
@@ -1373,7 +1428,10 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uBaseColorTex", 0);
     m_pbrShader->setUniformValue("uNormalTex", 1);
     m_pbrShader->setUniformValue("uMetalRoughTex", 2);
-    m_pbrShader->setUniformValue("uEnvTex", 3);
+    m_pbrShader->setUniformValue("uPrefilterTex", 3);
+    m_pbrShader->setUniformValue("uIrradianceTex", 8);
+    m_pbrShader->setUniformValue("uBrdfLut", 9);
+    m_pbrShader->setUniformValue("uSampleIndex", settings.sampleIndex);
     m_pbrShader->setUniformValue("uShadowMap", 4);
     m_pbrShader->setUniformValue("uEmissiveTex", 5);
     m_pbrShader->setUniformValue("uOcclusionTex", 6);
@@ -1382,7 +1440,7 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uHasEnvMap", (m_envTexture != 0) ? 1 : 0);
     m_pbrShader->setUniformValue("uEnvIntensity", settings.envIntensity);
     m_pbrShader->setUniformValue("uEnvRotRad", envRotRad);
-    m_pbrShader->setUniformValue("uEnvMaxLod", m_envMaxLod);
+    m_pbrShader->setUniformValue("uEnvMaxLod", static_cast<float>(EnvironmentFilter::kPrefilterMaxLevel));
     m_pbrShader->setUniformValue("uExposureEv", settings.exposureEv);
     m_pbrShader->setUniformValue("uKeyDir", QVector3D(rig.keyDir.x, rig.keyDir.y, rig.keyDir.z));
     m_pbrShader->setUniformValue("uKeyColor", QVector3D(rig.keyColor.x, rig.keyColor.y, rig.keyColor.z));
@@ -1396,7 +1454,11 @@ void Renderer::render(
 
     if (m_envTexture != 0) {
         glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, m_envTexture);
+        glBindTexture(GL_TEXTURE_2D, m_envFilter.prefiltered());
+        glActiveTexture(GL_TEXTURE8);
+        glBindTexture(GL_TEXTURE_2D, m_envFilter.irradiance());
+        glActiveTexture(GL_TEXTURE9);
+        glBindTexture(GL_TEXTURE_2D, m_envFilter.brdfLut());
     }
     if (useShadowMap) {
         glActiveTexture(GL_TEXTURE4);
@@ -1455,6 +1517,8 @@ void Renderer::render(
                     const bool hasOcclusion = mat->occlusionTexture >= 0 && static_cast<size_t>(mat->occlusionTexture) < m_gpuTextures.size();
 
                     m_pbrShader->setUniformValue("uHasBaseColorTex", hasBase ? 1 : 0);
+                    m_pbrShader->setUniformValue("uDecodeBaseColor", (hasBase && !m_textureIsSrgb[mat->baseColorTexture]) ? 1 : 0);
+                    m_pbrShader->setUniformValue("uDecodeEmissive", (hasEmissive && !m_textureIsSrgb[mat->emissiveTexture]) ? 1 : 0);
                     if (hasBase) {
                         glActiveTexture(GL_TEXTURE0);
                         glBindTexture(GL_TEXTURE_2D, m_gpuTextures[mat->baseColorTexture]);
@@ -1513,8 +1577,10 @@ void Renderer::render(
 
     glBindVertexArray(0);
     if (m_envTexture != 0) {
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, 0);
+        for (GLenum unit : {GL_TEXTURE3, GL_TEXTURE8, GL_TEXTURE9}) {
+            glActiveTexture(unit);
+            glBindTexture(GL_TEXTURE_2D, 0);
+        }
     }
     if (useShadowMap) {
         glActiveTexture(GL_TEXTURE4);

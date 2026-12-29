@@ -1,13 +1,16 @@
 $ErrorActionPreference = "Continue"
 Write-Host "=== PrismView Environment Check ===" -ForegroundColor Cyan
 
+. (Join-Path $PSScriptRoot "toolchain.ps1")
+try { Enter-PvToolchain } catch { Write-Host $_.Exception.Message -ForegroundColor Red }
+
 $checks = @(
-    @{ Name = "rustc"; Path = (Get-Command rustc -ErrorAction SilentlyContinue).Source },
-    @{ Name = "cargo"; Path = (Get-Command cargo -ErrorAction SilentlyContinue).Source },
-    @{ Name = "cmake (Qt)"; Path = "D:\Library\Qt6\Tools\CMake_64\bin\cmake.exe" },
-    @{ Name = "ninja (Qt)"; Path = "D:\Library\Qt6\Tools\Ninja\ninja.exe" },
-    @{ Name = "g++ (Qt MinGW 15.1)"; Path = "D:\Library\Qt6\Tools\mingw1510_64\bin\g++.exe" },
-    @{ Name = "Qt 6.12.1 mingw_64"; Path = "D:\Library\Qt6\6.12.1\mingw_64\lib\cmake\Qt6\Qt6Config.cmake" },
+    @{ Name = "rustc (MSVC)"; Path = $env:RUSTC },
+    @{ Name = "cargo (MSVC)"; Path = $Cargo },
+    @{ Name = "cmake (Visual Studio)"; Path = $CMakeExe },
+    @{ Name = "ninja (Visual Studio)"; Path = $NinjaExe },
+    @{ Name = "cl (MSVC)"; Path = (Get-Command cl -ErrorAction SilentlyContinue).Source },
+    @{ Name = "Qt MSVC kit"; Path = (Join-Path $QtDir "lib\cmake\Qt6\Qt6Config.cmake") },
     @{ Name = "python"; Path = (Get-Command python -ErrorAction SilentlyContinue).Source },
     @{ Name = "git"; Path = (Get-Command git -ErrorAction SilentlyContinue).Source }
 )

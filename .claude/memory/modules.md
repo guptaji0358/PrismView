@@ -4,10 +4,11 @@
 
 - `CMakeLists.txt` — Root CMake config (C++17, Qt 6.5+, `QTP0001`/`QTP0004` NEW, imports `pv_core.dll` + implib, adds `engine/`, `app/`, optional `tests/`).
 - `build.ps1` — Runs `scripts/generate_theme.py`, builds Rust `pv_core`, configures/builds CMake+Ninja, optionally runs Rust/C++/Python tests.
-- `run.bat` — Rebuilds via `build.ps1`, sets Qt/MinGW `PATH`, launches `build\bin\PrismView.exe` forwarding CLI args.
-- `scripts/check_env.ps1` — Prints availability of Rust, CMake, Ninja, MinGW, Qt 6.12.1, Python, Git.
+- `run.bat` — Rebuilds via `build.ps1`, sets the Qt `PATH`, launches `build\bin\PrismView.exe` forwarding CLI args.
+- `scripts/check_env.ps1` — Prints availability of MSVC Rust, CMake, Ninja, `cl`, the Qt MSVC kit, Python, Git.
+- `scripts/toolchain.ps1` — Shared setup: Qt path (`PV_QT_DIR` override), Visual Studio dev shell, MSVC Rust.
 - `scripts/generate_theme.py` — Stdlib Python generator converting all `app/themes/*.json` presets (`prism_dark`, `midnight_amber`, `prism_light`) into live-switchable `app/qml/Theme.qml` (singleton, guarding `^on[A-Z]`) and `engine/include/pv_theme_tokens.h` (pure C99 defaults from `prism_dark.json`).
-- `scripts/package_windows.ps1` — Uses `windeployqt.exe` + MinGW runtime DLL copy to build portable `dist/PrismView/` (ignored by Git).
+- `scripts/package_windows.ps1` — Uses `windeployqt.exe` + MSVC runtime DLL copy to build portable `dist/PrismView/` (ignored by Git).
 
 ## `core/` (Rust Core Library)
 
@@ -25,6 +26,9 @@
 - `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to STL, OBJ/MTL, glTF 2.0/GLB (skins, morph targets, alphaMode, emissive strength), `FbxLoader`, HDR loader (`stbi_loadf_from_memory`), and `createProceduralTestCube()`.
 - `engine/include/FbxLoader.h`, `engine/src/FbxLoader.cpp` — Honest offline stub for `.fbx` via `ufbx` (`PV_HAS_UFBX` compile hook).
 - `engine/include/Renderer.h`, `engine/src/Renderer.cpp` — OpenGL 3.3 Core shaders (PBR GGX, Solid, Wireframe, Wireframe Overlay, debug channels, exposure + lighting rig presets + `evaluateLightingRig`, HDR IBL + skybox, soft ground shadow, dynamic morph VBOs, BBox overlay, grid/axes).
+- `engine/include/EnvironmentFilter.h`, `engine/src/EnvironmentFilter.cpp` — prefiltered environment, irradiance and BRDF LUT built on HDR upload.
+- `engine/include/Accumulator.h`, `engine/src/Accumulator.cpp` — still-camera jittered sample averaging on the viewport framebuffer.
+- `engine/include/ShaderCommon.h` — GLSL shared by shaders (AgX, equirect mapping).
 - `engine/include/PartSplitter.h`, `engine/src/PartSplitter.cpp` — Part nodes for formats without a hierarchy: STL pieces that share no vertex position become `Part N` (largest first; over 1000 pieces stays whole). OBJ parts come from `o`/`g` names (one mesh per part and material).
 - `engine/include/ViewportItem.h`, `engine/src/ViewportItem.cpp` — `QQuickFramebufferObject` hosting `ViewportFboRenderer` with revision-based scene/HDR sync and render-thread PNG/clipboard screenshot capture (incl. transparent BG).
 - `engine/include/ViewerController.h`, `engine/src/ViewerController.cpp` — QML-facing `QObject` (properties, async load, turntable timer, animation frame step + A-B loop, morph overrides, unit formatting, `QSettings` INI persistence, screenshot dispatch).
@@ -43,7 +47,7 @@
 
 ## `third_party/` & `tests/`
 
-- `third_party/` — `cgltf.h` v1.14 (`LICENSE.cgltf`), `stb_image.h` (`LICENSE.stb_image`).
+- `third_party/` — `cgltf.h` v1.14 (`LICENSE.cgltf`), `stb_image.h` (`LICENSE.stb_image`), `ufbx.h`/`ufbx.c` (`LICENSE.ufbx`), `blender/` (partial Blender source, mostly GPL; not built).
 - `tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (bridge, camera/Bottom/rotateYaw, OBJ/MTL, STL, GLB alpha/skin/emissive/morph, HDR loader, lighting rig, settings INI round-trip, units, A-B loop, `FbxLoader` stub).
 - `tests/python/generate_test_assets.py` — Generates `animated_cube.glb` (`TurntableSpin`) and `triangle.stl` into a temp directory.
 - `tests/python/test_smoke.py` — Pytest suite checking artifacts, running `pv_tests.exe`, and smoke-launching `PrismView.exe --smoke-quit-ms 1200`.

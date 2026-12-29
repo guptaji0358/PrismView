@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EnvironmentFilter.h"
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
 #include "SceneData.h"
@@ -69,6 +70,10 @@ struct RenderSettings {
     float envIntensity = 1.0f;
     float envRotationDeg = 0.0f;
     bool showSkybox = false;
+    // Sub-pixel offset of this frame and its number in the still-camera sample set.
+    float jitterNdcX = 0.0f;
+    float jitterNdcY = 0.0f;
+    int sampleIndex = 0;
 };
 
 class Renderer : protected QOpenGLFunctions_3_3_Core {
@@ -150,7 +155,9 @@ private:
         const std::vector<bool>& hiddenNodes,
         const Mat4& lightViewProj);
     void clearBackground(BackgroundPreset preset, bool transparentBg);
-    void renderSkybox(const OrbitCamera& camera, float aspect, float envRotRad, float envIntensity, float exposureEv);
+    void renderSkybox(const OrbitCamera& camera, float aspect, const RenderSettings& settings);
+    void setupTextureSampling();
+    void findColorTextures(const SceneModel& model);
     void renderGroundShadow(const Mat4& viewProj, const AABB& bounds, const LightingRig& rig, BackgroundPreset bgPreset);
     void renderBoundingBox(const QMatrix4x4& viewProj, const AABB& bounds);
 
@@ -169,7 +176,10 @@ private:
     size_t m_nextPendingTexture = 0;
 
     GLuint m_envTexture = 0;
-    float m_envMaxLod = 0.0f;
+    EnvironmentFilter m_envFilter;
+    float m_maxAnisotropy = 1.0f;
+    // True for textures uploaded as sRGB, which the GPU decodes before filtering.
+    std::vector<bool> m_textureIsSrgb;
 
     GLuint m_shadowFbo = 0;
     GLuint m_shadowDepthTex = 0;

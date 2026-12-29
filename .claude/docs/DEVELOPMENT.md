@@ -7,7 +7,7 @@
 ├── core/          # Rust core crate (cdylib + C ABI header pv_core.h)
 ├── engine/        # C++17 static library (math, loaders, camera, OpenGL renderer, controller)
 ├── app/           # Qt 6 / QML executable (PrismView)
-├── third_party/   # Permissive single-header libs + LICENSE files
+├── third_party/   # Permissive libs + LICENSE files; blender/ is GPL reference source (not built)
 ├── tests/         # C++ engine tests + Python fixture generator & pytest smoke suite
 └── scripts/       # Environment check scripts
 ```

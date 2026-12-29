@@ -2,8 +2,7 @@
 setlocal
 
 set "ROOT=%~dp0"
-set "MINGW_BIN=D:\Library\Qt6\Tools\mingw1510_64\bin"
-set "QT_BIN=D:\Library\Qt6\6.12.1\mingw_64\bin"
+if defined PV_QT_DIR (set "QT_BIN=%PV_QT_DIR%\bin") else (set "QT_BIN=E:\sdktest\Qt6\6.12.0\msvc2022_64\bin")
 set "APP_EXE=%ROOT%build\bin\PrismView.exe"
 
 echo === Checking for running PrismView instance ===
@@ -14,18 +13,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%build.ps1"
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed. See messages above.
-    pause
+    set /p "=Press Enter to close this window..."
     exit /b 1
 )
 
 if not exist "%APP_EXE%" (
     echo [ERROR] Executable not found: %APP_EXE%
-    pause
+    set /p "=Press Enter to close this window..."
     exit /b 1
 )
 
 echo === Launching PrismView ===
-set "PATH=%MINGW_BIN%;%QT_BIN%;%PATH%"
+set "PATH=%QT_BIN%;%PATH%"
 start "" "%APP_EXE%" %*
 
+echo.
+set /p "=Press Enter to close this window..."
 endlocal
