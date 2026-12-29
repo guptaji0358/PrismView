@@ -25,6 +25,7 @@
 - `engine/include/ModelLoader.h`, `engine/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to STL, OBJ/MTL, glTF 2.0/GLB (skins, morph targets, alphaMode, emissive strength), `FbxLoader`, HDR loader (`stbi_loadf_from_memory`), and `createProceduralTestCube()`.
 - `engine/include/FbxLoader.h`, `engine/src/FbxLoader.cpp` — Honest offline stub for `.fbx` via `ufbx` (`PV_HAS_UFBX` compile hook).
 - `engine/include/Renderer.h`, `engine/src/Renderer.cpp` — OpenGL 3.3 Core shaders (PBR GGX, Solid, Wireframe, Wireframe Overlay, debug channels, exposure + lighting rig presets + `evaluateLightingRig`, HDR IBL + skybox, soft ground shadow, dynamic morph VBOs, BBox overlay, grid/axes).
+- `engine/include/PartSplitter.h`, `engine/src/PartSplitter.cpp` — Part nodes for formats without a hierarchy: STL pieces that share no vertex position become `Part N` (largest first; over 1000 pieces stays whole). OBJ parts come from `o`/`g` names (one mesh per part and material).
 - `engine/include/ViewportItem.h`, `engine/src/ViewportItem.cpp` — `QQuickFramebufferObject` hosting `ViewportFboRenderer` with revision-based scene/HDR sync and render-thread PNG/clipboard screenshot capture (incl. transparent BG).
 - `engine/include/ViewerController.h`, `engine/src/ViewerController.cpp` — QML-facing `QObject` (properties, async load, turntable timer, animation frame step + A-B loop, morph overrides, unit formatting, `QSettings` INI persistence, screenshot dispatch).
 
