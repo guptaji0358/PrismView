@@ -20,7 +20,10 @@ Item {
     signal clicked()
 
     implicitHeight: 28
-    implicitWidth: row.implicitWidth + horizontalPadding * 2
+    // Space taken by the icon or picture and its gap; the label gets the rest and elides.
+    readonly property real _leading: (imageSource.length > 0 ? iconSize + 6 : (iconName.length > 0 ? iconSize : 0))
+                                     + row.spacing
+    implicitWidth: _leading + (text.length > 0 ? label.implicitWidth : 0) + horizontalPadding * 2
     opacity: enabled ? 1 : 0.35
     scale: pressed && enabled ? 0.96 : 1.0
 
@@ -83,7 +86,10 @@ Item {
             asynchronous: true
         }
         Text {
+            id: label
             visible: control.text.length > 0
+            width: Math.min(implicitWidth, Math.max(0, control.width - control._leading - Math.min(16, control.horizontalPadding * 2)))
+            elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
             text: control.text.toUpperCase()
             color: control._fg
