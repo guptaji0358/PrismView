@@ -22,6 +22,12 @@ Item {
     opacity: enabled ? 1 : 0.35
     z: open ? 50 : 0
 
+    // Room on each side of the head, used to flip the list upward near the
+    // window's bottom edge and to cap its height.
+    readonly property real spaceBelow: overlay ? overlay.height - listPos.y - 4 : 0
+    readonly property real spaceAbove: overlay ? listPos.y - height - 8 : 0
+    readonly property bool openUp: rows.implicitHeight + 8 > spaceBelow && spaceAbove > spaceBelow
+
     function placeList() {
         if (!overlay) return
         const p = combo.mapToItem(overlay, 0, combo.height + 4)
@@ -98,9 +104,12 @@ Item {
         parent: combo.open && combo.overlay ? combo.overlay : combo
         visible: combo.open
         x: combo.open && combo.overlay ? combo.listPos.x : 0
-        y: combo.open && combo.overlay ? combo.listPos.y : combo.height + 4
+        y: !(combo.open && combo.overlay) ? combo.height + 4
+           : combo.openUp ? combo.listPos.y - combo.height - 8 - height : combo.listPos.y
         width: Math.max(combo.width, 160)
-        height: rows.implicitHeight + 8
+        height: combo.overlay
+                ? Math.min(rows.implicitHeight + 8, Math.max(combo.spaceBelow, combo.spaceAbove))
+                : rows.implicitHeight + 8
         radius: Theme.radiusControl
         color: Theme.surface
         border.color: Theme.borderStrong
@@ -111,10 +120,15 @@ Item {
             anchors.fill: parent
         }
 
+        Flickable {
+            anchors.fill: parent
+            anchors.margins: 4
+            clip: true
+            contentHeight: rows.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+
         Column {
             id: rows
-            x: 4
-            y: 4
             width: list.width - 8
             Repeater {
                 model: combo.model
@@ -151,13 +165,13 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         onClicked: {
-                            combo.currentIndex = index
                             combo.open = false
                             combo.activated(index)
                         }
                     }
                 }
             }
+        }
         }
     }
 }

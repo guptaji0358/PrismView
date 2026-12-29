@@ -243,7 +243,7 @@ Window {
                             model: ["Iso", "Front", "Back", "Left", "Right", "Top", "Bottom"]
                             itemIcons: ["cube", "view_front", "view_back", "view_left", "view_right", "view_top", "view_bottom"]
                             currentIndex: 0
-                            onActivated: (idx) => viewer.setCameraPreset(idx)
+                            onActivated: (idx) => { currentIndex = idx; viewer.setCameraPreset(idx) }
                         }
                         StudioButton {
                             text: "Fit"
