@@ -13,6 +13,13 @@ endif()
 
 option(PV_BUILD_TESTS "Build C++ unit tests" ON)
 
+# The Qml package also looks up this unused plugin module, which needs the
+# optional Qt6TaskTree. Without TaskTree in the kit, skip it to avoid a warning.
+find_package(Qt6TaskTree QUIET)
+if(NOT Qt6TaskTree_FOUND)
+    set(CMAKE_DISABLE_FIND_PACKAGE_Qt6QmlAssetDownloaderPrivate ON)
+endif()
+
 find_package(Qt6 6.5 REQUIRED COMPONENTS
     Core
     Gui
