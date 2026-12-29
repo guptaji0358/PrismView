@@ -50,6 +50,7 @@ Last verified full run (`build.ps1 -RunTests`, 2026-12-29, MSVC + Qt 6.12.0; `pv
 
 ## Build Quirks to Remember
 
+- The first launch of a freshly built `PrismView.exe` can take about 20 s and time out the smoke test; run `pytest tests/python` again.
 - In PowerShell scripts passing `-D` flags to CMake, quote `"-DCMAKE_BUILD_TYPE=$Config"` so PowerShell expands `$Config` instead of passing a literal string to Ninja rules.
 - `CMAKE_PREFIX_PATH` may emit a benign `Could NOT find WrapVulkanHeaders` message; Vulkan is not used.
 
