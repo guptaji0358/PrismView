@@ -1,6 +1,7 @@
 #include "ModelLoader.h"
 #include "CoreBridge.h"
 #include "FbxLoader.h"
+#include "PartSplitter.h"
 
 #define CGLTF_IMPLEMENTATION
 #include "cgltf.h"
@@ -201,7 +202,7 @@ LoadResult loadStlBinary(const std::string& path, SceneModel& model) {
         return {false, nullptr, "Binary STL contains no triangles."};
     }
 
-    model.meshes.push_back(std::move(mesh));
+    addConnectedParts(model, std::move(mesh), fileNameUtf8(path));
     model.recomputeStatsAndBounds();
     return {true, nullptr, {}};
 }
@@ -264,7 +265,7 @@ LoadResult loadStlAscii(const std::string& path, SceneModel& model) {
         return {false, nullptr, "ASCII STL contains no valid facets."};
     }
 
-    model.meshes.push_back(std::move(mesh));
+    addConnectedParts(model, std::move(mesh), fileNameUtf8(path));
     model.recomputeStatsAndBounds();
     return {true, nullptr, {}};
 }
@@ -416,8 +417,11 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
 
     std::unordered_map<std::string, int> matLookup;
     std::unordered_map<std::string, int> texCache;
-    std::unordered_map<int, MeshData> meshByMat;
-    std::unordered_map<int, bool> hasNormalsByMat;
+    using PartMat = std::pair<int, int>; // part node index, material index
+    std::map<PartMat, MeshData> meshByPart;
+    std::map<PartMat, bool> hasNormalsByPart;
+    std::unordered_map<std::string, int> partByName;
+    int activePart = -1; // resolved at the first face after an o/g line
 
     int activeMat = -1;
     std::string activeObjName = fileNameUtf8(path);
@@ -443,7 +447,10 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
             std::string name;
             std::getline(iss, name);
             name = trim(name);
-            if (!name.empty()) activeObjName = name;
+            if (!name.empty()) {
+                activeObjName = name;
+                activePart = -1;
+            }
         } else if (cmd == "mtllib") {
             std::string mtlName;
             std::getline(iss, mtlName);
@@ -473,8 +480,16 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
             }
             if (face.size() < 3) continue;
 
-            MeshData& mesh = meshByMat[activeMat];
+            if (activePart < 0) {
+                const auto found = partByName.find(activeObjName);
+                activePart = found != partByName.end()
+                    ? found->second
+                    : (partByName[activeObjName] = addPartNode(model, activeObjName));
+            }
+            const PartMat key{activePart, activeMat};
+            MeshData& mesh = meshByPart[key];
             if (mesh.name.empty()) {
+                mesh.nodeIndex = activePart;
                 mesh.name = activeObjName;
                 mesh.materialIndex = activeMat;
             }
@@ -496,7 +511,7 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
                     const int ni = resolveObjIndex(tri[k].vn, normals.size());
                     if (ni >= 0 && static_cast<size_t>(ni) < normals.size()) {
                         v.normal = normals[ni];
-                        hasNormalsByMat[activeMat] = true;
+                        hasNormalsByPart[key] = true;
                     }
                     mesh.vertices.push_back(v);
                 }
@@ -507,7 +522,7 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
         }
     }
 
-    if (meshByMat.empty()) {
+    if (meshByPart.empty()) {
         return {false, nullptr, "OBJ file contains no valid faces."};
     }
 
@@ -517,10 +532,10 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
         model.materials.push_back(defaultMat);
     }
 
-    for (auto& [matIdx, mesh] : meshByMat) {
+    for (auto& [key, mesh] : meshByPart) {
         if (mesh.vertices.empty()) continue;
         if (mesh.materialIndex < 0) mesh.materialIndex = 0;
-        if (!hasNormalsByMat[matIdx]) {
+        if (!hasNormalsByPart[key]) {
             computeFlatNormalsIfMissing(mesh);
         }
         computeMeshTangents(mesh);

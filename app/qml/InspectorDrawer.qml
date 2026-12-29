@@ -159,7 +159,7 @@ Item {
                         from: 0
                         to: 1
                         value: modelData.weight
-                        onMoved: viewer.setMorphWeightOverride(modelData.meshIndex, modelData.targetIndex, value)
+                        onMoved: (v) => viewer.setMorphWeightOverride(modelData.meshIndex, modelData.targetIndex, v)
                     }
                 }
             }

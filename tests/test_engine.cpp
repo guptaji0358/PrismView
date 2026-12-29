@@ -122,6 +122,42 @@ static void testObjAndMissingTexture() {
     fs::remove(mtlPath);
 }
 
+static void testObjAndStlParts() {
+    std::cout << "Running testObjAndStlParts...\n";
+    // Two named objects sharing one material; the first is resumed after the second.
+    const fs::path objPath = makeTempFile("parts.obj",
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n"
+        "o Body\nf 1 2 3\n"
+        "o Wheel\nf 1 2 3\n"
+        "o Body\nf 1 2 3\n");
+    const pv::LoadResult obj = pv::ModelLoader::loadFromFile(objPath.u8string());
+    CHECK(obj.ok && obj.model && obj.model->nodes.size() == 2, "OBJ lists each named object once");
+    if (obj.model && obj.model->nodes.size() == 2) {
+        CHECK(obj.model->nodes[0].name == "Body" && obj.model->nodes[1].name == "Wheel", "OBJ part names");
+        CHECK(obj.model->meshes.size() == 2 && obj.model->meshes[0].nodeIndex == 0, "OBJ meshes belong to parts");
+        CHECK(obj.model->stats.triangleCount == 3, "OBJ keeps all triangles");
+    }
+    fs::remove(objPath);
+
+    // Two triangles sharing an edge plus one far away: two parts, largest first.
+    const char* tri = "facet normal 0 0 1\nouter loop\n";
+    const char* end = "endloop\nendfacet\n";
+    const std::string stl = std::string("solid s\n")
+        + tri + "vertex 9 0 0\nvertex 10 0 0\nvertex 9 1 0\n" + end
+        + tri + "vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\n" + end
+        + tri + "vertex 1 0 0\nvertex 1 1 0\nvertex 0 1 0\n" + end
+        + "endsolid s\n";
+    const fs::path stlPath = makeTempFile("parts.stl", stl.c_str());
+    const pv::LoadResult res = pv::ModelLoader::loadFromFile(stlPath.u8string());
+    CHECK(res.ok && res.model && res.model->nodes.size() == 2, "STL splits separate pieces");
+    if (res.model && res.model->meshes.size() == 2) {
+        CHECK(res.model->nodes[0].name == "Part 1", "STL part name");
+        CHECK(res.model->meshes[0].indices.size() == 6, "Largest STL piece is Part 1");
+        CHECK(res.model->meshes[1].indices.size() == 3, "Small STL piece is Part 2");
+    }
+    fs::remove(stlPath);
+}
+
 static void testStlAsciiAndInvalidFiles() {
     std::cout << "Running testStlAsciiAndInvalidFiles...\n";
     const fs::path stlPath = makeTempFile("tri_ascii.stl",
@@ -814,6 +850,7 @@ int main(int argc, char* argv[]) {
     testCameraAndMath();
     testProceduralCubeAndCleanup();
     testObjAndMissingTexture();
+    testObjAndStlParts();
     testStlAsciiAndInvalidFiles();
     testGlbAndAnimationIfProvided(argc, argv);
     testOutOfOrderNodeHierarchy();

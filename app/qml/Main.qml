@@ -243,7 +243,7 @@ Window {
                             model: ["Iso", "Front", "Back", "Left", "Right", "Top", "Bottom"]
                             itemIcons: ["cube", "view_front", "view_back", "view_left", "view_right", "view_top", "view_bottom"]
                             currentIndex: 0
-                            onActivated: (idx) => viewer.setCameraPreset(idx)
+                            onActivated: (idx) => { currentIndex = idx; viewer.setCameraPreset(idx) }
                         }
                         StudioButton {
                             text: "Fit"
@@ -469,40 +469,42 @@ Window {
                     anchors.topMargin: 8
                     anchors.leftMargin: Theme.edgeMargin + 40
                     width: Math.round(280 * Theme.fontScale)
-                    height: Math.min(360, partsCol.implicitHeight + 24)
+                    height: Math.min(360, showAllButton.height + 6 + partsList.contentHeight + 24)
                     visible: window.sheet === "parts"
 
-                    // Scrolls when a model has more parts than fit in 360 px.
-                    Flickable {
+                    // Keeps the wheel from zooming the model once the list reaches its end.
+                    MouseArea {
                         anchors.fill: parent
-                        anchors.margins: 12
-                        contentWidth: width
-                        contentHeight: partsCol.implicitHeight
+                        acceptedButtons: Qt.NoButton
+                        onWheel: (wheel) => wheel.accepted = true
+                    }
+                    StudioButton {
+                        id: showAllButton
+                        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+                        text: "Show all"
+                        iconName: "eye"
+                        variant: "surface"
+                        onClicked: viewer.showAllNodes()
+                    }
+                    // ListView only builds the rows in view, so large part counts stay instant.
+                    ListView {
+                        id: partsList
+                        anchors {
+                            top: showAllButton.bottom; bottom: parent.bottom; left: parent.left; right: parent.right
+                            topMargin: 6; leftMargin: 12; rightMargin: 12; bottomMargin: 12
+                        }
                         clip: true
+                        spacing: 6
                         boundsBehavior: Flickable.StopAtBounds
-
-                        Column {
-                            id: partsCol
-                            width: parent.width
-                            spacing: 6
-                            StudioButton {
-                                width: partsCol.width
-                                text: "Show all"
-                                iconName: "eye"
-                                variant: "surface"
-                                onClicked: viewer.showAllNodes()
-                            }
-                            Repeater {
-                                model: viewer.nodeVisibility
-                                delegate: StudioButton {
-                                    required property var modelData
-                                    width: partsCol.width
-                                    text: modelData.name
-                                    iconName: modelData.hidden ? "eye_off" : "eye"
-                                    checked: !modelData.hidden
-                                    onClicked: viewer.setNodeHidden(modelData.index, !modelData.hidden)
-                                }
-                            }
+                        model: viewer.nodeVisibility
+                        delegate: StudioButton {
+                            required property var modelData
+                            readonly property bool partHidden: viewer.hiddenRevision >= 0 && viewer.isPartHidden(modelData.index)
+                            width: ListView.view.width
+                            text: modelData.name
+                            iconName: partHidden ? "eye_off" : "eye"
+                            checked: !partHidden
+                            onClicked: viewer.setNodeHidden(modelData.index, !partHidden)
                         }
                     }
                 }
@@ -538,19 +540,19 @@ Window {
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "exposure"; size: 12; color: Theme.textMuted }
                             Text { text: "EXPOSURE " + viewer.exposure.toFixed(2) + " EV"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; from: -2.5; to: 2.5; value: viewer.exposure; onMoved: viewer.exposure = value }
+                        StudioSlider { width: parent.width; from: -2.5; to: 2.5; value: viewer.exposure; onMoved: (v) => viewer.exposure = v }
                         Row {
                             spacing: 6
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "azimuth"; size: 12; color: Theme.textMuted }
                             Text { text: "KEY AZIMUTH " + Math.round(viewer.lightAzimuth) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; from: -180; to: 180; value: viewer.lightAzimuth; onMoved: viewer.lightAzimuth = value }
+                        StudioSlider { width: parent.width; from: -180; to: 180; value: viewer.lightAzimuth; onMoved: (v) => viewer.lightAzimuth = v }
                         Row {
                             spacing: 6
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "elevation"; size: 12; color: Theme.textMuted }
                             Text { text: "KEY ELEVATION " + Math.round(viewer.lightElevation) + "°"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; from: 5; to: 85; value: viewer.lightElevation; onMoved: viewer.lightElevation = value }
+                        StudioSlider { width: parent.width; from: 5; to: 85; value: viewer.lightElevation; onMoved: (v) => viewer.lightElevation = v }
                         StudioButton {
                             width: parent.width
                             text: viewer.showGroundShadow ? "Ground shadow: on" : "Ground shadow: off"
@@ -570,7 +572,7 @@ Window {
                             StudioIcon { anchors.verticalCenter: parent.verticalCenter; name: "intensity"; size: 12; color: Theme.textMuted }
                             Text { text: "INTENSITY " + viewer.envIntensity.toFixed(2) + "×"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
-                        StudioSlider { width: parent.width; enabled: viewer.hasEnvironment; from: 0; to: 3; value: viewer.envIntensity; onMoved: viewer.envIntensity = value }
+                        StudioSlider { width: parent.width; enabled: viewer.hasEnvironment; from: 0; to: 3; value: viewer.envIntensity; onMoved: (v) => viewer.envIntensity = v }
                     }
                 }
 
@@ -652,7 +654,7 @@ Window {
                             from: 5
                             to: 120
                             value: viewer.turntableSpeed
-                            onMoved: viewer.turntableSpeed = value
+                            onMoved: (v) => viewer.turntableSpeed = v
                         }
 
                         Row {

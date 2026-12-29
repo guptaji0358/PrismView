@@ -68,7 +68,9 @@ class ViewerController : public QObject {
     Q_PROPERTY(QString activeTheme READ activeTheme WRITE setActiveTheme NOTIFY uiSettingsChanged)
     Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY uiSettingsChanged)
     // Per-part visibility (mesh-bearing nodes): [{index, name, hidden}]
-    Q_PROPERTY(QVariantList nodeVisibility READ nodeVisibility NOTIFY viewSettingsChanged)
+    // The list changes with the model; hide/show only bumps hiddenRevision, so the list keeps its scroll position.
+    Q_PROPERTY(QVariantList nodeVisibility READ nodeVisibility NOTIFY modelChanged)
+    Q_PROPERTY(int hiddenRevision READ hiddenRevision NOTIFY hiddenNodesChanged)
 
     // Turntable auto-rotate & camera orientation
     Q_PROPERTY(bool turntableEnabled READ turntableEnabled WRITE setTurntableEnabled NOTIFY turntableChanged)
@@ -152,11 +154,17 @@ public:
     // Part visibility (view-only; nothing in the file is changed)
     Q_INVOKABLE void setNodeHidden(int nodeIndex, bool hidden);
     Q_INVOKABLE void showAllNodes();
+    Q_INVOKABLE bool isPartHidden(int nodeIndex) const {
+        return nodeIndex >= 0 && static_cast<size_t>(nodeIndex) < m_hiddenNodes.size() && m_hiddenNodes[static_cast<size_t>(nodeIndex)];
+    }
+    int hiddenRevision() const { return m_hiddenRevision; }
 
     // Animation controls
     Q_INVOKABLE void togglePlayPause();
     Q_INVOKABLE void stopAnimation();
     Q_INVOKABLE void stepFrame(int deltaFrames);
+    // While true (seek bar held), playback ticks do not advance the time.
+    Q_INVOKABLE void setScrubbing(bool scrubbing) { m_scrubbing = scrubbing; }
     Q_INVOKABLE void setLoopPointA();
     Q_INVOKABLE void setLoopPointB();
     Q_INVOKABLE void clearLoopRange();
@@ -275,6 +283,7 @@ signals:
     void errorChanged();
     void statusChanged();
     void viewSettingsChanged();
+    void hiddenNodesChanged();
     void lightingChanged();
     void uiSettingsChanged();
     void turntableChanged();
@@ -334,6 +343,7 @@ private:
     QString m_activeTheme = QStringLiteral("prism_dark");
     double m_fontScale = 1.0;
     std::vector<bool> m_hiddenNodes; // indexed by node; cleared on every model change
+    int m_hiddenRevision = 0;
     std::vector<std::vector<float>> m_morphOverrides; // NaN = use default/animation
 
     bool m_turntableEnabled = false;
@@ -344,6 +354,7 @@ private:
 
     int m_currentAnimationIndex = 0;
     bool m_isPlaying = false;
+    bool m_scrubbing = false;
     bool m_loopPlayback = true;
     bool m_loopRangeEnabled = false;
     double m_loopStart = 0.0;
