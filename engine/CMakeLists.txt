@@ -20,6 +20,8 @@ add_library(pv_engine STATIC
     src/CoreBridge.cpp
     src/OrbitCamera.cpp
     src/ModelLoader.cpp
+    include/PartSplitter.h
+    src/PartSplitter.cpp
     src/FbxLoader.cpp
     src/Renderer.cpp
     src/ViewportItem.cpp
