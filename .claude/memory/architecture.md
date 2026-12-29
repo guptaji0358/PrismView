@@ -28,7 +28,7 @@
 - When `QtConcurrent::run` completes, results are discarded if `out.generation != pv::CoreBridge::currentGeneration()`.
 
 ### Licensing & Blender Research Boundary
-- Blender core C/C++ is **GPL-2.0-or-later**; **zero GPL code** is copied.
+- Blender core C/C++ is **GPL-2.0-or-later**; a partial copy is vendored in `third_party/blender/` and is not compiled or linked. Do not link or copy it into PrismView sources.
 - `io_scene_gltf2` (Apache-2.0) was consulted only conceptually (Y-up conventions, split normals, PBR metallic-roughness).
 - Vendored parsers (`third_party/cgltf.h`, `third_party/stb_image.h`) are unmodified MIT / Public Domain headers.
 
