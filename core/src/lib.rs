@@ -126,7 +126,10 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
         .map(|p| {
             let s = p.to_string_lossy().to_string();
             // Strip Windows verbatim prefix \\?\ for clean UI display and C++ path APIs.
-            if let Some(stripped) = s.strip_prefix(r"\\?\") {
+            // A network path comes back as \\?\UNC\server\share and must keep its two backslashes.
+            if let Some(share) = s.strip_prefix(r"\\?\UNC\") {
+                format!(r"\\{share}")
+            } else if let Some(stripped) = s.strip_prefix(r"\\?\") {
                 stripped.to_string()
             } else {
                 s
@@ -584,6 +587,23 @@ mod tests {
         assert_eq!(first, "model_12.obj");
         pv_recent_clear();
         assert_eq!(pv_recent_count(), 0);
+    }
+
+    #[test]
+    fn probe_keeps_network_paths_openable() {
+        let path = temp_file("share.obj", b"v 0 0 0\n");
+        let local = path.to_str().unwrap();
+        // The administrative share is not reachable on every machine; skip there.
+        let unc = format!(r"\\localhost\{}${}", &local[..1], &local[2..]);
+        if Path::new(&unc).is_file() {
+            let mut p = probe_path_internal(&unc);
+            let canonical = unsafe { CStr::from_ptr(p.canonical_path) }.to_str().unwrap().to_string();
+            assert!(Path::new(&canonical).is_file(), "canonical path does not open: {canonical}");
+            unsafe { pv_file_probe_free(&mut p) };
+        } else {
+            println!("skipped: {unc} is not reachable");
+        }
+        let _ = fs::remove_file(path);
     }
 
     #[test]
