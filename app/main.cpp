@@ -4,6 +4,7 @@
 #include "ViewportItem.h"
 
 #include <QCommandLineParser>
+#include <QDebug>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -140,6 +141,12 @@ int main(int argc, char* argv[]) {
         const int settleMs = std::max(100, parser.value(settleOpt).toInt());
         QObject::connect(&controller, &ViewerController::screenshotSaved, &app, [&app](const QString&) {
             QTimer::singleShot(50, &app, &QCoreApplication::quit);
+        });
+        // A model that fails to load never reports a change: exit instead of waiting for ever.
+        QObject::connect(&controller, &ViewerController::errorChanged, &app, [&controller]() {
+            if (controller.errorMessage().isEmpty()) return;
+            qCritical().noquote() << controller.errorMessage();
+            QCoreApplication::exit(1);
         });
         auto triggerCapture = [&]() {
             if (parser.isSet(camPresetOpt)) {

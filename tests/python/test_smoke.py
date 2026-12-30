@@ -42,3 +42,18 @@ def test_app_startup_and_model_load_smoke(tmp_path):
         timeout=20,
     )
     assert res.returncode == 0, f"App smoke run failed (rc={res.returncode}):\n{res.stdout}\n{res.stderr}"
+
+
+def test_screenshot_of_unloadable_model_exits_with_error(tmp_path):
+    bad = tmp_path / "bad.glb"
+    bad.write_bytes(b"not a model")
+    shot = tmp_path / "shot.png"
+    res = subprocess.run(
+        [str(APP_EXE), "--screenshot", str(shot), str(bad)],
+        env=QT_ENV,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert res.returncode == 1
+    assert not shot.exists()
