@@ -453,7 +453,7 @@ static void testGltfSkinAndEmissiveStrength() {
 // each (in-tangent, value, out-tangent) triple and follows the tangents.
 static void testGltfAnimationInterpolation() {
     std::cout << "Running testGltfAnimationInterpolation...\n";
-    std::vector<float> f(50, 0.0f);
+    std::vector<float> f(74, 0.0f);
     f[3] = 1.0f; f[7] = 1.0f;                     // positions (floats 0..8)
     f[11] = 1.0f; f[14] = 1.0f; f[17] = 1.0f;     // morph deltas (9..17)
     f[19] = 2.0f;                                 // times 0, 2 (18..19)
@@ -463,6 +463,8 @@ static void testGltfAnimationInterpolation() {
     for (int i = 41; i < 44; ++i) f[i] = 3.0f;    // scale: key 1 (41..43)
     f[46] = 1.0f;                                 // weight: out-tangent of key 0 (44..49)
     f[48] = 1.0f;                                 // weight: value of key 1
+    f[57] = 1.0f;                                 // rotation: identity at key 0 (50..73)
+    f[68] = f[69] = 0.70710678f;                  // rotation: 90 degrees about Z at key 1
     const std::string bin(reinterpret_cast<const char*>(f.data()), f.size() * sizeof(float));
 
     const std::string json =
@@ -471,26 +473,30 @@ static void testGltfAnimationInterpolation() {
         "\"animations\":[{\"samplers\":["
         "{\"input\":2,\"output\":3,\"interpolation\":\"CUBICSPLINE\"},"
         "{\"input\":2,\"output\":4,\"interpolation\":\"STEP\"},"
-        "{\"input\":2,\"output\":5,\"interpolation\":\"CUBICSPLINE\"}],"
+        "{\"input\":2,\"output\":5,\"interpolation\":\"CUBICSPLINE\"},"
+        "{\"input\":2,\"output\":6,\"interpolation\":\"CUBICSPLINE\"}],"
         "\"channels\":["
         "{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}},"
         "{\"sampler\":1,\"target\":{\"node\":0,\"path\":\"scale\"}},"
-        "{\"sampler\":2,\"target\":{\"node\":0,\"path\":\"weights\"}}]}],"
+        "{\"sampler\":2,\"target\":{\"node\":0,\"path\":\"weights\"}},"
+        "{\"sampler\":3,\"target\":{\"node\":0,\"path\":\"rotation\"}}]}],"
         "\"accessors\":["
         "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
         "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
         "{\"bufferView\":2,\"componentType\":5126,\"count\":2,\"type\":\"SCALAR\",\"min\":[0],\"max\":[2]},"
         "{\"bufferView\":3,\"componentType\":5126,\"count\":6,\"type\":\"VEC3\"},"
         "{\"bufferView\":4,\"componentType\":5126,\"count\":2,\"type\":\"VEC3\"},"
-        "{\"bufferView\":5,\"componentType\":5126,\"count\":6,\"type\":\"SCALAR\"}],"
+        "{\"bufferView\":5,\"componentType\":5126,\"count\":6,\"type\":\"SCALAR\"},"
+        "{\"bufferView\":6,\"componentType\":5126,\"count\":6,\"type\":\"VEC4\"}],"
         "\"bufferViews\":["
         "{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
         "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":36},"
         "{\"buffer\":0,\"byteOffset\":72,\"byteLength\":8},"
         "{\"buffer\":0,\"byteOffset\":80,\"byteLength\":72},"
         "{\"buffer\":0,\"byteOffset\":152,\"byteLength\":24},"
-        "{\"buffer\":0,\"byteOffset\":176,\"byteLength\":24}],"
-        "\"buffers\":[{\"byteLength\":200}]}";
+        "{\"buffer\":0,\"byteOffset\":176,\"byteLength\":24},"
+        "{\"buffer\":0,\"byteOffset\":200,\"byteLength\":96}],"
+        "\"buffers\":[{\"byteLength\":296}]}";
 
     const fs::path glbPath = makeTempFile("interpolation.glb", makeGlbWithBin(json, bin));
     const pv::LoadResult res = pv::ModelLoader::loadFromFile(glbPath.u8string());
@@ -504,8 +510,16 @@ static void testGltfAnimationInterpolation() {
     };
     CHECK(std::fabs(at(1.0f, 0.0f).x - 6.0f) < 1e-4f, "CUBICSPLINE translation follows tangents");
     CHECK(std::fabs(at(2.0f, 0.0f).x - 10.0f) < 1e-4f, "CUBICSPLINE translation ends on the last value");
-    CHECK(std::fabs(at(1.9f, 1.0f).x - at(1.9f, 0.0f).x - 1.0f) < 1e-4f, "STEP scale holds the earlier key");
-    CHECK(std::fabs(at(2.0f, 1.0f).x - at(2.0f, 0.0f).x - 3.0f) < 1e-4f, "STEP scale jumps at the key");
+    const auto axis = [&](float time) { // the node's local X axis: rotation times scale
+        const pv::Vec3 o = at(time, 0.0f);
+        const pv::Vec3 p = at(time, 1.0f);
+        return pv::Vec3{p.x - o.x, p.y - o.y, p.z - o.z};
+    };
+    const auto length = [](const pv::Vec3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); };
+    CHECK(std::fabs(length(axis(1.9f)) - 1.0f) < 1e-4f, "STEP scale holds the earlier key");
+    CHECK(std::fabs(length(axis(2.0f)) - 3.0f) < 1e-4f, "STEP scale jumps at the key");
+    CHECK(std::fabs(axis(1.0f).x - 0.70710678f) < 1e-4f && std::fabs(axis(1.0f).y - 0.70710678f) < 1e-4f,
+          "CUBICSPLINE rotation is normalised");
 
     const auto weights = model.evaluateMorphWeights(0, 0, 1.0f, {});
     CHECK(weights.size() == 1 && std::fabs(weights[0] - 0.75f) < 1e-4f, "CUBICSPLINE morph weight follows tangents");
