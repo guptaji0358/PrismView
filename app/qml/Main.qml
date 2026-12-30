@@ -36,7 +36,8 @@ Window {
         }
     }
 
-    // Title bar buttons; each entry is also a keyboard shortcut and a help row.
+    // Title bar buttons; an entry with keys is also a keyboard shortcut and a help row.
+    // side "end" puts the button next to the window keys.
     readonly property var actions: [
         { id: "open",       group: "file",   icon: "open",          keys: "Ctrl+O",       label: "Open model" },
         { id: "recent",     group: "file",   icon: "recent",        keys: "Ctrl+R",       label: "Recent files" },
@@ -50,10 +51,18 @@ Window {
         { id: "copyimage",  group: "capture",  icon: "copy",          keys: "Ctrl+C",       label: "Copy view to clipboard" },
         { id: "fullscreen", group: "view",   icon: "fullscreen",    keys: "F11",          label: "Full screen" },
         { id: "inspector",  group: "view",   icon: "inspector",     keys: "I",            label: "Inspector" },
-        { id: "help",       group: "view",   icon: "help",          keys: "F1",           label: "Keyboard shortcuts" }
+        { id: "help",       group: "view",   icon: "help",          keys: "F1",           label: "Keyboard shortcuts" },
+        { id: "fit",        group: "scene",  side: "end", icon: "fit",      keys: "F",            label: "Fit model in view" },
+        { id: "reset",      group: "scene",  side: "end", icon: "reset",    keys: "R",            label: "Reset camera" },
+        { id: "wire",       group: "scene",  side: "end", icon: "wireframe", keys: "",            label: "Wireframe overlay" },
+        { id: "ortho",      group: "scene",  side: "end", icon: "persp",    keys: "",             label: "Perspective / orthographic" },
+        { id: "grid",       group: "scene",  side: "end", icon: "grid",     keys: "G",            label: "Ground grid" },
+        { id: "axes",       group: "scene",  side: "end", icon: "axes",     keys: "",             label: "XYZ axes" },
+        { id: "convert",    group: "app",    side: "end", icon: "convert",  keys: "Ctrl+Shift+E", label: "Convert model format" },
+        { id: "settings",   group: "app",    side: "end", icon: "settings", keys: "",             label: "Settings: text size" }
     ]
     function helpRows(group) {
-        return actions.filter((a) => a.group === group).map((a) => [a.keys, a.label])
+        return actions.filter((a) => a.group === group && a.keys).map((a) => [a.keys, a.label])
     }
     readonly property bool fullScreen: visibility === Window.FullScreen
     property int windowedVisibility: Window.Windowed
@@ -64,6 +73,7 @@ Window {
             return viewer.hasModelFile
         case "close": return viewer.hasModel || viewer.isLoading
         case "savepng": case "copyimage": return viewer.hasModel
+        case "wire": return viewer.shadingMode !== 2
         }
         return true
     }
@@ -73,11 +83,18 @@ Window {
         case "help": return sheet === "help"
         case "inspector": return viewer.inspectorOpen
         case "fullscreen": return fullScreen
+        case "wire": return viewer.wireframeOverlay
+        case "ortho": return viewer.orthographic
+        case "grid": return viewer.showGrid
+        case "axes": return viewer.showAxes
+        case "settings": return sheet === "settings"
         }
         return false
     }
     function actionIcon(action) {
-        return action.id === "fullscreen" && fullScreen ? "exit_fullscreen" : action.icon
+        if (action.id === "fullscreen" && fullScreen) return "exit_fullscreen"
+        if (action.id === "ortho" && viewer.orthographic) return "ortho"
+        return action.icon
     }
     function toggleFullScreen() {
         if (fullScreen) {
@@ -103,20 +120,25 @@ Window {
         case "fullscreen": toggleFullScreen(); break
         case "inspector": viewer.inspectorOpen = !viewer.inspectorOpen; break
         case "help": sheet = sheet === "help" ? "" : "help"; break
+        case "fit": viewer.fitModel(viewport.width, viewport.height); break
+        case "reset": viewer.resetCamera(); break
+        case "wire": viewer.wireframeOverlay = !viewer.wireframeOverlay; break
+        case "ortho": viewer.orthographic = !viewer.orthographic; break
+        case "grid": viewer.showGrid = !viewer.showGrid; break
+        case "axes": viewer.showAxes = !viewer.showAxes; break
+        case "convert": converterWindow.show(); break
+        case "settings": sheet = sheet === "settings" ? "" : "settings"; break
         }
     }
 
     Instantiator {
-        model: window.actions
+        model: window.actions.filter((a) => a.keys)
         delegate: Shortcut {
             required property var modelData
             sequence: modelData.keys
             onActivated: window.runAction(modelData.id)
         }
     }
-    Shortcut { sequence: "R"; onActivated: viewer.resetCamera() }
-    Shortcut { sequence: "F"; onActivated: viewer.fitModel(viewport.width, viewport.height) }
-    Shortcut { sequence: "G"; onActivated: viewer.showGrid = !viewer.showGrid }
     Shortcut { sequence: "Space"; onActivated: viewer.togglePlayPause() }
     Shortcut { sequence: "0"; onActivated: viewer.setCameraPreset(0) }
     Shortcut { sequence: "1"; onActivated: viewer.setCameraPreset(1) }
@@ -132,7 +154,6 @@ Window {
             else if (window.fullScreen) window.toggleFullScreen()
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+E"; onActivated: converterWindow.show(); }
 
     ConverterWindow {
         id: converterWindow
@@ -269,7 +290,7 @@ Window {
                 opacity: 0.85
             }
 
-            // Bento toolbar: two islands top-left.
+            // Bento toolbar: two islands top-left (controls with a menu or sheet).
             // Flow wraps the two islands onto a second line when the
             // viewport is too narrow (or the inspector covers the right side),
             // so larger text sizes never push controls off-screen.
@@ -301,23 +322,6 @@ Window {
                             currentIndex: viewer.shadingMode
                             onActivated: (idx) => viewer.shadingMode = idx
                         }
-                        StudioButton {
-                            text: "Wire"
-                            iconName: "wireframe"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            enabled: viewer.shadingMode !== 2
-                            checked: viewer.wireframeOverlay
-                            tip: "Overlay wireframe edges on PBR / Solid shading"
-                            onClicked: viewer.wireframeOverlay = !viewer.wireframeOverlay
-                        }
-                        StudioButton {
-                            text: viewer.orthographic ? "Ortho" : "Persp"
-                            iconName: viewer.orthographic ? "ortho" : "persp"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            checked: viewer.orthographic
-                            tip: "Toggle Perspective / Orthographic camera"
-                            onClicked: viewer.orthographic = !viewer.orthographic
-                        }
                         StudioComboBox {
                             implicitWidth: Math.round(88 * Theme.fontScale)
                             implicitHeight: Math.round(26 * Theme.fontScale)
@@ -326,20 +330,6 @@ Window {
                             itemIcons: ["cube", "view_front", "view_back", "view_left", "view_right", "view_top", "view_bottom"]
                             currentIndex: 0
                             onActivated: (idx) => { currentIndex = idx; viewer.setCameraPreset(idx) }
-                        }
-                        StudioButton {
-                            text: "Fit"
-                            iconName: "fit"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            tip: "Fit model in viewport (F)"
-                            onClicked: viewer.fitModel(viewport.width, viewport.height)
-                        }
-                        StudioButton {
-                            text: "Reset"
-                            iconName: "reset"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            tip: "Reset camera (R)"
-                            onClicked: viewer.resetCamera()
                         }
                     }
                 }
@@ -370,22 +360,6 @@ Window {
                             onClicked: window.sheet = window.sheet === "light" ? "" : "light"
                         }
                         StudioButton {
-                            text: "Grid"
-                            iconName: "grid"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            checked: viewer.showGrid
-                            tip: "Toggle ground grid (G)"
-                            onClicked: viewer.showGrid = !viewer.showGrid
-                        }
-                        StudioButton {
-                            text: "Axes"
-                            iconName: "axes"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            checked: viewer.showAxes
-                            tip: "Toggle XYZ axes"
-                            onClicked: viewer.showAxes = !viewer.showAxes
-                        }
-                        StudioButton {
                             text: "Parts"
                             iconName: "parts"
                             implicitHeight: Math.round(26 * Theme.fontScale)
@@ -405,25 +379,11 @@ Window {
                             onActivated: (idx) => viewer.backgroundPreset = idx
                         }
                         StudioButton {
-                            text: "Settings"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            checked: window.sheet === "settings"
-                            tip: "Settings: text size"
-                            onClicked: window.sheet = window.sheet === "settings" ? "" : "settings"
-                        }
-                        StudioButton {
                             iconName: "snapshot"
                             implicitHeight: Math.round(26 * Theme.fontScale)
                             checked: window.sheet === "capture"
                             tip: "Capture viewport screenshot (PNG / clipboard)"
                             onClicked: window.sheet = window.sheet === "capture" ? "" : "capture"
-                        }
-                        StudioButton {
-                            text: "Convert"
-                            iconName: "open"
-                            implicitHeight: Math.round(26 * Theme.fontScale)
-                            tip: "Convert a 3D model to another format (Ctrl+Shift+E)"
-                            onClicked: converterWindow.show()
                         }
                     }
                 }
@@ -564,20 +524,17 @@ Window {
                         [
                             { title: "File", rows: window.helpRows("file") },
                             { title: "Browse", rows: window.helpRows("browse") },
-                            { title: "Capture", rows: window.helpRows("capture") }
+                            { title: "Capture", rows: window.helpRows("capture") },
+                            { title: "Tools", rows: window.helpRows("app") }
                         ],
                         [
                             { title: "View", rows: window.helpRows("view").concat([
-                                ["Ctrl+Shift+E", "Converter"],
                                 ["Esc", "Close panel / full screen"]
                             ]) },
-                            { title: "Camera & playback", rows: [
-                                ["F", "Fit model in view"],
-                                ["R", "Reset camera"],
-                                ["G", "Ground grid"],
+                            { title: "Camera & playback", rows: window.helpRows("scene").concat([
                                 ["0 – 6", "Camera presets"],
                                 ["Space", "Play / pause animation"]
-                            ] }
+                            ]) }
                         ]
                     ]
                 }
@@ -700,9 +657,8 @@ Window {
                 FloatingPanel {
                     id: sheetPanel
                     anchors.top: hud.bottom
-                    anchors.left: parent.left
+                    x: window.sheet === "settings" ? parent.width - width - Theme.edgeMargin : Theme.edgeMargin
                     anchors.topMargin: 8
-                    anchors.leftMargin: Theme.edgeMargin
                     width: Math.round(260 * Theme.fontScale)
                     height: sheetCol.implicitHeight + 24
                     visible: window.sheet === "spin" || window.sheet === "capture" || window.sheet === "settings"

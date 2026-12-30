@@ -28,6 +28,11 @@ Rectangle {
 
     // Keeps presses on a disabled action button from moving the window.
     MouseArea { anchors.fill: leftRow }
+    MouseArea { anchors.fill: endActions }
+
+    // The wordmark, then the model name, give way to the buttons on narrow windows.
+    readonly property bool showWordmark: width >= wordmark.implicitWidth + titleActions.width
+                                                  + endActions.width + windowKeys.width + 190
 
     Row {
         id: leftRow
@@ -36,39 +41,57 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 14
 
-        Text {
+        Row {
+            id: wordmark
+            visible: bar.showWordmark
             anchors.verticalCenter: parent.verticalCenter
-            text: "PRISM"
-            color: Theme.text
-            font.family: Theme.fontFamily
-            font.pixelSize: Math.round(15 * Theme.fontScale)
-            font.weight: Font.Black
-            font.letterSpacing: 2
-        }
-        Rectangle { width: 1; height: 14; color: Theme.borderStrong; anchors.verticalCenter: parent.verticalCenter }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "VIEW"
-            color: Theme.accent
-            font.family: Theme.fontFamily
-            font.pixelSize: Math.round(15 * Theme.fontScale)
-            font.weight: Font.Black
-            font.letterSpacing: 2
+            spacing: 14
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "PRISM"
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.round(15 * Theme.fontScale)
+                font.weight: Font.Black
+                font.letterSpacing: 2
+            }
+            Rectangle { width: 1; height: 14; color: Theme.borderStrong; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "VIEW"
+                color: Theme.accent
+                font.family: Theme.fontFamily
+                font.pixelSize: Math.round(15 * Theme.fontScale)
+                font.weight: Font.Black
+                font.letterSpacing: 2
+            }
         }
         TitleActions {
             id: titleActions
             anchors.verticalCenter: parent.verticalCenter
-            actions: bar.actions
+            actions: bar.actions.filter((a) => a.side !== "end")
             host: bar.actionHost
             onTriggered: (actionId) => bar.actionTriggered(actionId)
         }
+    }
+
+    TitleActions {
+        id: endActions
+        anchors.right: windowKeys.left
+        anchors.rightMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        actions: bar.actions.filter((a) => a.side === "end")
+        host: bar.actionHost
+        onTriggered: (actionId) => bar.actionTriggered(actionId)
     }
 
     // Centred on the window, but never over the buttons on either side.
     Row {
         id: nameRow
         readonly property real minX: leftRow.x + leftRow.width + 12
-        readonly property real maxRight: windowKeys.x - 12
+        readonly property real maxRight: endActions.x - 12
+        visible: maxRight - minX >= 90
         x: Math.max(minX, Math.min((bar.width - width) / 2, maxRight - width))
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
@@ -150,7 +173,8 @@ Rectangle {
 
     // Hover label for the action buttons; drawn just below the bar.
     Rectangle {
-        readonly property Item target: titleActions.hoveredButton
+        readonly property TitleActions source: endActions.hoveredButton ? endActions : titleActions
+        readonly property Item target: source.hoveredButton
         visible: target !== null
         x: {
             if (!target) return 0
@@ -166,7 +190,7 @@ Rectangle {
         Text {
             id: tipText
             anchors.centerIn: parent
-            text: titleActions.hoveredTip
+            text: parent.source.hoveredTip
             color: Theme.text
             font.family: Theme.fontMono
             font.pixelSize: Theme.sizeMicro

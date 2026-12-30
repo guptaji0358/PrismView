@@ -1,6 +1,6 @@
 import QtQuick
 
-// Icon buttons for the file, browse, capture and view actions listed in Main.qml.
+// Icon buttons for a set of the actions listed in Main.qml.
 // Each action group sits in its own tray; a button names its shortcut in a hover label.
 Row {
     id: bar
@@ -64,7 +64,8 @@ Row {
                         onHoveredChanged: {
                             if (hovered) {
                                 bar.hoveredButton = button
-                                bar.hoveredTip = modelData.label + "  ·  " + modelData.keys
+                                bar.hoveredTip = modelData.keys
+                                    ? modelData.label + "  ·  " + modelData.keys : modelData.label
                             } else if (bar.hoveredButton === button) {
                                 bar.hoveredButton = null
                             }
