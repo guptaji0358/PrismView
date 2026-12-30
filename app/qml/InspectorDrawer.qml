@@ -12,11 +12,14 @@ Item {
     width: drawerWidth
     y: topInset
     height: parent ? parent.height - y - bottomInset : 0
-    x: open ? parent.width - width - Theme.edgeMargin : parent.width + 8
+    // The slide amount is animated, not x, so a window resize never drags the
+    // closed drawer across the viewport.
+    property real slide: open ? 1 : 0
+    x: parent.width + 8 - slide * (width + Theme.edgeMargin + 8)
     visible: x < parent.width
 
-    Behavior on x {
-        SpringAnimation { spring: Theme.springStiffness; damping: Theme.springDamping; mass: Theme.springMass }
+    Behavior on slide {
+        SpringAnimation { spring: Theme.springStiffness; damping: Theme.springDamping; mass: Theme.springMass; epsilon: 0.001 }
     }
 
     // Shared row: muted label + mono value. The value sits beside the label when it
