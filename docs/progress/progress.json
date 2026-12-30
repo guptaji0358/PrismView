@@ -6,8 +6,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)"
   },
   "review": {
-    "review_id": "rev-20261230-182718",
-    "reviewed_at": "2026-12-30T18:27:18+05:30",
+    "review_id": "rev-20261230-190214",
+    "reviewed_at": "2026-12-30T19:02:14+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -16,7 +16,8 @@
       "Scope is the roadmap in .claude/docs/ROADMAP.md."
     ],
     "limitations": [
-      "Documentation update on master (109f160): nothing was built or run, because the Qt drive (E:) was unavailable. Statuses carry over from earlier reviews; evidence line numbers were not rechecked.",
+      "Update at 19edf50 plus an uncommitted test change: the Qt drive (E:) was unavailable, so the app, pv_tests and pv_converter_tests were not built or run. TASK-008 and other statuses carry over from earlier reviews.",
+      "Run now: cargo test (10/10 passed); testGltfAnimationInterpolation built and run alone against the loader sources (passed); pytest tests/python: 1 passed, 2 failed because the old build executables cannot load the Qt DLLs (0xC0000135).",
       "TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb."
     ]
   },
@@ -213,6 +214,11 @@
           "type": "code",
           "location": "app/qml/AnimationDock.qml",
           "detail": "AnimationDock.qml and ViewerController.cpp; covered by testPhase3UnitsAnimationMorphAndFbx."
+        },
+        {
+          "type": "test",
+          "location": "tests/test_engine.cpp",
+          "detail": "testGltfAnimationInterpolation (STEP and CUBICSPLINE, fixed in ccaa04c) passed in a standalone loader build."
         }
       ],
       "verification": {
@@ -223,7 +229,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261227-164500"
+      "last_updated_review_id": "rev-20261230-190214"
     },
     {
       "id": "TASK-007",

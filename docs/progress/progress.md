@@ -1,8 +1,8 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md (current checkout only)
-- Review ID: `rev-20261230-182718`
-- Reviewed at: 2026-12-30T18:27:18+05:30
+- Review ID: `rev-20261230-190214`
+- Reviewed at: 2026-12-30T19:02:14+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
@@ -54,5 +54,6 @@
 
 ## Limitations
 
-- Documentation update on master (109f160): nothing was built or run, because the Qt drive (E:) was unavailable. Statuses carry over from earlier reviews; evidence line numbers were not rechecked.
+- Update at 19edf50 plus an uncommitted test change: the Qt drive (E:) was unavailable, so the app, pv_tests and pv_converter_tests were not built or run. TASK-008 and other statuses carry over from earlier reviews.
+- Run now: cargo test (10/10 passed); testGltfAnimationInterpolation built and run alone against the loader sources (passed); pytest tests/python: 1 passed, 2 failed because the old build executables cannot load the Qt DLLs (0xC0000135).
 - TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb.
