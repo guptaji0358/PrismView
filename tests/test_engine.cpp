@@ -1032,6 +1032,70 @@ static void testGltfHostileAndUnusualFiles() {
     fs::remove_all(root);
 }
 
+// One triangle whose JSON is written by the caller; tri.bin holds positions, then uint32 indices 0 1 2.
+static std::string writeRawGltf(const fs::path& dir, const std::string& json) {
+    fs::create_directories(dir);
+    const float pos[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const uint32_t idx[3] = {0, 1, 2};
+    std::ofstream bin(dir / "tri.bin", std::ios::binary);
+    bin.write(reinterpret_cast<const char*>(pos), sizeof(pos));
+    bin.write(reinterpret_cast<const char*>(idx), sizeof(idx));
+    bin.close();
+    std::ofstream(dir / "tri.gltf") << "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"tri.bin\",\"byteLength\":48}],"
+        << "\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],"
+        << "\"nodes\":[{\"mesh\":0}]," << json << "}";
+    return (dir / "tri.gltf").u8string();
+}
+
+static std::string triangleAccessors(const std::string& indexCount) {
+    return "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"type\":\"VEC3\",\"count\":3},"
+           "{\"bufferView\":1,\"componentType\":5125,\"type\":\"SCALAR\",\"count\":" + indexCount + "}]";
+}
+
+static const char* const kTriangleMesh = "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]";
+
+static void testLoaderCraftedFiles() {
+    std::cout << "Running testLoaderCraftedFiles...\n";
+    const fs::path root = fs::temp_directory_path() / "pv_cpp_test_crafted";
+    fs::remove_all(root);
+    const auto load = [](const std::string& path) { return pv::ModelLoader::loadFromFile(path); };
+
+    // 4 * (count - 1) wraps to zero in 64 bits, which slips past a naive size check.
+    CHECK(!load(writeRawGltf(root / "wrap", triangleAccessors("4611686018427387905") + "," + kTriangleMesh)).ok,
+          "an accessor count that overflows the size check is rejected");
+
+    // Positions stored only as sparse values (no base buffer view).
+    const auto sparse = load(writeRawGltf(root / "sparse",
+        std::string("\"accessors\":[{\"componentType\":5126,\"type\":\"VEC3\",\"count\":3,\"sparse\":{\"count\":3,"
+                    "\"indices\":{\"bufferView\":1,\"componentType\":5125},\"values\":{\"bufferView\":0}}},"
+                    "{\"bufferView\":1,\"componentType\":5125,\"type\":\"SCALAR\",\"count\":3}],") + kTriangleMesh));
+    CHECK(sparse.ok && sparse.model && sparse.model->bounds.max.x == 1.0f && sparse.model->bounds.max.y == 1.0f,
+          "sparse accessor values are applied");
+
+    const auto draco = load(writeRawGltf(root / "draco", triangleAccessors("3") + "," + kTriangleMesh +
+        ",\"extensionsUsed\":[\"KHR_draco_mesh_compression\"],\"extensionsRequired\":[\"KHR_draco_mesh_compression\"]"));
+    CHECK(!draco.ok && draco.error.find("KHR_draco_mesh_compression") != std::string::npos,
+          "a required extension that is not supported is named in the error");
+
+    const auto plain = load(writeRawGltf(root / "plain", triangleAccessors("3") + "," + kTriangleMesh +
+        ",\"materials\":[{\"name\":\"red\"}]"));
+    CHECK(plain.ok && plain.model && !plain.model->meshes.empty() && plain.model->meshes[0].materialIndex >= 0 &&
+          plain.model->materials[static_cast<size_t>(plain.model->meshes[0].materialIndex)].name != "red",
+          "a primitive without a material does not borrow the first one");
+
+    // Binary STL stores raw floats, so it can carry infinity.
+    std::string stl(84 + 100, '\0');
+    const uint32_t two = 2;
+    std::memcpy(&stl[80], &two, 4);
+    const float inff = std::numeric_limits<float>::infinity();
+    const float facets[2][12] = {{0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0}, {0, 0, 1, inff, 0, 0, 1, 0, 0, 0, 1, 0}};
+    std::memcpy(&stl[84], facets[0], 48);
+    std::memcpy(&stl[134], facets[1], 48);
+    const auto inf = load(makeTempFile("inf.stl", stl).u8string());
+    CHECK(!inf.ok || (inf.model && std::isfinite(inf.model->bounds.max.x)), "bounds stay finite");
+    fs::remove_all(root);
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -1052,6 +1116,7 @@ int main(int argc, char* argv[]) {
     testTangentsShadowAndTelemetry();
     testTriangleOrder();
     testGltfHostileAndUnusualFiles();
+    testLoaderCraftedFiles();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";

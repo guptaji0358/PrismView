@@ -649,6 +649,89 @@ cgltf_result readFileUtf8(const cgltf_memory_options*, const cgltf_file_options*
     return cgltf_result_success;
 }
 
+// cgltf_validate multiplies and adds sizes taken from the file, so a huge value wraps around and passes it.
+// These checks only subtract and divide, and run first.
+bool elementsFit(cgltf_size viewSize, cgltf_size offset, cgltf_size count, cgltf_size elementSize, cgltf_size stride) {
+    if (count == 0) return true;
+    if (elementSize == 0 || stride == 0 || offset > viewSize || elementSize > viewSize - offset) return false;
+    return count - 1 <= (viewSize - offset - elementSize) / stride;
+}
+
+bool gltfSizesAreSane(const cgltf_data* data) {
+    constexpr cgltf_size kMaxElements = cgltf_size(1) << 30;
+    for (cgltf_size i = 0; i < data->buffer_views_count; ++i) {
+        const cgltf_buffer_view& view = data->buffer_views[i];
+        if (!view.buffer || view.offset > view.buffer->size || view.size > view.buffer->size - view.offset) return false;
+    }
+    for (cgltf_size i = 0; i < data->accessors_count; ++i) {
+        const cgltf_accessor& acc = data->accessors[i];
+        const cgltf_size elementSize = cgltf_calc_size(acc.type, acc.component_type);
+        if (acc.count > kMaxElements) return false;
+        if (acc.buffer_view && !elementsFit(acc.buffer_view->size, acc.offset, acc.count, elementSize, acc.stride)) return false;
+        if (!acc.is_sparse) continue;
+        const cgltf_accessor_sparse& sp = acc.sparse;
+        const cgltf_size indexSize = cgltf_calc_size(cgltf_type_scalar, sp.indices_component_type);
+        if (!sp.indices_buffer_view || !sp.values_buffer_view || sp.count > acc.count ||
+            !elementsFit(sp.indices_buffer_view->size, sp.indices_byte_offset, sp.count, indexSize, indexSize) ||
+            !elementsFit(sp.values_buffer_view->size, sp.values_byte_offset, sp.count, elementSize, elementSize)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// cgltf's per-element readers return nothing for sparse accessors, so those are expanded here.
+class AccessorReader {
+public:
+    void readFloat(const cgltf_accessor* acc, cgltf_size index, float* out, cgltf_size n) {
+        if (!acc->is_sparse) {
+            cgltf_accessor_read_float(acc, index, out, n);
+            return;
+        }
+        const cgltf_size comps = cgltf_num_components(acc->type);
+        if (index >= acc->count || n < comps) return;
+        const std::vector<float>& values = dense(acc);
+        std::copy_n(values.data() + index * comps, comps, out);
+    }
+
+private:
+    const std::vector<float>& dense(const cgltf_accessor* acc) {
+        auto [it, added] = cache_.try_emplace(acc);
+        std::vector<float>& values = it->second;
+        if (!added) return values;
+        const cgltf_size comps = cgltf_num_components(acc->type);
+        values.assign(acc->count * comps, 0.0f);
+
+        cgltf_accessor base = *acc;
+        base.is_sparse = 0;
+        if (base.buffer_view) {
+            for (cgltf_size i = 0; i < base.count; ++i) cgltf_accessor_read_float(&base, i, &values[i * comps], comps);
+        }
+
+        const cgltf_accessor_sparse& sp = acc->sparse;
+        cgltf_accessor indices{};
+        indices.type = cgltf_type_scalar;
+        indices.component_type = sp.indices_component_type;
+        indices.buffer_view = sp.indices_buffer_view;
+        indices.offset = sp.indices_byte_offset;
+        indices.stride = cgltf_calc_size(cgltf_type_scalar, sp.indices_component_type);
+        indices.count = sp.count;
+        cgltf_accessor replacements = *acc;
+        replacements.is_sparse = 0;
+        replacements.buffer_view = sp.values_buffer_view;
+        replacements.offset = sp.values_byte_offset;
+        replacements.stride = cgltf_calc_size(acc->type, acc->component_type); // sparse values are tightly packed
+        replacements.count = sp.count;
+        for (cgltf_size i = 0; i < sp.count; ++i) {
+            const cgltf_size target = cgltf_accessor_read_index(&indices, i);
+            if (target < acc->count) cgltf_accessor_read_float(&replacements, i, &values[target * comps], comps);
+        }
+        return values;
+    }
+
+    std::unordered_map<const cgltf_accessor*, std::vector<float>> cache_;
+};
+
 LoadResult loadGltf(const std::string& path, SceneModel& model) {
     cgltf_options options{};
     options.file.read = readFileUtf8;
@@ -675,13 +758,34 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         return {false, nullptr, "Failed to load glTF external or embedded buffers."};
     }
 
+    // Compressed geometry is not decoded here; loading it anyway shows nothing, or garbage.
+    for (cgltf_size i = 0; i < data->extensions_required_count; ++i) {
+        const std::string name = data->extensions_required[i];
+        if (name == "KHR_draco_mesh_compression" || name == "EXT_meshopt_compression" || name == "KHR_meshopt_compression") {
+            cgltf_free(data);
+            return {false, nullptr, "This model needs " + name + ", which PrismView does not support yet."};
+        }
+    }
+
     // Accessor sizes and index ranges come from the file: check them before reading through them.
-    if (cgltf_validate(data) != cgltf_result_success) {
+    if (!gltfSizesAreSane(data) || cgltf_validate(data) != cgltf_result_success) {
         cgltf_free(data);
         return {false, nullptr, "glTF/GLB data is inconsistent or corrupt."};
     }
 
+    // Triangle indices are read directly, which cgltf cannot do for sparse accessors.
+    for (cgltf_size m = 0; m < data->meshes_count; ++m) {
+        for (cgltf_size p = 0; p < data->meshes[m].primitives_count; ++p) {
+            const cgltf_accessor* indices = data->meshes[m].primitives[p].indices;
+            if (indices && indices->is_sparse) {
+                cgltf_free(data);
+                return {false, nullptr, "Sparse triangle indices are not supported."};
+            }
+        }
+    }
+
     const std::string baseDir = parentDirUtf8(path);
+    AccessorReader reader;
     std::map<std::pair<const cgltf_image*, bool>, int> imgCache;
 
     // Materials
@@ -723,8 +827,10 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         matMap[&gm] = static_cast<int>(model.materials.size());
         model.materials.push_back(m);
     }
+    int defaultMaterial = -1; // added when a primitive names no material
     if (model.materials.empty()) {
         model.materials.push_back(MaterialData{});
+        defaultMaterial = 0;
     }
 
     // Nodes
@@ -771,7 +877,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         if (gs.inverse_bind_matrices) {
             for (cgltf_size j = 0; j < gs.joints_count && j < gs.inverse_bind_matrices->count; ++j) {
                 float ibm[16];
-                cgltf_accessor_read_float(gs.inverse_bind_matrices, j, ibm, 16);
+                reader.readFloat(gs.inverse_bind_matrices, j, ibm, 16);
                 std::memcpy(skin.inverseBind[j].m, ibm, sizeof(float) * 16);
             }
         }
@@ -818,34 +924,40 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                     mesh.materialIndex = it->second;
                 }
             } else {
-                mesh.materialIndex = 0;
+                if (defaultMaterial < 0) {
+                    defaultMaterial = static_cast<int>(model.materials.size());
+                    model.materials.push_back(MaterialData{});
+                }
+                mesh.materialIndex = defaultMaterial;
             }
 
             mesh.vertices.resize(posAcc->count);
             for (cgltf_size v = 0; v < posAcc->count; ++v) {
                 float pos[3] = {0, 0, 0};
-                cgltf_accessor_read_float(posAcc, v, pos, 3);
+                reader.readFloat(posAcc, v, pos, 3);
                 mesh.vertices[v].position = {pos[0], pos[1], pos[2]};
                 if (normAcc) {
                     float n[3] = {0, 1, 0};
-                    cgltf_accessor_read_float(normAcc, v, n, 3);
+                    reader.readFloat(normAcc, v, n, 3);
                     mesh.vertices[v].normal = Vec3{n[0], n[1], n[2]}.normalized();
                 }
                 if (uvAcc) {
                     float uv[2] = {0, 0};
-                    cgltf_accessor_read_float(uvAcc, v, uv, 2);
+                    reader.readFloat(uvAcc, v, uv, 2);
                     mesh.vertices[v].uv = {uv[0], uv[1]};
                 }
                 if (tanAcc) {
                     float tan[4] = {1, 0, 0, 1};
-                    cgltf_accessor_read_float(tanAcc, v, tan, 4);
+                    reader.readFloat(tanAcc, v, tan, 4);
                     mesh.vertices[v].tangent = {tan[0], tan[1], tan[2], tan[3]};
                 }
                 if (mesh.skinIndex >= 0) {
                     cgltf_uint j[4] = {0, 0, 0, 0};
                     float w[4] = {0, 0, 0, 0};
-                    cgltf_accessor_read_uint(jointAcc, v, j, 4);
-                    cgltf_accessor_read_float(weightAcc, v, w, 4);
+                    float jf[4] = {0, 0, 0, 0};
+                    reader.readFloat(jointAcc, v, jf, 4);
+                    for (int k = 0; k < 4; ++k) j[k] = static_cast<cgltf_uint>(std::max(jf[k], 0.0f));
+                    reader.readFloat(weightAcc, v, w, 4);
                     float sum = w[0] + w[1] + w[2] + w[3];
                     if (sum <= 1e-6f) { w[0] = 1.0f; w[1] = w[2] = w[3] = 0.0f; sum = 1.0f; }
                     for (int k = 0; k < 4; ++k) {
@@ -897,7 +1009,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                         const cgltf_size c = std::min<cgltf_size>(dPos->count, mesh.vertices.size());
                         for (cgltf_size v = 0; v < c; ++v) {
                             float d[3] = {0, 0, 0};
-                            cgltf_accessor_read_float(dPos, v, d, 3);
+                            reader.readFloat(dPos, v, d, 3);
                             mt.positionDeltas[v] = {d[0], d[1], d[2]};
                         }
                     }
@@ -906,7 +1018,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                         const cgltf_size c = std::min<cgltf_size>(dNorm->count, mesh.vertices.size());
                         for (cgltf_size v = 0; v < c; ++v) {
                             float d[3] = {0, 0, 0};
-                            cgltf_accessor_read_float(dNorm, v, d, 3);
+                            reader.readFloat(dNorm, v, d, 3);
                             mt.normalDeltas[v] = {d[0], d[1], d[2]};
                         }
                     }
@@ -981,17 +1093,17 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                 }
                 for (cgltf_size k = 0; k < keyCount; ++k) {
                     float tVal = 0.0f;
-                    cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
+                    reader.readFloat(gc.sampler->input, k, &tVal, 1);
                     ch.times[k] = tVal;
                     clip.duration = std::max(clip.duration, tVal);
                     for (cgltf_size w = 0; w < stride; ++w) {
                         const cgltf_size base = k * perKey * stride + w;
                         float wv = 0.0f;
-                        cgltf_accessor_read_float(gc.sampler->output, cubic ? base + stride : base, &wv, 1);
+                        reader.readFloat(gc.sampler->output, cubic ? base + stride : base, &wv, 1);
                         ch.weightValues[k * stride + w] = wv;
                         if (cubic) {
-                            cgltf_accessor_read_float(gc.sampler->output, base, &ch.weightInTangents[k * stride + w], 1);
-                            cgltf_accessor_read_float(gc.sampler->output, base + 2 * stride,
+                            reader.readFloat(gc.sampler->output, base, &ch.weightInTangents[k * stride + w], 1);
+                            reader.readFloat(gc.sampler->output, base + 2 * stride,
                                                       &ch.weightOutTangents[k * stride + w], 1);
                         }
                     }
@@ -1001,7 +1113,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                 const cgltf_size numComp = (ch.path == AnimTargetPath::Rotation) ? 4 : 3;
                 const auto readOutput = [&](cgltf_size index) {
                     float val[4] = {0, 0, 0, 1};
-                    cgltf_accessor_read_float(gc.sampler->output, index, val, numComp);
+                    reader.readFloat(gc.sampler->output, index, val, numComp);
                     return Vec4{val[0], val[1], val[2], val[3]};
                 };
                 ch.times.resize(count);
@@ -1012,7 +1124,7 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                 }
                 for (cgltf_size k = 0; k < count; ++k) {
                     float tVal = 0.0f;
-                    cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
+                    reader.readFloat(gc.sampler->input, k, &tVal, 1);
                     ch.times[k] = tVal;
                     clip.duration = std::max(clip.duration, tVal);
                     ch.values[k] = readOutput(cubic ? k * 3 + 1 : k);

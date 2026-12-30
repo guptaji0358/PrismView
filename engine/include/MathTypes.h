@@ -245,6 +245,8 @@ struct AABB {
     }
 
     void expand(const Vec3& p) {
+        // A broken file can hold inf or NaN, which would push the camera framing to nowhere.
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) return;
         min.x = std::min(min.x, p.x);
         min.y = std::min(min.y, p.y);
         min.z = std::min(min.z, p.z);
