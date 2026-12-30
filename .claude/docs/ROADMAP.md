@@ -1,7 +1,7 @@
 # Roadmap — PrismView
 
 ## Phase 0 — Foundation (Completed in v0.1.0)
-- [x] Windows toolchain audit (Rust GNU + Qt 6.12.1 MinGW + CMake + Ninja + Python).
+- [x] Windows toolchain audit (Rust MSVC + Qt 6.12.0 msvc2022_64 + CMake + Ninja + Python).
 - [x] Blender architectural & licensing research.
 - [x] Rust `cdylib` (`pv_core.dll`) ↔ C++ C ABI bridge.
 - [x] C++17 OpenGL 3.3 Core PBR renderer + QML dark studio desktop UI.
@@ -15,7 +15,7 @@
 - [x] Equirectangular `.hdr` IBL environment lighting (`stbi_loadf_from_memory`, `GL_RGBA16F` mip chain, optional skybox).
 - [x] Live JSON → Python → C/QML theme pipeline (`prism_dark`, `prism_light`, `midnight_amber`), turntable, wireframe overlay, orientation gizmo, and screenshots.
 - [x] Integrate `ufbx` (MIT/PD) for Autodesk FBX (`.fbx`) viewing (`third_party/ufbx.h`, `third_party/ufbx.c`, `FbxLoader.cpp`).
-- [x] Directional shadow mapping (PCF soft shadows, 2048×2048 depth FBO + 3×3 PCF on key light).
+- [x] Directional shadow mapping (PCF soft shadows, 2048×2048 depth FBO + 16-tap rotated Vogel disk on key light).
 - [x] Precomputed vertex tangents (MikkTSpace-compatible `computeMeshTangents` with Gram-Schmidt orthogonalization, handedness `w`, and `dFdx`/`dFdy` fallback).
 
 ## Phase 2 — Animation & Inspection Depth
@@ -27,7 +27,7 @@
 
 ## Phase 3 — Desktop Polish, Hardening & Packaging
 - [x] Persistent settings & recent files (`QSettings` INI in `%APPDATA%\PrismView\PrismView.ini`).
-- [x] Portable Windows bundle via `scripts/package_windows.ps1` (`windeployqt.exe` + MinGW runtime DLLs).
+- [x] Portable Windows bundle via `scripts/package_windows.ps1` (`windeployqt.exe` + MSVC runtime DLLs).
 - [x] Input safety hardening (`pv_resolve_relative_path` traversal/absolute-path guard; `INT_MAX` and HDR 256 MiB guards).
 - [x] CI workflow scaffold (`.github/workflows/ci.yml`).
 - [x] Configure Git remote repository & verify CI run.
