@@ -56,7 +56,7 @@ bool writeObj(const std::string& path, const FlatMesh& mesh, std::string& err) {
     f << "# Written by PrismView\n";
     for (const Vec3& p : mesh.positions) f << "v " << p.x << ' ' << p.y << ' ' << p.z << '\n';
     if (mesh.hasUVs) {
-        for (const Vec2& t : mesh.uvs) f << "vt " << t.x << ' ' << t.y << '\n';
+        for (const Vec2& t : mesh.uvs) f << "vt " << t.x << ' ' << 1.0f - t.y << '\n';
     }
     if (mesh.hasNormals) {
         for (const Vec3& n : mesh.normals) f << "vn " << n.x << ' ' << n.y << ' ' << n.z << '\n';
@@ -137,7 +137,7 @@ bool writePly(const std::string& path, const FlatMesh& mesh, std::string& err) {
         }
         if (mesh.hasUVs) {
             putLeFloat(f, mesh.uvs[i].x);
-            putLeFloat(f, mesh.uvs[i].y);
+            putLeFloat(f, 1.0f - mesh.uvs[i].y);
         }
     }
     for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {

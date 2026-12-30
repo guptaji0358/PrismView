@@ -2,6 +2,7 @@
 #include "MeshConverterInternal.h"
 #include "ModelLoader.h"
 
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -10,8 +11,8 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
-#include <cstdlib>
 #include <filesystem>
 #include <vector>
 
@@ -24,6 +25,8 @@ using namespace convert_detail;
 namespace {
 
 std::string g_blenderOverride;
+std::atomic<bool> g_cancel{false};
+constexpr int kBlenderTimeoutMs = 10 * 60 * 1000; // a .blend export that runs longer is stuck
 
 // Runs inside Blender to export the scene to GLB. Blender is run headless with
 // --factory-startup, so the user's own preferences and add-ons do not affect it.
@@ -109,13 +112,17 @@ std::string MeshConverter::blenderOverride() {
     return g_blenderOverride;
 }
 
+void MeshConverter::setCancelRequested(bool cancel) {
+    g_cancel.store(cancel);
+}
+
 std::string MeshConverter::findBlender() {
     if (!g_blenderOverride.empty() && QFileInfo::exists(QString::fromStdString(g_blenderOverride))) {
         return g_blenderOverride;
     }
-    if (const char* env = std::getenv("PV_BLENDER_PATH")) {
-        if (QFileInfo::exists(QString::fromUtf8(env))) return env;
-    }
+    // qEnvironmentVariable reads the wide-character value, so non-ASCII paths survive.
+    const QString env = qEnvironmentVariable("PV_BLENDER_PATH");
+    if (!env.isEmpty() && QFileInfo::exists(env)) return env.toStdString();
     const QString onPath = QStandardPaths::findExecutable(QStringLiteral("blender"));
     if (!onPath.isEmpty()) return onPath.toStdString();
     return findInDefaultBlenderFolders();
@@ -146,7 +153,23 @@ static bool exportBlendToGlb(const std::string& blendPath, const std::string& bl
         QStringLiteral("--python"), scriptPath,
         QStringLiteral("--"), outGlb
     };
-    const int code = QProcess::execute(QString::fromStdString(blenderExe), args);
+    QProcess blender;
+    blender.setProcessChannelMode(QProcess::ForwardedChannels);
+    blender.start(QString::fromStdString(blenderExe), args);
+    if (!blender.waitForStarted()) {
+        err = "Could not start Blender: " + blenderExe;
+        return false;
+    }
+    const QDeadlineTimer deadline(kBlenderTimeoutMs);
+    while (!blender.waitForFinished(200) && blender.state() != QProcess::NotRunning) {
+        if (g_cancel.load() || deadline.hasExpired()) {
+            err = g_cancel.load() ? "Conversion cancelled." : "Blender took too long to export " + blendPath + ".";
+            blender.kill();
+            blender.waitForFinished(5000);
+            return false;
+        }
+    }
+    const int code = blender.exitStatus() == QProcess::NormalExit ? blender.exitCode() : -1;
     if (code != 0 || !QFileInfo::exists(outGlb)) {
         err = "Blender could not export " + blendPath + " (exit code " + std::to_string(code) + ").";
         return false;
@@ -214,8 +237,15 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
             if (outExt == ".glb") {
                 // Blender's own GLB keeps materials, textures, animations and all objects.
                 // Flattening to geometry would drop them, so copy the file as-is.
-                QFile::remove(QString::fromStdString(outputPath));
-                const bool copied = QFile::copy(glb, QString::fromStdString(outputPath));
+                // Copy beside the target first, so a failed copy leaves an existing file alone.
+                const fs::path target = fs::u8path(outputPath);
+                fs::path partial = target;
+                partial += ".part";
+                std::error_code ec;
+                fs::copy_file(fs::u8path(glb.toStdString()), partial, fs::copy_options::overwrite_existing, ec);
+                if (!ec) fs::rename(partial, target, ec);
+                const bool copied = !ec;
+                if (!copied) fs::remove(partial, ec);
                 QDir(tempDir).removeRecursively();
                 if (!copied) {
                     result.error = "Could not write " + outputPath;
@@ -248,6 +278,26 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
         if (index >= mesh.positions.size()) {
             result.error = "Input has a face that refers to a missing vertex: " + inputPath;
             return result;
+        }
+    }
+
+    // STL files often store "0 0 0" normals, and OBJ faces may omit them: use the face normal.
+    if (mesh.hasNormals) {
+        std::vector<bool> missing(mesh.normals.size(), false);
+        for (size_t i = 0; i < mesh.normals.size(); ++i) {
+            missing[i] = mesh.normals[i].lengthSquared() < 1e-10f;
+        }
+        for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+            const uint32_t a = mesh.indices[i], b = mesh.indices[i + 1], c = mesh.indices[i + 2];
+            const Vec3 n = Vec3::cross(mesh.positions[b] - mesh.positions[a], mesh.positions[c] - mesh.positions[a]);
+            for (const uint32_t k : {a, b, c}) {
+                if (missing[k]) mesh.normals[k] += n;
+            }
+        }
+        for (size_t i = 0; i < mesh.normals.size(); ++i) {
+            if (!missing[i]) continue;
+            Vec3& n = mesh.normals[i];
+            n = n.lengthSquared() > 0.0f ? n.normalized() : Vec3{0.0f, 1.0f, 0.0f};
         }
     }
 

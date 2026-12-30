@@ -97,6 +97,7 @@ bool readObj(const std::string& path, FlatMesh& out, std::string& err) {
         } else if (tag == "vt") {
             Vec2 t;
             ls >> t.x >> t.y;
+            t.y = 1.0f - t.y; // OBJ has v = 0 at the bottom; FlatMesh follows glTF (top)
             vt.push_back(t);
         } else if (tag == "f") {
             std::vector<uint32_t> corners;
@@ -159,7 +160,9 @@ bool readStl(const std::string& path, FlatMesh& out, std::string& err) {
     // Binary STL: 80-byte header, uint32 triangle count, then 50 bytes per triangle.
     if (data.size() >= 84) {
         const uint64_t count = readLe32(data.data() + 80);
-        if (84 + 50 * count == data.size()) {
+        // Some exporters append bytes after the last triangle. A text file starts with "solid".
+        const bool isText = std::memcmp(data.data(), "solid", 5) == 0;
+        if (84 + 50 * count == data.size() || (!isText && count > 0 && 84 + 50 * count < data.size())) {
             out.hasNormals = true;
             for (uint64_t t = 0; t < count; ++t) {
                 const char* rec = data.data() + 84 + 50 * t;

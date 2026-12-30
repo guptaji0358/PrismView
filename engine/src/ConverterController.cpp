@@ -16,6 +16,7 @@ const char* const kAllFormatExts[] = {"obj", "stl", "ply", "glb"};
 ConverterController::ConverterController(QObject* parent) : QObject(parent) {}
 
 ConverterController::~ConverterController() {
+    MeshConverter::setCancelRequested(true); // do not keep the app open behind a Blender export
     joinWorker();
 }
 

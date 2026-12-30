@@ -178,6 +178,7 @@ bool readPly(const std::string& path, FlatMesh& out, std::string& err) {
                 }
             }
             if (isVertex) {
+                if (hasUV) uv.y = 1.0f - uv.y; // PLY has v = 0 at the bottom, like OBJ
                 out.positions.push_back(pos);
                 out.normals.push_back(nrm);
                 out.uvs.push_back(uv);

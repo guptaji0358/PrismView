@@ -9,6 +9,7 @@
 namespace pv::convert_detail {
 
 // Triangle mesh in one flat vertex list. normals/uvs are either empty or the same size as positions.
+// UVs follow glTF: v = 0 is the top of the image. OBJ and PLY readers and writers flip v.
 struct FlatMesh {
     std::vector<Vec3> positions;
     std::vector<Vec3> normals;

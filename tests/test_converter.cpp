@@ -3,6 +3,7 @@
 #include "MeshConverter.h"
 #include "MeshConverterInternal.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -164,7 +165,97 @@ static void testPlyFaceIndexOutOfRangeIsRejected() {
     CHECK(!fs::exists(fs::u8path(out)), "no output for a PLY with a bad index");
 }
 
+// FlatMesh UVs use the glTF convention (v = 0 at the top); OBJ and PLY put v = 0 at the bottom.
+static void testUvConvention() {
+    const std::string obj = tmp("uv.obj");
+    std::ofstream(fs::u8path(obj)) << "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0.25\nf 1/1 2/1 3/1\n";
+    FlatMesh m;
+    std::string err;
+    CHECK(readObj(obj, m, err), "readObj UV failed: " + err);
+    CHECK(!m.uvs.empty() && m.uvs[0].y == 0.75f, "OBJ v must be flipped on read");
+
+    const std::string ply = tmp("uv.ply");
+    CHECK(writePly(ply, m, err), "writePly UV failed: " + err);
+    FlatMesh back;
+    CHECK(readPly(ply, back, err), "readPly UV failed: " + err);
+    CHECK(!back.uvs.empty() && back.uvs[0].y == 0.75f, "PLY UV must survive a round trip");
+
+    // Through GLB (glTF convention) and back to OBJ the original value must return.
+    const std::string glb = tmp("uv.glb");
+    const std::string out = tmp("uv_back.obj");
+    CHECK(pv::MeshConverter::convert(obj, glb).ok, "OBJ to GLB failed");
+    CHECK(pv::MeshConverter::convert(glb, out).ok, "GLB to OBJ failed");
+    std::ifstream f(fs::u8path(out));
+    std::string line;
+    bool found = false;
+    while (std::getline(f, line)) {
+        if (line.rfind("vt 0 0.25", 0) == 0) found = true;
+    }
+    CHECK(found, "OBJ written from GLB must keep the original v");
+}
+
+static void testStlBinaryWithTrailingBytes() {
+    std::string err;
+    const std::string p = tmp("padded.stl");
+    CHECK(writeStl(p, makeQuad(), err), "writeStl failed: " + err);
+    std::ofstream(fs::u8path(p), std::ios::binary | std::ios::app) << "xx";
+    FlatMesh m;
+    CHECK(readStl(p, m, err), "binary STL with trailing bytes failed: " + err);
+    CHECK(m.indices.size() == 6, "padded STL: expected 6 indices");
+}
+
+static void testStlZeroNormalsAreComputed() {
+    const std::string in = tmp("zero_n.stl");
+    std::ofstream(fs::u8path(in))
+        << "solid t\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\n"
+           "endloop\nendfacet\nendsolid t\n";
+    const std::string out = tmp("zero_n.ply");
+    CHECK(pv::MeshConverter::convert(in, out).ok, "STL to PLY failed");
+    FlatMesh m;
+    std::string err;
+    CHECK(readPly(out, m, err), "readPly failed: " + err);
+    CHECK(!m.normals.empty() && m.normals[0].z == 1.0f, "zero STL normals must be replaced by face normals");
+}
+
+// A stand-in "Blender" that never finishes in time: cancelling must stop the export.
+static void testBlendExportCanBeCancelled() {
+    const std::string fake = tmp("slow_blender.bat");
+    std::ofstream(fs::u8path(fake)) << "@ping -n 30 127.0.0.1 >nul\n";
+    const std::string previous = pv::MeshConverter::blenderOverride();
+    pv::MeshConverter::setBlenderOverride(fake);
+    pv::MeshConverter::setCancelRequested(true);
+    const auto start = std::chrono::steady_clock::now();
+    const pv::ConvertResult r = pv::MeshConverter::convert(tmp("scene.blend"), tmp("cancelled.obj"));
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start);
+    pv::MeshConverter::setCancelRequested(false);
+    pv::MeshConverter::setBlenderOverride(previous);
+    CHECK(!r.ok && r.error == "Conversion cancelled.", "cancelled export must say so: " + r.error);
+    CHECK(seconds.count() < 15, "cancel must not wait for the export to finish");
+}
+
+// Real export, run only where Blender is installed. The second run replaces an existing file.
+static void testBlendExportWithInstalledBlender() {
+    if (pv::MeshConverter::findBlender().empty()) {
+        std::cout << "[skip] Blender is not installed; .blend export check skipped.\n";
+        return;
+    }
+    const std::string in = (fs::path(__FILE__).parent_path().parent_path() / "cube.blend").u8string();
+    const std::string glb = tmp("cube.glb");
+    for (int run = 0; run < 2; ++run) {
+        const pv::ConvertResult r = pv::MeshConverter::convert(in, glb);
+        CHECK(r.ok, "cube.blend to GLB failed: " + r.error);
+    }
+    CHECK(!fs::exists(fs::u8path(glb + ".part")), "no partial file may be left behind");
+    const pv::ConvertResult obj = pv::MeshConverter::convert(in, tmp("cube.obj"));
+    CHECK(obj.ok && obj.triangleCount > 0, "cube.blend to OBJ failed: " + obj.error);
+}
+
 int main() {
+    testBlendExportWithInstalledBlender();
+    testBlendExportCanBeCancelled();
+    testStlZeroNormalsAreComputed();
+    testUvConvention();
+    testStlBinaryWithTrailingBytes();
     testBlendExtension();
     testBlendWithoutBlenderSetsBlenderMissing();
     testObjRoundTrip();

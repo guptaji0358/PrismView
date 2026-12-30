@@ -46,6 +46,8 @@ public:
     // Empty string clears the override.
     static void setBlenderOverride(const std::string& exePath);
     static std::string blenderOverride();
+    // Stops a running Blender export. Stays set until cleared with false.
+    static void setCancelRequested(bool cancel);
 };
 
 } // namespace pv
