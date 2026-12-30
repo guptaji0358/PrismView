@@ -1096,7 +1096,18 @@ LoadResult ModelLoader::loadUnguarded(const std::string& utf8Path) {
     return {true, std::move(model), {}};
 }
 
+static HdrLoadResult decodeHdr(const std::string& utf8Path);
+
 HdrLoadResult ModelLoader::loadHdrEnvironment(const std::string& utf8Path) {
+    // A small RLE file can expand to gigabytes: report that instead of ending the process.
+    try {
+        return decodeHdr(utf8Path);
+    } catch (const std::exception& e) {
+        return {false, nullptr, std::string("Could not load the HDR file: ") + e.what()};
+    }
+}
+
+static HdrLoadResult decodeHdr(const std::string& utf8Path) {
     if (utf8Path.empty()) {
         return {false, nullptr, "HDR file path is empty."};
     }
