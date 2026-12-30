@@ -307,6 +307,20 @@
         "verified_completion_pct": 96.2
       },
       "status_changes": []
+    },
+    {
+      "review_id": "rev-20261230-190625",
+      "reviewed_at": "2026-12-30T19:06:25+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 26,
+        "completed_count": 25,
+        "remaining_count": 1,
+        "needs_verification_count": 0,
+        "verified_completion_pct": 96.2
+      },
+      "status_changes": []
     }
   ]
 }

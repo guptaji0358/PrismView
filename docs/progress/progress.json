@@ -6,8 +6,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)"
   },
   "review": {
-    "review_id": "rev-20261230-190214",
-    "reviewed_at": "2026-12-30T19:02:14+05:30",
+    "review_id": "rev-20261230-190625",
+    "reviewed_at": "2026-12-30T19:06:25+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -16,8 +16,7 @@
       "Scope is the roadmap in .claude/docs/ROADMAP.md."
     ],
     "limitations": [
-      "Update at 19edf50 plus an uncommitted test change: the Qt drive (E:) was unavailable, so the app, pv_tests and pv_converter_tests were not built or run. TASK-008 and other statuses carry over from earlier reviews.",
-      "Run now: cargo test (10/10 passed); testGltfAnimationInterpolation built and run alone against the loader sources (passed); pytest tests/python: 1 passed, 2 failed because the old build executables cannot load the Qt DLLs (0xC0000135).",
+      "Verified with Qt 6.12.1, not the documented 6.12.0, which is no longer on this machine.",
       "TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb."
     ]
   },
@@ -267,29 +266,19 @@
       "evidence": [
         {
           "type": "test",
-          "location": "core/src/lib.rs",
-          "detail": "cargo test in core/: 10 passed, 0 failed."
-        },
-        {
-          "type": "test",
-          "location": "tests/test_engine.cpp",
-          "detail": "pv_tests.exe: all 14 C++ test functions passed (ALL C++ TESTS PASSED, exit 0); pv_converter_tests.exe: All converter tests passed (exit 0)."
-        },
-        {
-          "type": "test",
-          "location": "tests/python/test_smoke.py",
-          "detail": "python -m pytest tests/python -v: 3 passed in 6.15s (exit 0)."
+          "location": "build.ps1",
+          "detail": "build.ps1 -RunTests at b047992 with Qt 6.12.1 msvc2022_64 (PV_QT_DIR): cargo test 10/10 passed, pv_tests passed, pytest 3/3 passed; pv_converter_tests passed (one Blender-missing check skipped)."
         }
       ],
       "verification": {
         "verified": true,
         "method": "test_run",
-        "detail": "Ran cargo test (10/10 passed), pv_tests.exe (14/14 passed), pv_converter_tests.exe (passed), and pytest tests/python (3/3 passed).",
+        "detail": "build.ps1 -RunTests at b047992 with Qt 6.12.1 msvc2022_64 (PV_QT_DIR): cargo test 10/10 passed, pv_tests passed, pytest 3/3 passed; pv_converter_tests passed (one Blender-missing check skipped).",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261227-170500"
+      "last_updated_review_id": "rev-20261230-190625"
     },
     {
       "id": "TASK-009",
