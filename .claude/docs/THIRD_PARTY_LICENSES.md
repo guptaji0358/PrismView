@@ -17,7 +17,7 @@ Distributing this repository, including the Blender folder, means meeting the GP
 
 | Framework | License | Integration Boundary |
 |---|---|---|
-| Qt 6.12.0 (MSVC) | LGPL-3.0 (dynamic linking) | Linked dynamically as system framework; no Qt source modified |
+| Qt 6.12.1 (MSVC) | LGPL-3.0 (dynamic linking) | Linked dynamically as system framework; no Qt source modified |
 
 ## Reference Implementations Researched
 

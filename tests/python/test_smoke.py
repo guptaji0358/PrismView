@@ -12,7 +12,7 @@ TEST_EXE = BIN_DIR / "pv_tests.exe"
 GEN_SCRIPT = ROOT / "tests" / "python" / "generate_test_assets.py"
 
 QT_ENV = os.environ.copy()
-QT_DIR = os.environ.get("PV_QT_DIR", r"E:\sdktest\Qt6\6.12.0\msvc2022_64")
+QT_DIR = os.environ.get("PV_QT_DIR", r"E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64")
 QT_ENV["PATH"] = os.path.join(QT_DIR, "bin") + os.pathsep + QT_ENV.get("PATH", "")
 
 

@@ -1,7 +1,7 @@
 # Shared toolchain setup: MSVC Qt + Visual Studio tools. Dot-source this file.
 # Set PV_QT_DIR to use a Qt kit in another folder.
 
-$QtDir = if ($env:PV_QT_DIR) { $env:PV_QT_DIR } else { "E:\sdktest\Qt6\6.12.0\msvc2022_64" }
+$QtDir = if ($env:PV_QT_DIR) { $env:PV_QT_DIR } else { "E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64" }
 $QtBin = Join-Path $QtDir "bin"
 
 function Enter-PvToolchain {

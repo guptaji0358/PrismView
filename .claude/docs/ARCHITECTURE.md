@@ -30,7 +30,7 @@ PrismView uses a strictly layered, modular architecture separating safe systems 
 ### 1. Rust ↔ C++ Integration via `cdylib` (`pv_core.dll`) and C ABI (`pv_core.h`)
 During Stage 0 environment audit we found:
 - `rustc` (`x86_64-pc-windows-msvc`, rustup).
-- `Qt 6.12.0` (`msvc2022_64`), built with MSVC.
+- `Qt 6.12.1` (`msvc2022_64`), built with MSVC.
 
 Linking a Rust `cdylib` through a strict `extern "C"` ABI (`core/include/pv_core.h`) with explicit Rust-owned string deallocation (`pv_string_free`, `pv_file_probe_free`) keeps the Rust and C++ runtimes separate while keeping cross-language calls coarse-grained and zero-overhead on the render loop.
 

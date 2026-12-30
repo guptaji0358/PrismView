@@ -5,7 +5,7 @@
 | Tool | Verified Location / Version |
 |---|---|
 | Rust / Cargo | rustup `stable-x86_64-pc-windows-msvc` |
-| Qt 6 | `E:\sdktest\Qt6\6.12.0\msvc2022_64` (removable drive; override with `PV_QT_DIR`) |
+| Qt 6 | `E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64` (removable drive; override with `PV_QT_DIR`) |
 | C/C++ Compiler | MSVC `cl.exe` from Visual Studio 2026 (toolset 14.52) |
 | CMake | Visual Studio bundled CMake |
 | Ninja | Visual Studio bundled Ninja |
@@ -40,7 +40,7 @@ Output binaries:
 If Qt is not on your global `PATH`, run from PowerShell with:
 
 ```powershell
-$env:PATH = "E:\sdktest\Qt6\6.12.0\msvc2022_64\bin;$env:PATH"
+$env:PATH = "E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64\bin;$env:PATH"
 .\build\bin\PrismView.exe
 ```
 
