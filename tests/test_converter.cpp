@@ -250,6 +250,40 @@ static void testBlendExportWithInstalledBlender() {
     CHECK(obj.ok && obj.triangleCount > 0, "cube.blend to OBJ failed: " + obj.error);
 }
 
+// A list whose count type is unknown consumes no bytes, so a huge element count would spin.
+static void testPlyUnknownListCountTypeIsRejected() {
+    const std::string p = tmp("spin.ply");
+    std::ofstream(fs::u8path(p), std::ios::binary)
+        << "ply\nformat binary_little_endian 1.0\nelement face 9000000000000000000\n"
+           "property list bogus int vertex_indices\nend_header\n";
+    FlatMesh m;
+    std::string err;
+    CHECK(!readPly(p, m, err) && err.find("type") != std::string::npos, "unknown PLY list count type: " + err);
+}
+
+static void testFailedWriteKeepsExistingOutput() {
+    const std::string in = tmp("keep_in.obj");
+    std::string err;
+    CHECK(writeObj(in, makeQuad(), err), "writeObj failed: " + err);
+    const std::string out = tmp("keep_out.stl");
+    std::ofstream(fs::u8path(out), std::ios::binary) << "original";
+    fs::create_directories(fs::u8path(out + ".part"));  // blocks the temporary file
+    const pv::ConvertResult r = pv::MeshConverter::convert(in, out);
+    CHECK(!r.ok && fs::file_size(fs::u8path(out)) == 8, "a failed write must leave the old output alone");
+    fs::remove_all(fs::u8path(out + ".part"));
+}
+
+static void testNonFiniteVerticesAreRejected() {
+    const std::string in = tmp("inf.obj");
+    std::ofstream(fs::u8path(in)) << "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    const std::string ply = tmp("inf.ply");
+    std::ofstream(fs::u8path(ply))
+        << "ply\nformat ascii 1.0\nelement vertex 3\nproperty double x\nproperty double y\nproperty double z\n"
+           "element face 1\nproperty list uchar int vertex_indices\nend_header\n1e39 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
+    CHECK(pv::MeshConverter::convert(in, tmp("finite.glb")).ok, "finite mesh converts");
+    CHECK(!pv::MeshConverter::convert(ply, tmp("inf.glb")).ok, "a non-finite position must not be written to GLB");
+}
+
 int main() {
     testBlendExportWithInstalledBlender();
     testBlendExportCanBeCancelled();
@@ -267,6 +301,9 @@ int main() {
     testPlyAscii();
     testGlbHeader();
     testPlyFaceIndexOutOfRangeIsRejected();
+    testFailedWriteKeepsExistingOutput();
+    testNonFiniteVerticesAreRejected();
+    testPlyUnknownListCountTypeIsRejected();
     if (g_failures == 0) {
         std::cout << "All converter tests passed.\n";
         return 0;

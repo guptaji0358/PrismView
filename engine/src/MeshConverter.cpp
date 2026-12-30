@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <filesystem>
 #include <vector>
 
@@ -281,6 +282,13 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
         }
     }
 
+    for (const Vec3& p : mesh.positions) {
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) {
+            result.error = "Input has a vertex that is not a finite number: " + inputPath;
+            return result;
+        }
+    }
+
     // STL files often store "0 0 0" normals, and OBJ faces may omit them: use the face normal.
     if (mesh.hasNormals) {
         std::vector<bool> missing(mesh.normals.size(), false);
@@ -302,12 +310,21 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     }
 
     report(3, "Writing " + outExt.substr(1) + " file");
+    // Write beside the target and rename, so a failed write leaves an existing file alone.
+    const std::string partial = outputPath + ".part";
     bool wrote = false;
-    if (outExt == ".obj") wrote = writeObj(outputPath, mesh, result.error);
-    else if (outExt == ".stl") wrote = writeStl(outputPath, mesh, result.error);
-    else if (outExt == ".ply") wrote = writePly(outputPath, mesh, result.error);
-    else if (outExt == ".glb") wrote = writeGlb(outputPath, mesh, result.error);
-    if (!wrote) return result;
+    if (outExt == ".obj") wrote = writeObj(partial, mesh, result.error);
+    else if (outExt == ".stl") wrote = writeStl(partial, mesh, result.error);
+    else if (outExt == ".ply") wrote = writePly(partial, mesh, result.error);
+    else if (outExt == ".glb") wrote = writeGlb(partial, mesh, result.error);
+    std::error_code ec;
+    if (wrote) fs::rename(fs::u8path(partial), fs::u8path(outputPath), ec);
+    if (!wrote || ec) {
+        std::error_code ignored;
+        if (fs::is_regular_file(fs::u8path(partial), ignored)) fs::remove(fs::u8path(partial), ignored);
+        result.error = "Could not write " + outputPath;
+        return result;
+    }
 
     result.ok = true;
     result.vertexCount = mesh.positions.size();

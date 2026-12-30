@@ -109,7 +109,7 @@ bool readPly(const std::string& path, FlatMesh& out, std::string& err) {
                 prop.type = parsePlyType(a);
                 ls >> prop.name;
             }
-            if (prop.type == PlyType::Unknown) {
+            if (prop.type == PlyType::Unknown || (prop.isList && prop.countType == PlyType::Unknown)) {
                 err = "Unsupported PLY property type in " + path;
                 return false;
             }
@@ -148,6 +148,7 @@ bool readPly(const std::string& path, FlatMesh& out, std::string& err) {
                 if (prop.isList) {
                     double cnt = 0.0;
                     if (!next(prop.countType, cnt)) { err = "PLY data ends early: " + path; return false; }
+                    if (!(cnt >= 0.0 && cnt <= 1e6)) { err = "PLY list length is not valid: " + path; return false; }
                     face.clear();
                     for (size_t k = 0; k < static_cast<size_t>(cnt); ++k) {
                         double idx = 0.0;

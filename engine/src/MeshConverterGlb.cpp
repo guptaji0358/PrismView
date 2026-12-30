@@ -49,6 +49,7 @@ bool writeGlb(const std::string& path, const FlatMesh& mesh, std::string& err) {
 
     // Views and accessors: 0 indices, 1 positions, 2 normals (opt), 3 uvs (opt).
     std::ostringstream json;
+    json.precision(9); // POSITION min/max must match the stored floats
     json << "{\"asset\":{\"version\":\"2.0\",\"generator\":\"PrismView\"},"
          << "\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],"
          << "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":1";
