@@ -46,8 +46,8 @@ Window {
         { id: "next",       group: "browse", icon: "chevron_right", keys: "Right",        label: "Next model in folder" },
         { id: "reveal",     group: "browse", icon: "reveal",        keys: "Ctrl+E",       label: "Show in Explorer" },
         { id: "copypath",   group: "browse", icon: "link",          keys: "Ctrl+Shift+C", label: "Copy file path" },
-        { id: "savepng",    group: "view",   icon: "save",          keys: "Ctrl+S",       label: "Save screenshot" },
-        { id: "copyimage",  group: "view",   icon: "copy",          keys: "Ctrl+C",       label: "Copy view to clipboard" },
+        { id: "savepng",    group: "capture",  icon: "save",          keys: "Ctrl+S",       label: "Save screenshot" },
+        { id: "copyimage",  group: "capture",  icon: "copy",          keys: "Ctrl+C",       label: "Copy view to clipboard" },
         { id: "fullscreen", group: "view",   icon: "fullscreen",    keys: "F11",          label: "Full screen" },
         { id: "inspector",  group: "view",   icon: "inspector",     keys: "I",            label: "Inspector" },
         { id: "help",       group: "view",   icon: "help",          keys: "F1",           label: "Keyboard shortcuts" }

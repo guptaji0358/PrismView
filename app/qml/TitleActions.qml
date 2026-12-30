@@ -1,7 +1,7 @@
 import QtQuick
 
-// Icon buttons for the file, browse and view actions listed in Main.qml.
-// Each button names its shortcut in a hover label.
+// Icon buttons for the file, browse, capture and view actions listed in Main.qml.
+// Each action group sits in its own tray; a button names its shortcut in a hover label.
 Row {
     id: bar
     required property var actions
@@ -18,40 +18,57 @@ Row {
         confirmTimer.restart()
     }
 
-    spacing: 2
+    // Consecutive actions that share a group name.
+    readonly property var groups: {
+        const result = []
+        for (const action of actions) {
+            if (result.length === 0 || result[result.length - 1][0].group !== action.group)
+                result.push([])
+            result[result.length - 1].push(action)
+        }
+        return result
+    }
+
+    spacing: 8
 
     Timer { id: confirmTimer; interval: 1200; onTriggered: bar.confirmedId = "" }
 
     Repeater {
-        model: bar.actions
-        delegate: Row {
-            id: slot
+        model: bar.groups
+        delegate: Rectangle {
+            id: tray
             required property var modelData
-            required property int index
-            spacing: 2
+            width: buttons.width + 4
+            height: 30
+            radius: Theme.radiusControl + 2
+            color: Theme.surface
+            border.color: Theme.border
 
-            // Hairline between action groups.
-            Item {
-                visible: slot.index > 0 && bar.actions[slot.index - 1].group !== slot.modelData.group
-                width: 9
-                height: button.height
-                Rectangle { anchors.centerIn: parent; width: 1; height: 14; color: Theme.borderStrong }
-            }
-            StudioButton {
-                id: button
-                implicitWidth: 28
-                implicitHeight: 28
-                horizontalPadding: 0
-                iconName: bar.confirmedId === slot.modelData.id ? "check" : bar.host.actionIcon(slot.modelData)
-                enabled: bar.host.actionEnabled(slot.modelData.id)
-                checked: bar.host.actionChecked(slot.modelData.id)
-                onClicked: bar.triggered(slot.modelData.id)
-                onHoveredChanged: {
-                    if (hovered) {
-                        bar.hoveredButton = button
-                        bar.hoveredTip = slot.modelData.label + "  ·  " + slot.modelData.keys
-                    } else if (bar.hoveredButton === button) {
-                        bar.hoveredButton = null
+            Row {
+                id: buttons
+                anchors.centerIn: parent
+                spacing: 1
+                Repeater {
+                    model: tray.modelData
+                    delegate: StudioButton {
+                        id: button
+                        required property var modelData
+                        implicitWidth: 30
+                        implicitHeight: 26
+                        horizontalPadding: 0
+                        iconSize: 15
+                        iconName: bar.confirmedId === modelData.id ? "check" : bar.host.actionIcon(modelData)
+                        enabled: bar.host.actionEnabled(modelData.id)
+                        checked: bar.host.actionChecked(modelData.id)
+                        onClicked: bar.triggered(modelData.id)
+                        onHoveredChanged: {
+                            if (hovered) {
+                                bar.hoveredButton = button
+                                bar.hoveredTip = modelData.label + "  ·  " + modelData.keys
+                            } else if (bar.hoveredButton === button) {
+                                bar.hoveredButton = null
+                            }
+                        }
                     }
                 }
             }
