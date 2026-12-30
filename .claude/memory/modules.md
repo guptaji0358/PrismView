@@ -52,3 +52,8 @@
 - `tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (bridge, camera/Bottom/rotateYaw, OBJ/MTL, STL, GLB alpha/skin/emissive/morph, HDR loader, lighting rig, settings INI round-trip, units, A-B loop, `FbxLoader` stub).
 - `tests/python/generate_test_assets.py` — Generates `animated_cube.glb` (`TurntableSpin`) and `triangle.stl` into a temp directory.
 - `tests/python/test_smoke.py` — Pytest suite checking artifacts, running `pv_tests.exe`, and smoke-launching `PrismView.exe --smoke-quit-ms 1200`.
+
+## Mesh converter
+
+- `engine/src/MeshConverter*.cpp` — reads OBJ, STL, PLY, glTF, GLB, FBX (and `.blend` through an installed Blender); writes OBJ, STL, PLY, GLB, geometry only.
+- `engine/src/ConverterController.cpp` (QML bridge, one worker thread), `app/qml/ConverterWindow.qml`, tests in `tests/test_converter.cpp`.

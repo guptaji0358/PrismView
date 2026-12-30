@@ -29,9 +29,15 @@
   - **QA fixes applied:** Added `emissiveTexture` and `occlusionTexture` support (`SceneData.h`, `ModelLoader.cpp`, `FbxLoader.cpp`, `Renderer.cpp`); updated `SceneModel::recomputeStatsAndBounds()` to evaluate initial-pose skin joint palettes for accurate skinned framing and shadows; increased key-light shadow occlusion factor from `0.82` to `0.94`; fixed `StudioComboBox.qml` `arrowCanvas.requestPaint()` TypeError, `OrientationGizmo.qml` quoted `"Segoe UI"` Canvas font warning, and `Main.qml` left-edge HUD pill clipping via clipped `Flickable`.
   - **Earlier note:** `Betta splendens.glb` uses `KHR_draco_mesh_compression` which is not decoded by `cgltf` alone.
 
+## Untrusted Input Rules (audit 2026-12-30)
+
+- glTF: files are read through a UTF-8 callback (not cgltf's `fopen`), URIs are percent-decoded, external buffers and textures must stay inside the model folder, and `cgltf_validate` runs before any accessor is read.
+- `ModelLoader::loadFromFile` and `MeshConverter::convert` catch exceptions: both run on worker threads. The converter rejects face indices past the last vertex.
+- **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no timeout or cancel; the portable bundle ships no third-party licence notices; the repository has no `LICENSE`.
+
 ## Git & Documentation Notes
 
-- Git remote `origin` (`https://github.com/guptaji0358/PrismView.git`) is configured and GitHub Actions CI (`windows-build-and-test`) passes on `master`.
+- Git remote `origin` (`https://github.com/guptaji0358/PrismView.git`) is configured. GitHub Actions CI (`windows-build-and-test`) failed on `master` at `f9c98d6` (CMake looked for the MSVC import library in a GNU build). `ci.yml` now builds with MSVC; not yet verified by a run.
 - Pre-existing `.claude/CLAUDE.md` (empty) and `.claude/Skills/` are untracked.
 - Root `CLAUDE.md` is the memory linker created by the `project-memory` skill.
 

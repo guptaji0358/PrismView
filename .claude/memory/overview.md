@@ -30,3 +30,7 @@
 - Windows installer / code signing.
 
 Authoritative docs: [../docs/README.md](../docs/README.md), [../docs/ROADMAP.md](../docs/ROADMAP.md).
+
+## Converter
+
+The app also has a mesh converter window that writes new files. The viewer itself stays read-only. See [modules.md](modules.md).
