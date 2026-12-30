@@ -279,6 +279,20 @@
           "reason": "Verified progressive texture upload, PV_TELEMETRY=1 metrics, and visual screenshots across 6/7 assets (4 Khronos glTF-Sample-Assets + 2 synthetic shadow/progressive GLBs). User-local file Claude Starburst Face-20261217-190343.glb was not present on disk."
         }
       ]
+    },
+    {
+      "review_id": "rev-20261230-182718",
+      "reviewed_at": "2026-12-30T18:27:18+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 26,
+        "completed_count": 25,
+        "remaining_count": 1,
+        "needs_verification_count": 0,
+        "verified_completion_pct": 96.2
+      },
+      "status_changes": []
     }
   ]
 }

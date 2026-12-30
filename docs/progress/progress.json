@@ -6,19 +6,18 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)"
   },
   "review": {
-    "review_id": "rev-20261227-171500",
-    "reviewed_at": "2026-12-27T17:15:00+05:30",
+    "review_id": "rev-20261230-182718",
+    "reviewed_at": "2026-12-30T18:27:18+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
     "interaction_mode": "asking_window",
     "assumptions": [
-      "No prior docs/progress records existed, so history handling was not asked and defaults to preserve.",
-      "Scope is the roadmap in .claude/docs/ROADMAP.md; no other requirement documents were found."
+      "Scope is the roadmap in .claude/docs/ROADMAP.md."
     ],
     "limitations": [
-      "Only the current checkout (feat/qml-redesign-icons-dropdown-overlay) was inspected. Other local and remote branches were not enumerated.",
-      "User-local asset Claude Starburst Face-20261217-190343.glb was not present on disk; TASK-026 visual QA and telemetry were verified using the 4 Khronos glTF-Sample-Assets plus synthetic shadow_anim_test.glb and large_progressive_test.glb."
+      "Documentation update on master (109f160): nothing was built or run, because the Qt drive (E:) was unavailable. Statuses carry over from earlier reviews; evidence line numbers were not rechecked.",
+      "TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb."
     ]
   },
   "calculation": {
@@ -77,24 +76,24 @@
       "description": "Windows toolchain audit.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
-          "type": "code",
-          "location": "build/bin/PrismView.exe",
-          "detail": "build.ps1 configured and built PrismView with MinGW Qt 6.12.1 in this review."
+          "type": "doc",
+          "location": ".claude/memory/build-and-test.md",
+          "detail": "Recorded in .claude/memory/build-and-test.md: full build.ps1 -RunTests passed on 2026-12-29 with MSVC and Qt 6.12.0 msvc2022_64. Not re-run in this update."
         }
       ],
       "verification": {
         "verified": true,
-        "method": "static_inspection",
-        "detail": "build.ps1 configured and built PrismView with MinGW Qt 6.12.1 in this review.",
+        "method": "recorded_result",
+        "detail": "Recorded in .claude/memory/build-and-test.md: full build.ps1 -RunTests passed on 2026-12-29 with MSVC and Qt 6.12.0 msvc2022_64. Not re-run in this update.",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261227-164500"
+      "last_updated_review_id": "rev-20261230-182718"
     },
     {
       "id": "TASK-002",
@@ -102,7 +101,7 @@
       "description": "Blender architectural & licensing research.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -132,7 +131,7 @@
       "description": "Rust cdylib (pv_core.dll) to C++ C ABI bridge.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -157,7 +156,7 @@
       "description": "C++17 OpenGL 3.3 Core PBR renderer and QML dark studio UI.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -182,7 +181,7 @@
       "description": "GLB, glTF 2.0, OBJ/MTL and STL (binary and ASCII) loading.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -207,7 +206,7 @@
       "description": "Basic glTF node TRS animation discovery and playback.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -232,7 +231,7 @@
       "description": "Read-only model inspector and explicit GPU cleanup on close.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -257,7 +256,7 @@
       "description": "Automated Rust, C++ and Python smoke tests.",
       "status": "completed",
       "category": "Phase 0 - Foundation",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -292,7 +291,7 @@
       "description": "Soft ground shadow plane and 3-point lighting rig.",
       "status": "completed",
       "category": "Phase 1 - Format & Rendering Quality",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -317,7 +316,7 @@
       "description": "Equirectangular .hdr IBL environment lighting.",
       "status": "completed",
       "category": "Phase 1 - Format & Rendering Quality",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -342,7 +341,7 @@
       "description": "Live JSON to Python to C/QML theme pipeline, turntable, wireframe, gizmo and screenshots.",
       "status": "completed",
       "category": "Phase 1 - Format & Rendering Quality",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -367,7 +366,7 @@
       "description": "Autodesk FBX viewing via ufbx.",
       "status": "completed",
       "category": "Phase 1 - Format & Rendering Quality",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -392,7 +391,7 @@
       "description": "Directional shadow mapping with PCF soft shadows.",
       "status": "completed",
       "category": "Phase 1 - Format & Rendering Quality",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -417,7 +416,7 @@
       "description": "Precomputed vertex tangents (MikkTSpace-compatible).",
       "status": "completed",
       "category": "Phase 1 - Format & Rendering Quality",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -442,7 +441,7 @@
       "description": "GPU skeletal skinning with joint palette texture.",
       "status": "completed",
       "category": "Phase 2 - Animation & Inspection Depth",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -477,7 +476,7 @@
       "description": "Morph target (blend shape) playback.",
       "status": "completed",
       "category": "Phase 2 - Animation & Inspection Depth",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -502,7 +501,7 @@
       "description": "Per-mesh/node visibility toggles.",
       "status": "completed",
       "category": "Phase 2 - Animation & Inspection Depth",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -527,7 +526,7 @@
       "description": "Bounding box wireframe toggle and unit system selector.",
       "status": "completed",
       "category": "Phase 2 - Animation & Inspection Depth",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -552,7 +551,7 @@
       "description": "Animation frame stepping and A-B loop range.",
       "status": "completed",
       "category": "Phase 2 - Animation & Inspection Depth",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -582,7 +581,7 @@
       "description": "Persistent settings and recent files (QSettings).",
       "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -607,29 +606,24 @@
       "description": "Portable Windows bundle via package_windows.ps1.",
       "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
-          "type": "build",
-          "location": "scripts/package_windows.ps1",
-          "detail": "Ran powershell -ExecutionPolicy Bypass -File .\\scripts\\package_windows.ps1: packaged 1463 files (120.64 MB) to dist/PrismView."
-        },
-        {
-          "type": "runtime",
-          "location": "dist/PrismView/PrismView.exe",
-          "detail": "Launched dist/PrismView/PrismView.exe --smoke-quit-ms 1200 with PATH=C:\\Windows\\System32;C:\\Windows (no Qt/MinGW on PATH); exited with code 0."
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Recorded in .claude/memory/conventions-and-limits.md: scripts/package_windows.ps1 builds a portable bundle with the MSVC runtime DLLs, verified with a bare Windows PATH. Not re-run in this update."
         }
       ],
       "verification": {
         "verified": true,
-        "method": "runtime_smoke",
-        "detail": "Packaged portable bundle via scripts/package_windows.ps1 (1463 files, 120.64 MB) and confirmed clean startup without Qt/MinGW on PATH (exit 0).",
+        "method": "recorded_result",
+        "detail": "Recorded in .claude/memory/conventions-and-limits.md: scripts/package_windows.ps1 builds a portable bundle with the MSVC runtime DLLs, verified with a bare Windows PATH. Not re-run in this update.",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261227-170500"
+      "last_updated_review_id": "rev-20261230-182718"
     },
     {
       "id": "TASK-022",
@@ -637,7 +631,7 @@
       "description": "Input safety hardening (path traversal, INT_MAX and HDR size guards).",
       "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -667,7 +661,7 @@
       "description": "CI workflow scaffold.",
       "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -692,7 +686,7 @@
       "description": "Configure Git remote and verify CI run.",
       "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -727,7 +721,7 @@
       "description": "Windows installer and code signing.",
       "status": "remaining",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [],
       "verification": {
@@ -746,7 +740,7 @@
       "description": "Large-asset visual QA and progressive texture upload with telemetry.",
       "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
-      "branch": "feat/qml-redesign-icons-dropdown-overlay",
+      "branch": "master",
       "weight": null,
       "evidence": [
         {
@@ -773,17 +767,17 @@
   ],
   "branches": [
     {
-      "name": "feat/qml-redesign-icons-dropdown-overlay",
+      "name": "master",
       "ref_type": "local",
-      "commit_sha": "3088f1b",
-      "is_default": false,
+      "commit_sha": "109f160",
+      "is_default": true,
       "synced_refs": [],
       "statistics": {
         "total_tasks": 26,
-        "completed_count": 18,
+        "completed_count": 25,
         "remaining_count": 1,
-        "needs_verification_count": 7,
-        "verified_completion_pct": 69.2
+        "needs_verification_count": 0,
+        "verified_completion_pct": 96.2
       },
       "tasks": []
     }

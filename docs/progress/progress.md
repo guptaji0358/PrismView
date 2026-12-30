@@ -1,8 +1,8 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md (current checkout only)
-- Review ID: `rev-20261227-171500`
-- Reviewed at: 2026-12-27T17:15:00+05:30
+- Review ID: `rev-20261230-182718`
+- Reviewed at: 2026-12-30T18:27:18+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
@@ -13,7 +13,7 @@
 
 ## Completed
 
-- [x] **TASK-001: Windows toolchain audit** — build.ps1 configured and built PrismView with MinGW Qt 6.12.1 in this review.
+- [x] **TASK-001: Windows toolchain audit** — Recorded in .claude/memory/build-and-test.md: full build.ps1 -RunTests passed on 2026-12-29 with MSVC and Qt 6.12.0 msvc2022_64. Not re-run in this update.
 - [x] **TASK-002: Blender architectural & licensing research** — Confirmed research notes in .claude/docs/ARCHITECTURE.md and .claude/docs/THIRD_PARTY_LICENSES.md: zero GPL code copied.
 - [x] **TASK-003: Rust cdylib (pv_core.dll) to C++ C ABI bridge** — pv_core.h, lib.rs and CoreBridge.cpp present; pv_tests passed.
 - [x] **TASK-004: C++17 OpenGL 3.3 Core PBR renderer and QML dark studio UI** — Renderer.cpp, app/qml/Main.qml; GL 3.3 references in app/main.cpp and Renderer.cpp; build succeeded.
@@ -33,7 +33,7 @@
 - [x] **TASK-018: Bounding box wireframe toggle and unit system selector** — BoundsBox in InspectorDrawer.qml; unit handling in ViewerController.cpp; testPhase3UnitsAnimationMorphAndFbx passed.
 - [x] **TASK-019: Animation frame stepping and A-B loop range** — frame step and A-B controls in AnimationDock.qml and ViewerController.cpp.
 - [x] **TASK-020: Persistent settings and recent files (QSettings)** — QSettings used in ViewerController.cpp.
-- [x] **TASK-021: Portable Windows bundle via package_windows.ps1** — Packaged portable bundle via scripts/package_windows.ps1 (1463 files, 120.64 MB) and confirmed clean startup without Qt/MinGW on PATH (exit 0).
+- [x] **TASK-021: Portable Windows bundle via package_windows.ps1** — Recorded in .claude/memory/conventions-and-limits.md: scripts/package_windows.ps1 builds a portable bundle with the MSVC runtime DLLs, verified with a bare Windows PATH. Not re-run in this update.
 - [x] **TASK-022: Input safety hardening (path traversal, INT_MAX and HDR size guards)** — Confirmed 256 MiB HDR cap and INT_MAX guards in ModelLoader.cpp/FbxLoader.cpp, and verified path traversal blocking in both Rust (cargo test) and C++ (pv_tests.exe testCoreBridge).
 - [x] **TASK-023: CI workflow scaffold** — ci.yml defines build and test steps.
 - [x] **TASK-024: Configure Git remote and verify CI run** — Confirmed origin remote and verified latest GitHub Actions CI runs for ci.yml completed with success.
@@ -54,5 +54,5 @@
 
 ## Limitations
 
-- Only the current checkout (feat/qml-redesign-icons-dropdown-overlay) was inspected. Other local and remote branches were not enumerated.
-- User-local asset Claude Starburst Face-20261217-190343.glb was not present on disk; TASK-026 visual QA and telemetry were verified using the 4 Khronos glTF-Sample-Assets plus synthetic shadow_anim_test.glb and large_progressive_test.glb.
+- Documentation update on master (109f160): nothing was built or run, because the Qt drive (E:) was unavailable. Statuses carry over from earlier reviews; evidence line numbers were not rechecked.
+- TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb.
