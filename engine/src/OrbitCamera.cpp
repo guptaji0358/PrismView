@@ -38,7 +38,7 @@ void OrbitCamera::pan(float deltaX, float deltaY, float viewportHeight) {
 
 void OrbitCamera::zoom(float wheelSteps) {
     const float factor = std::pow(0.87f, wheelSteps);
-    m_distance = std::clamp(m_distance * factor, 0.05f, 1000.0f);
+    m_distance = std::clamp(m_distance * factor, 0.05f, m_maxDistance);
 }
 
 void OrbitCamera::reset() {
@@ -46,8 +46,8 @@ void OrbitCamera::reset() {
     m_distance = 5.0f;
     m_yawDeg = 35.0f;
     m_pitchDeg = 24.0f;
-    m_nearClip = 0.01f;
-    m_farClip = 2000.0f;
+    m_radius = 0.0f;
+    m_maxDistance = 1000.0f;
 }
 
 void OrbitCamera::fitToBounds(const AABB& bounds, float viewportAspect) {
@@ -61,9 +61,11 @@ void OrbitCamera::fitToBounds(const AABB& bounds, float viewportAspect) {
     const float tanY = std::tan(halfFovY);
     const float halfFovX = std::atan(tanY * std::max(viewportAspect, 0.25f));
     const float sinMin = std::sin(std::min(halfFovY, halfFovX));
-    m_distance = std::clamp((r / std::max(sinMin, 0.1f)) * 1.18f, 0.15f, 900.0f);
-    m_nearClip = std::clamp(m_distance * 0.002f, 0.001f, 0.5f);
-    m_farClip = std::max(m_distance * 80.0f, 100.0f);
+    // STL and OBJ files are often in millimetres, so a model can be thousands of units across.
+    // The upper bound only keeps absurd coordinates finite.
+    m_radius = std::min(r, 1.0e9f);
+    m_distance = std::max((m_radius / std::max(sinMin, 0.1f)) * 1.18f, 0.15f);
+    m_maxDistance = std::max(m_distance * 10.0f, 1000.0f);
 }
 
 void OrbitCamera::applyPreset(CameraPreset preset) {
@@ -117,12 +119,15 @@ Mat4 OrbitCamera::viewMatrix() const {
 
 Mat4 OrbitCamera::projectionMatrix(float aspect) const {
     const float safeAspect = std::max(aspect, 0.1f);
+    // The clip planes follow the current distance, so zooming never pushes the model past them.
+    const float nearClip = std::max(m_distance * 0.002f, 0.001f);
+    const float farClip = std::max({m_distance * 80.0f, m_distance + m_radius * 4.0f, 100.0f});
     if (m_ortho) {
         const float halfH = std::max(m_distance * std::tan(degToRad(m_fovDeg) * 0.5f), 0.05f);
         const float halfW = halfH * safeAspect;
-        return Mat4::ortho(-halfW, halfW, -halfH, halfH, -m_farClip, m_farClip);
+        return Mat4::ortho(-halfW, halfW, -halfH, halfH, -farClip, farClip);
     }
-    return Mat4::perspective(degToRad(m_fovDeg), safeAspect, m_nearClip, m_farClip);
+    return Mat4::perspective(degToRad(m_fovDeg), safeAspect, nearClip, farClip);
 }
 
 } // namespace pv

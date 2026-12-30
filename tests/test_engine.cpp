@@ -85,6 +85,38 @@ static void testCameraAndMath() {
     CHECK(std::fabs(orthoProj.m[15] - 1.0f) < 1e-4f, "Ortho projection has m[15] == 1");
 }
 
+// True when every corner of the box is between the near and far planes and inside the frame.
+static bool boxIsInView(const pv::OrbitCamera& cam, const pv::AABB& box) {
+    const pv::Mat4 m = pv::Mat4::multiply(cam.projectionMatrix(16.0f / 9.0f), cam.viewMatrix());
+    for (int i = 0; i < 8; ++i) {
+        const float x = (i & 1) ? box.max.x : box.min.x;
+        const float y = (i & 2) ? box.max.y : box.min.y;
+        const float z = (i & 4) ? box.max.z : box.min.z;
+        const float w = m.m[3] * x + m.m[7] * y + m.m[11] * z + m.m[15];
+        for (int row = 0; row < 3; ++row) {
+            const float c = m.m[row] * x + m.m[row + 4] * y + m.m[row + 8] * z + m.m[row + 12];
+            if (w <= 0.0f || std::fabs(c) > w) return false;
+        }
+    }
+    return true;
+}
+
+static void testCameraFramesAnyModelSize() {
+    std::cout << "Running testCameraFramesAnyModelSize...\n";
+    for (const float half : {0.01f, 1.0f, 500.0f, 2000.0f, 100000.0f}) {
+        pv::AABB box;
+        box.expand(pv::Vec3{-half, -half, -half});
+        box.expand(pv::Vec3{half, half, half});
+        pv::OrbitCamera cam;
+        cam.fitToBounds(box, 16.0f / 9.0f);
+        CHECK(boxIsInView(cam, box), "fitted box is fully visible, half size " + std::to_string(half));
+        const float fitted = cam.distance();
+        cam.zoom(-10.0f);
+        CHECK(cam.distance() > fitted && boxIsInView(cam, box),
+              "zooming out keeps the box visible, half size " + std::to_string(half));
+    }
+}
+
 static void testProceduralCubeAndCleanup() {
     std::cout << "Running testProceduralCubeAndCleanup...\n";
     for (int i = 0; i < 10; ++i) {
@@ -1133,6 +1165,7 @@ static void testLoaderCraftedFiles() {
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
+    testCameraFramesAnyModelSize();
     testProceduralCubeAndCleanup();
     testObjAndMissingTexture();
     testObjMtlOptionsAndMixedNormals();

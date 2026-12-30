@@ -47,8 +47,8 @@ private:
     float m_yawDeg = 35.0f;
     float m_pitchDeg = 24.0f;
     float m_fovDeg = 45.0f;
-    float m_nearClip = 0.01f;
-    float m_farClip = 2000.0f;
+    float m_radius = 0.0f;         // radius of the fitted model, 0 when none
+    float m_maxDistance = 1000.0f; // zoom-out limit, grows with the fitted model
     bool m_ortho = false;
 };
 
