@@ -68,7 +68,8 @@ QString ConverterController::validate(const QString& in, const QString& out) con
     if (out.isEmpty()) {
         return QStringLiteral("Choose where to save the converted file.");
     }
-    if (QFileInfo(in).absoluteFilePath() == QFileInfo(out).absoluteFilePath()) {
+    // Windows paths ignore case, so "Model.obj" and "model.obj" are one file.
+    if (QFileInfo(in).absoluteFilePath().compare(QFileInfo(out).absoluteFilePath(), Qt::CaseInsensitive) == 0) {
         return QStringLiteral("Input and output must be different files.");
     }
     return QString();

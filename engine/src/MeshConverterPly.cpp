@@ -139,6 +139,7 @@ bool readPly(const std::string& path, FlatMesh& out, std::string& err) {
     for (const PlyElement& el : elements) {
         const bool isVertex = el.name == "vertex";
         const bool isFace = el.name == "face";
+        if (el.props.empty()) continue; // no data per row: a huge count would only spin
         for (size_t r = 0; r < el.count; ++r) {
             Vec3 pos{0.0f, 0.0f, 0.0f}, nrm{0.0f, 0.0f, 0.0f};
             Vec2 uv{0.0f, 0.0f};

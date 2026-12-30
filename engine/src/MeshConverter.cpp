@@ -154,18 +154,33 @@ static bool exportBlendToGlb(const std::string& blendPath, const std::string& bl
     return true;
 }
 
+static ConvertResult convertUnguarded(const std::string& inputPath, const std::string& outputPath,
+                                      const MeshConverter::ProgressFn& progress);
+
 ConvertResult MeshConverter::convert(const std::string& inputPath, const std::string& outputPath,
                                      const ProgressFn& progress) {
+    // Runs on the converter's worker thread: an escaped exception would end the process.
+    try {
+        return convertUnguarded(inputPath, outputPath, progress);
+    } catch (const std::exception& e) {
+        ConvertResult failed;
+        failed.error = "Could not convert " + inputPath + ": " + e.what();
+        return failed;
+    }
+}
+
+static ConvertResult convertUnguarded(const std::string& inputPath, const std::string& outputPath,
+                                      const MeshConverter::ProgressFn& progress) {
     ConvertResult result;
     auto report = [&](int step, const std::string& label) {
-        if (progress) progress(step, kProgressSteps, label);
+        if (progress) progress(step, MeshConverter::kProgressSteps, label);
     };
-    if (!isReadableExtension(inputPath)) {
-        result.error = "Unsupported input format: " + inputPath + ". " + supportedFormatsText();
+    if (!MeshConverter::isReadableExtension(inputPath)) {
+        result.error = "Unsupported input format: " + inputPath + ". " + MeshConverter::supportedFormatsText();
         return result;
     }
-    if (!isWritableExtension(outputPath)) {
-        result.error = "Unsupported output format: " + outputPath + ". " + supportedFormatsText();
+    if (!MeshConverter::isWritableExtension(outputPath)) {
+        result.error = "Unsupported output format: " + outputPath + ". " + MeshConverter::supportedFormatsText();
         return result;
     }
 
@@ -184,8 +199,8 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
         std::string loadPath = inputPath;
         QString tempDir;
         if (inExt == ".blend") {
-            // Optional path: needs an installed Blender. The caller checks findBlender() first.
-            const std::string blender = findBlender();
+            // Optional path: needs an installed Blender. The caller checks MeshConverter::findBlender() first.
+            const std::string blender = MeshConverter::findBlender();
             if (blender.empty()) {
                 result.error = "Blender not found. Install Blender or choose blender.exe to convert .blend files.";
                 result.blenderMissing = true;
@@ -226,6 +241,14 @@ ConvertResult MeshConverter::convert(const std::string& inputPath, const std::st
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0) {
         result.error = "Input has no triangles: " + inputPath;
         return result;
+    }
+
+    // The writers index positions directly, so a bad face index in the input must stop here.
+    for (const uint32_t index : mesh.indices) {
+        if (index >= mesh.positions.size()) {
+            result.error = "Input has a face that refers to a missing vertex: " + inputPath;
+            return result;
+        }
     }
 
     report(3, "Writing " + outExt.substr(1) + " file");

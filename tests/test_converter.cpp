@@ -152,6 +152,18 @@ static void testBlendWithoutBlenderSetsBlenderMissing() {
     CHECK(!fs::exists(fs::u8path(out)), "failed .blend conversion must not write output");
 }
 
+static void testPlyFaceIndexOutOfRangeIsRejected() {
+    const std::string in = tmp("bad_index.ply");
+    std::ofstream(fs::u8path(in)) << "ply\nformat ascii 1.0\nelement vertex 3\n"
+        "property float x\nproperty float y\nproperty float z\nelement face 1\n"
+        "property list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 900000000\n";
+    const std::string out = tmp("bad_index.stl");
+    fs::remove(fs::u8path(out));
+    const pv::ConvertResult r = pv::MeshConverter::convert(in, out);
+    CHECK(!r.ok, "PLY with an out-of-range face index must fail");
+    CHECK(!fs::exists(fs::u8path(out)), "no output for a PLY with a bad index");
+}
+
 int main() {
     testBlendExtension();
     testBlendWithoutBlenderSetsBlenderMissing();
@@ -163,6 +175,7 @@ int main() {
     testPlyBinaryRoundTrip();
     testPlyAscii();
     testGlbHeader();
+    testPlyFaceIndexOutOfRangeIsRejected();
     if (g_failures == 0) {
         std::cout << "All converter tests passed.\n";
         return 0;
