@@ -33,7 +33,8 @@
 
 - glTF: files are read through a UTF-8 callback (not cgltf's `fopen`), URIs are percent-decoded, external buffers and textures must stay inside the model folder, and `cgltf_validate` runs before any accessor is read.
 - `ModelLoader::loadFromFile` and `MeshConverter::convert` catch exceptions: both run on worker threads. The converter rejects face indices past the last vertex.
-- **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no timeout or cancel; the portable bundle ships no third-party licence notices; the repository has no `LICENSE`.
+- Converter meshes use glTF UVs (v = 0 at the top); OBJ and PLY readers and writers flip v. A Blender export times out after 10 minutes and is cancelled when the app quits.
+- **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no cancel button; the converter writes OBJ/STL/PLY/GLB straight to the target (a failed write leaves a partial file); the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
 
 ## Git & Documentation Notes
 
