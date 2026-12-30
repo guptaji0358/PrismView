@@ -108,20 +108,6 @@ bool decodeImageFromFile(const std::string& pathStr, bool srgb, TextureData& out
     return true;
 }
 
-void computeFlatNormalsIfMissing(MeshData& mesh) {
-    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        Vertex& v0 = mesh.vertices[mesh.indices[i]];
-        Vertex& v1 = mesh.vertices[mesh.indices[i + 1]];
-        Vertex& v2 = mesh.vertices[mesh.indices[i + 2]];
-        const Vec3 e1 = v1.position - v0.position;
-        const Vec3 e2 = v2.position - v0.position;
-        const Vec3 n = Vec3::cross(e1, e2).normalized();
-        v0.normal = n;
-        v1.normal = n;
-        v2.normal = n;
-    }
-}
-
 void computeSmoothNormals(MeshData& mesh) {
     for (auto& v : mesh.vertices) {
         v.normal = {0.0f, 0.0f, 0.0f};
@@ -330,6 +316,35 @@ int findOrLoadTexture(
     return idx;
 }
 
+// A texture line is "map_Kd [-option values...] file name"; the options are not part of the name.
+std::string mtlTextureName(const std::string& args) {
+    const auto isNumber = [](const std::string& s) {
+        char* end = nullptr;
+        std::strtof(s.c_str(), &end);
+        return !s.empty() && *end == '\0';
+    };
+    std::string rest = trim(args);
+    while (!rest.empty() && rest[0] == '-') {
+        std::istringstream iss(rest);
+        std::string option, value;
+        iss >> option;
+        const bool vector = option == "-o" || option == "-s" || option == "-t";
+        int values = vector ? 3 : (option == "-mm" ? 2 : 0);
+        for (const char* one : {"-blendu", "-blendv", "-boost", "-bm", "-clamp", "-cc", "-imfchan", "-texres", "-type"}) {
+            if (option == one) values = 1;
+        }
+        if (values == 0) break; // not an option: a file name that starts with '-'
+        std::streampos end = iss.tellg();
+        for (int i = 0; i < values && (iss >> value); ++i) {
+            if (vector && !isNumber(value)) break; // -o, -s and -t take one to three numbers
+            end = iss.tellg();
+        }
+        if (end < 0) return {};
+        rest = trim(rest.substr(static_cast<size_t>(end)));
+    }
+    return rest;
+}
+
 void parseMtlFile(
     const std::string& mtlPath,
     const std::string& baseDir,
@@ -385,18 +400,18 @@ void parseMtlFile(
                 if (iss >> ns) {
                     m.roughnessFactor = std::clamp(std::sqrt(2.0f / (std::max(ns, 1.0f) + 2.0f)), 0.08f, 1.0f);
                 }
-            } else if (cmd == "map_Kd") {
+            } else if (toLowerAscii(cmd) == "map_kd") {
                 std::string texFile;
                 std::getline(iss, texFile);
-                texFile = trim(texFile);
+                texFile = mtlTextureName(texFile);
                 if (!texFile.empty()) {
                     const std::string resolved = CoreBridge::resolveRelativePath(baseDir, texFile);
                     m.baseColorTexture = findOrLoadTexture(resolved, true, model, texCache);
                 }
-            } else if (cmd == "map_Bump" || cmd == "bump" || cmd == "norm") {
+            } else if (toLowerAscii(cmd) == "map_bump" || cmd == "bump" || cmd == "norm") {
                 std::string texFile;
                 std::getline(iss, texFile);
-                texFile = trim(texFile);
+                texFile = mtlTextureName(texFile);
                 if (!texFile.empty()) {
                     const std::string resolved = CoreBridge::resolveRelativePath(baseDir, texFile);
                     m.normalTexture = findOrLoadTexture(resolved, false, model, texCache);
@@ -421,7 +436,6 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
     std::unordered_map<std::string, int> texCache;
     using PartMat = std::pair<int, int>; // part node index, material index
     std::map<PartMat, MeshData> meshByPart;
-    std::map<PartMat, bool> hasNormalsByPart;
     std::unordered_map<std::string, int> partByName;
     int activePart = -1; // resolved at the first face after an o/g line
 
@@ -500,6 +514,7 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
             for (size_t i = 1; i + 1 < face.size(); ++i) {
                 const ObjIndex tri[3] = {face[0], face[i], face[i + 1]};
                 const uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
+                bool hasNormal[3] = {false, false, false};
                 for (int k = 0; k < 3; ++k) {
                     Vertex v;
                     const int pi = resolveObjIndex(tri[k].v, positions.size());
@@ -513,13 +528,21 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
                     const int ni = resolveObjIndex(tri[k].vn, normals.size());
                     if (ni >= 0 && static_cast<size_t>(ni) < normals.size()) {
                         v.normal = normals[ni];
-                        hasNormalsByPart[key] = true;
+                        hasNormal[k] = true;
                     }
                     mesh.vertices.push_back(v);
                 }
                 mesh.indices.push_back(base);
                 mesh.indices.push_back(base + 1);
                 mesh.indices.push_back(base + 2);
+
+                // Corners without a "vn" take the normal of their own triangle.
+                const Vec3 p0 = mesh.vertices[base].position;
+                const Vec3 faceN = Vec3::cross(mesh.vertices[base + 1].position - p0,
+                                               mesh.vertices[base + 2].position - p0).normalized();
+                for (int k = 0; k < 3; ++k) {
+                    if (!hasNormal[k]) mesh.vertices[base + k].normal = faceN;
+                }
             }
         }
     }
@@ -537,9 +560,6 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
     for (auto& [key, mesh] : meshByPart) {
         if (mesh.vertices.empty()) continue;
         if (mesh.materialIndex < 0) mesh.materialIndex = 0;
-        if (!hasNormalsByPart[key]) {
-            computeFlatNormalsIfMissing(mesh);
-        }
         computeMeshTangents(mesh);
         model.meshes.push_back(std::move(mesh));
     }

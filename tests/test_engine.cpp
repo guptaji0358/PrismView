@@ -125,6 +125,40 @@ static void testObjAndMissingTexture() {
     fs::remove(mtlPath);
 }
 
+static void testObjMtlOptionsAndMixedNormals() {
+    std::cout << "Running testObjMtlOptionsAndMixedNormals...\n";
+    // A 1x1 binary PPM: the smallest image stb_image decodes.
+    const fs::path tex = makeTempFile("opt tex.ppm", std::string("P6\n1 1\n255\n") + "\x80\x80\xff");
+    const fs::path mtlPath = makeTempFile("opt.mtl",
+        "newmtl Opt\n"
+        "map_Kd -s 1 1 1 -o 0 0 -clamp on pv_cpp_test_opt tex.ppm\n"
+        "map_bump -bm 0.500000 pv_cpp_test_opt tex.ppm\n");
+    const fs::path objPath = makeTempFile("opt.obj",
+        "mtllib pv_cpp_test_opt.mtl\n"
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\n"
+        "vn 0 0 1\n"
+        "usemtl Opt\n"
+        "f 1//1 2//1 3//1\n"
+        "f 1 2 4\n"); // no normals, faces -Y
+
+    const pv::LoadResult res = pv::ModelLoader::loadFromFile(objPath.u8string());
+    CHECK(res.ok && res.model != nullptr, "OBJ with MTL map options loads");
+    if (res.model && !res.model->materials.empty() && !res.model->meshes.empty()) {
+        const auto& m = res.model->materials[0];
+        CHECK(m.baseColorTexture >= 0, "map_Kd options are not part of the file name");
+        CHECK(m.normalTexture >= 0, "map_bump with -bm loads");
+        CHECK(res.model->warnings.empty(), "no missing-texture warnings");
+        const auto& v = res.model->meshes[0].vertices;
+        CHECK(v.size() == 6 && v[0].normal.z > 0.9f, "given normals are kept");
+        CHECK(v.size() == 6 && std::fabs(v[3].normal.y) > 0.9f && std::fabs(v[3].normal.z) < 0.1f
+                  && v[3].normal.y < 0.0f,
+              "a face without normals gets its own face normal");
+    }
+    fs::remove(objPath);
+    fs::remove(mtlPath);
+    fs::remove(tex);
+}
+
 static void testObjAndStlParts() {
     std::cout << "Running testObjAndStlParts...\n";
     // Two named objects sharing one material; the first is resumed after the second.
@@ -1101,6 +1135,7 @@ int main(int argc, char* argv[]) {
     testCameraAndMath();
     testProceduralCubeAndCleanup();
     testObjAndMissingTexture();
+    testObjMtlOptionsAndMixedNormals();
     testObjAndStlParts();
     testStlAsciiAndInvalidFiles();
     testGlbAndAnimationIfProvided(argc, argv);
