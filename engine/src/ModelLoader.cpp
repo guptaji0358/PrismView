@@ -13,10 +13,12 @@
 #include <cmath>
 #include <climits>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <new>
 #include <sstream>
 #include <unordered_map>
 
@@ -549,6 +551,13 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
 // ============================================================================
 // glTF 2.0 / GLB Loader (via cgltf + stb_image)
 // ============================================================================
+// glTF URIs are percent-encoded.
+std::string decodeUri(const char* uri) {
+    std::string out(uri);
+    out.resize(cgltf_decode_uri(out.data()));
+    return out;
+}
+
 int loadGltfTexture(
     const cgltf_texture* tex,
     bool srgb,
@@ -597,7 +606,7 @@ int loadGltfTexture(
                 if (!ok) model.warnings.push_back("Failed to decode base64 embedded texture: " + name);
             }
         } else {
-            const std::string resolved = CoreBridge::resolveRelativePath(baseDir, img->uri);
+            const std::string resolved = CoreBridge::resolveRelativePath(baseDir, decodeUri(img->uri));
             if (resolved.empty()) {
                 model.warnings.push_back("Rejected unsafe or invalid external texture path: " + std::string(img->uri));
             } else {
@@ -619,18 +628,57 @@ int loadGltfTexture(
     return idx;
 }
 
+// cgltf opens files with fopen, which reads paths in the ANSI code page. Ours are UTF-8.
+cgltf_result readFileUtf8(const cgltf_memory_options*, const cgltf_file_options*, const char* path,
+                          cgltf_size* size, void** data) {
+    std::ifstream file(fs::u8path(path), std::ios::binary | std::ios::ate);
+    if (!file) return cgltf_result_file_not_found;
+    const std::streamoff length = file.tellg();
+    // For external buffers *size carries the declared byteLength.
+    const cgltf_size wanted = (size && *size) ? *size : static_cast<cgltf_size>(length);
+    if (length < 0 || wanted > static_cast<cgltf_size>(length)) return cgltf_result_data_too_short;
+    void* bytes = std::malloc(wanted ? wanted : 1);
+    if (!bytes) return cgltf_result_out_of_memory;
+    file.seekg(0, std::ios::beg);
+    if (!file.read(static_cast<char*>(bytes), static_cast<std::streamsize>(wanted))) {
+        std::free(bytes);
+        return cgltf_result_io_error;
+    }
+    if (size) *size = wanted;
+    *data = bytes;
+    return cgltf_result_success;
+}
+
 LoadResult loadGltf(const std::string& path, SceneModel& model) {
     cgltf_options options{};
+    options.file.read = readFileUtf8;
     cgltf_data* data = nullptr;
     cgltf_result res = cgltf_parse_file(&options, path.c_str(), &data);
     if (res != cgltf_result_success || !data) {
         return {false, nullptr, "cgltf failed to parse glTF/GLB file."};
     }
 
+    // External buffers obey the same rule as textures: they stay inside the model folder.
+    for (cgltf_size i = 0; i < data->buffers_count; ++i) {
+        const char* uri = data->buffers[i].uri;
+        if (uri && std::strncmp(uri, "data:", 5) != 0 &&
+            CoreBridge::resolveRelativePath(parentDirUtf8(path), decodeUri(uri)).empty()) {
+            const std::string rejected = uri;
+            cgltf_free(data);
+            return {false, nullptr, "Rejected unsafe external buffer path: " + rejected};
+        }
+    }
+
     res = cgltf_load_buffers(&options, data, path.c_str());
     if (res != cgltf_result_success) {
         cgltf_free(data);
         return {false, nullptr, "Failed to load glTF external or embedded buffers."};
+    }
+
+    // Accessor sizes and index ranges come from the file: check them before reading through them.
+    if (cgltf_validate(data) != cgltf_result_success) {
+        cgltf_free(data);
+        return {false, nullptr, "glTF/GLB data is inconsistent or corrupt."};
     }
 
     const std::string baseDir = parentDirUtf8(path);
@@ -995,7 +1043,19 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
 
 } // namespace
 
+// A hostile or oversized file can make any loader throw (std::bad_alloc, std::length_error). The callers
+// run on worker threads, where an escaped exception ends the process.
 LoadResult ModelLoader::loadFromFile(const std::string& utf8Path) {
+    try {
+        return loadUnguarded(utf8Path);
+    } catch (const std::bad_alloc&) {
+        return {false, nullptr, "Not enough memory to load this model."};
+    } catch (const std::exception& e) {
+        return {false, nullptr, std::string("Failed to load model: ") + e.what()};
+    }
+}
+
+LoadResult ModelLoader::loadUnguarded(const std::string& utf8Path) {
     const FileProbeResult probe = CoreBridge::probeFile(utf8Path);
     if (probe.status != PV_STATUS_OK || !probe.isSupported) {
         return {false, nullptr, probe.message.empty() ? "Unable to load file." : probe.message};

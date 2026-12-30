@@ -35,6 +35,9 @@ public:
 
     // Creates a lightweight procedural reference cube (used in unit tests or fallback demo).
     static std::unique_ptr<SceneModel> createProceduralTestCube();
+
+private:
+    static LoadResult loadUnguarded(const std::string& utf8Path);
 };
 
 } // namespace pv

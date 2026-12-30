@@ -979,6 +979,59 @@ static void testTriangleOrder() {
     CHECK(outOfRange == before, "reorder leaves invalid index data alone");
 }
 
+// A one-triangle glTF next to its own .bin; `indexAccessor` and `posCount` let a test break it.
+static std::string writeTriangleGltf(const fs::path& dir, uint16_t lastIndex, const std::string& posCount,
+                                     bool posHasView, const std::string& binUri, const std::string& extra) {
+    fs::create_directories(dir);
+    const float pos[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const uint16_t idx[4] = {0, 1, lastIndex, 0};
+    std::ofstream bin(dir / "tri.bin", std::ios::binary);
+    bin.write(reinterpret_cast<const char*>(pos), sizeof(pos));
+    bin.write(reinterpret_cast<const char*>(idx), sizeof(idx));
+    bin.close();
+    const fs::path gltf = dir / "tri.gltf";
+    std::ofstream(gltf) << "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"" << binUri
+        << "\",\"byteLength\":44}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},"
+        << "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],\"accessors\":[{"
+        << (posHasView ? "\"bufferView\":0," : "") << "\"componentType\":5126,\"type\":\"VEC3\",\"count\":" << posCount
+        << "},{\"bufferView\":1,\"componentType\":5123,\"type\":\"SCALAR\",\"count\":3}],"
+        << "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1" << (extra.empty() ? "" : ",\"material\":0")
+        << "}]}],\"nodes\":[{\"mesh\":0}]" << extra << "}";
+    return gltf.u8string();
+}
+
+static void testGltfHostileAndUnusualFiles() {
+    std::cout << "Running testGltfHostileAndUnusualFiles...\n";
+    const fs::path root = fs::temp_directory_path() / "pv_cpp_test_hostile";
+    fs::remove_all(root);
+    const auto load = [](const std::string& path) { return pv::ModelLoader::loadFromFile(path); };
+
+    CHECK(load(writeTriangleGltf(root / "ok", 2, "3", true, "tri.bin", "")).ok, "baseline triangle loads");
+
+    // Non-ASCII folder names must work (paths are UTF-8 throughout).
+    CHECK(load(writeTriangleGltf(root / fs::u8path(u8"\u092E\u0949\u0921\u0932"), 2, "3", true, "tri.bin", "")).ok,
+          "glTF in a non-ASCII folder loads");
+
+    // Percent-encoded URIs are how glTF spells spaces.
+    const std::string textured = writeTriangleGltf(root / "space", 2, "3", true, "tri.bin",
+        ",\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}],"
+        "\"textures\":[{\"source\":0}],\"images\":[{\"uri\":\"my%20tex.ppm\"}]");
+    std::ofstream(root / "space" / "my tex.ppm", std::ios::binary) << "P6\n1 1\n255\nabc";
+    const auto spaced = load(textured);
+    CHECK(spaced.ok && spaced.model && spaced.model->textures.size() == 1, "percent-encoded texture URI loads");
+
+    writeTriangleGltf(root / "outside", 2, "3", true, "tri.bin", "");
+    CHECK(!load(writeTriangleGltf(root / "escape", 2, "3", true, "../outside/tri.bin", "")).ok,
+          "buffer URI may not leave the model folder");
+    CHECK(!load(writeTriangleGltf(root / "overrun", 2, "1000000", true, "tri.bin", "")).ok,
+          "accessor longer than its buffer view is rejected");
+    CHECK(!load(writeTriangleGltf(root / "index", 60000, "3", true, "tri.bin", "")).ok,
+          "index past the last vertex is rejected");
+    CHECK(!load(writeTriangleGltf(root / "huge", 2, "4000000000", false, "tri.bin", "")).ok,
+          "an impossible vertex count fails cleanly instead of throwing");
+    fs::remove_all(root);
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -998,6 +1051,7 @@ int main(int argc, char* argv[]) {
     testPhase3UnitsAnimationMorphAndFbx();
     testTangentsShadowAndTelemetry();
     testTriangleOrder();
+    testGltfHostileAndUnusualFiles();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";
