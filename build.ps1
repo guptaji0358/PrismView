@@ -53,6 +53,9 @@ if ($RunTests) {
     & (Join-Path $Root "build\bin\pv_tests.exe")
     if ($LASTEXITCODE -ne 0) { throw "C++ tests failed" }
 
+    & (Join-Path $Root "build\bin\pv_converter_tests.exe")
+    if ($LASTEXITCODE -ne 0) { throw "Converter tests failed" }
+
     python -m pytest (Join-Path $Root "tests\python") -v
     if ($LASTEXITCODE -ne 0) { throw "Python smoke tests failed" }
 }

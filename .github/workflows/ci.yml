@@ -14,20 +14,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Rust (GNU toolchain)
+      - name: Setup Rust (MSVC toolchain)
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: stable-x86_64-pc-windows-gnu
+          toolchain: stable-x86_64-pc-windows-msvc
 
       - name: Build and test Rust core (pv_core)
         working-directory: core
         shell: pwsh
-        env:
-          RUSTFLAGS: -C link-self-contained=yes
         run: |
-          cargo build --release --target x86_64-pc-windows-gnu
+          cargo build --release --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --target x86_64-pc-windows-gnu -- --nocapture
+          cargo test --target x86_64-pc-windows-msvc -- --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Setup Python
@@ -35,14 +33,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install Qt 6 (MinGW)
+      - name: Install Qt 6 (MSVC)
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.2'
           host: 'windows'
           target: 'desktop'
-          arch: 'win64_mingw'
-          tools: 'tools_mingw1310,qt.tools.win64_mingw1310 tools_ninja,qt.tools.ninja'
+          arch: 'win64_msvc2022_64'
+          tools: 'tools_ninja,qt.tools.ninja'
           install-deps: 'false'
 
       - name: Install pytest
@@ -54,13 +52,13 @@ jobs:
       - name: Configure and build CMake project
         shell: pwsh
         run: |
-          $CoreDir = "${{ github.workspace }}/core/target/x86_64-pc-windows-gnu/release"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
-            -DCMAKE_C_COMPILER=gcc `
-            -DCMAKE_CXX_COMPILER=g++ `
-            "-DPV_CORE_LIB_DIR=$CoreDir"
+            -DCMAKE_C_COMPILER=cl `
+            -DCMAKE_CXX_COMPILER=cl
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -71,6 +69,8 @@ jobs:
           QT_OPENGL: software
         run: |
           ./build/bin/pv_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./build/bin/pv_converter_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pytest tests/python -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
