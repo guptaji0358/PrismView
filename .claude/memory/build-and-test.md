@@ -5,7 +5,7 @@
 | Tool | Verified Path / Version |
 |---|---|
 | Rust / Cargo | rustup `stable-x86_64-pc-windows-msvc` |
-| Qt 6 | `E:\sdktest\Qt6\6.12.0\msvc2022_64` (removable drive; override with `PV_QT_DIR`) |
+| Qt 6 | `E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64` (removable drive; override with `PV_QT_DIR`) |
 | C/C++ Compiler | MSVC `cl.exe` from Visual Studio 2026 (toolset 14.52) |
 | CMake | Visual Studio bundled CMake |
 | Ninja | Visual Studio bundled Ninja |
@@ -39,11 +39,11 @@
 - `build\bin\pv_core.dll` — copied post-build from `core\target\x86_64-pc-windows-msvc\release\`.
 - `build\bin\pv_tests.exe` — C++ test binary.
 
-If launching `PrismView.exe` directly without `run.bat`, prepend `E:\sdktest\Qt6\6.12.0\msvc2022_64\bin` to `PATH`.
+If launching `PrismView.exe` directly without `run.bat`, prepend `E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64\bin` to `PATH`.
 
 ## Verified Test Baseline (v0.1.0)
 
-Last verified full run (`build.ps1 -RunTests`, 2026-12-29, MSVC + Qt 6.12.0; `pv_converter_tests.exe` run separately and passed):
+Last verified full run (`build.ps1 -RunTests`, 2026-12-30, MSVC + Qt 6.12.1; `pv_converter_tests.exe` run separately and passed):
 - **Rust (`cargo test` in `core/`):** 10 passed, 0 failed (format probing, GLB/STL headers, FBX status, generation tokens, recent files ring, relative-path guard).
 - **C++ (`pv_tests.exe`):** `ALL C++ TESTS PASSED.` (bridge, camera/ortho, repeated cube cleanup, OBJ/MTL quad triangulation + missing texture warning, ASCII STL, invalid/empty/missing/FBX files, animated GLB matrix eval, out-of-order glTF parent/child world matrices and cycle guard).
 - **Python (`pytest tests/python -v`):** 3 passed (artifacts, `pv_tests.exe` with generated `animated_cube.glb`, `PrismView.exe --smoke-quit-ms 1200 animated_cube.glb` exit 0).
