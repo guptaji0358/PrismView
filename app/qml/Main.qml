@@ -544,8 +544,9 @@ Window {
                 RecentPanel {
                     anchors.top: parent.top
                     anchors.left: parent.left
-                    anchors.topMargin: 34
-                    anchors.leftMargin: Theme.edgeMargin + 120
+                    anchors.topMargin: 6
+                    anchors.leftMargin: Theme.edgeMargin
+                    maxHeight: Math.min(440, parent.height - 24)
                     visible: window.sheet === "recent"
                     files: viewer.recentFiles
                     onFileChosen: (path) => { window.sheet = ""; viewer.openModel(path) }
