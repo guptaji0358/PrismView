@@ -31,7 +31,7 @@ Item {
         "persp":      { d: ["M4 19 8.5 6h7L20 19z"], fill: false },
         "ortho":      { d: ["M5 6.5h14v11H5z", "M5 6.5 9 12.5 M19 6.5 15 12.5"], fill: false },
         "camera":     { d: ["M3.5 8h3.8L9 5.5h6L16.7 8h3.8v11H3.5z", "M12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"], fill: false },
-        "fit":        { d: ["M4 9V4.5h5", "M20 9V4.5h-5", "M4 15v4.5h5", "M20 15v4.5h-5"], fill: false },
+        "fit":        { d: ["M4 8V4.5h3.5 M20 8V4.5h-3.5", "M4 16v3.5h3.5 M20 16v3.5h-3.5", "M8.5 8.5h7v7h-7z"], fill: false },
         "reset":      { d: ["M3.5 12a8.5 8.5 0 1 0 2.5-6", "M3.5 3.5V8.5H8.5"], fill: false },
         "grid":       { d: ["M4 4h16v16H4z", "M4 9.33h16", "M4 14.67h16", "M9.33 4v16", "M14.67 4v16"], fill: false },
         "axes":       { d: ["M5 19 19 5", "M11 5h8v8"], fill: false },
@@ -100,6 +100,8 @@ Item {
         "fullscreen": { d: ["M4 9V4h5", "M15 4h5v5", "M20 15v5h-5", "M9 20H4v-5"], fill: false },
         "exit_fullscreen": { d: ["M9 4v5H4", "M20 9h-5V4", "M15 20v-5h5", "M4 15h5v5"], fill: false },
         "help":       { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.4", "M12 17.3h.01"], fill: false },
+        "settings":   { d: ["M4 7h9 M17 7h3", "M4 17h3 M11 17h9", "M15 5v4", "M9 15v4"], fill: false },
+        "convert":    { d: ["M4 8h15", "M15 4l4 4-4 4", "M20 16H5", "M9 12l-4 4 4 4"], fill: false },
         "none":       { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M5.6 5.6l12.8 12.8"], fill: false }
     })
 
