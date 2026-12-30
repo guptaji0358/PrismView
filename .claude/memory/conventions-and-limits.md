@@ -36,6 +36,11 @@
 - Converter meshes use glTF UVs (v = 0 at the top); OBJ and PLY readers and writers flip v. A Blender export times out after 10 minutes and is cancelled when the app quits.
 - glTF sizes are checked without overflow (`gltfSizesAreSane`) before `cgltf_validate`, which wraps on huge counts. Sparse accessors are expanded by `AccessorReader` (cgltf's element readers skip them); sparse triangle indices and required Draco/meshopt compression are reported as unsupported.
 - Non-finite positions are left out of bounds; the converter rejects them, and writes through `<output>.part` then renames.
+- OBJ/MTL: options before a texture file name (`-bm`, `-s`, `-o`, ...) are skipped and `map_kd`/`map_bump` match in any case; a face corner without `vn` gets that triangle's normal.
+- `--screenshot` exits with code 1 when the model load or the PNG write fails.
+- The camera has no fixed distance cap: fit, zoom limit and clip planes scale with the model (millimetre-sized STL/OBJ).
+- QML passes file and folder URLs to C++ unchanged; `stripFileUrl` is for display only.
+- **Open:** the converter overwrites an existing output file (default: next to the input) without asking.
 - **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no cancel button; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
 
 ## Git & Documentation Notes

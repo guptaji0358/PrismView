@@ -46,7 +46,7 @@ If launching `PrismView.exe` directly without `run.bat`, prepend `E:\Tools\Frame
 Last verified full run (`build.ps1 -RunTests`, which includes `pv_converter_tests.exe`, 2026-12-30, MSVC + Qt 6.12.1):
 - **Rust (`cargo test` in `core/`):** 11 passed, 0 failed (network-share paths, format probing, GLB/STL headers, FBX status, generation tokens, recent files ring, relative-path guard).
 - **C++ (`pv_tests.exe`):** `ALL C++ TESTS PASSED.` (bridge, camera/ortho, repeated cube cleanup, OBJ/MTL quad triangulation + missing texture warning, ASCII STL, invalid/empty/missing/FBX files, animated GLB matrix eval, out-of-order glTF parent/child world matrices and cycle guard).
-- **Python (`pytest tests/python -v`):** 3 passed (artifacts, `pv_tests.exe` with generated `animated_cube.glb`, `PrismView.exe --smoke-quit-ms 1200 animated_cube.glb` exit 0).
+- **Python (`pytest tests/python -v`):** 4 passed (artifacts, `pv_tests.exe` with generated `animated_cube.glb`, `PrismView.exe --smoke-quit-ms 1200 animated_cube.glb` exit 0, `--screenshot` of an unloadable model exits 1).
 
 ## Build Quirks to Remember
 
