@@ -42,7 +42,7 @@ Window {
     // Parent folder chosen with CHANGE in ALL mode; empty means next to the input.
     property string allFormatsDir: ""
     readonly property string allFormatsFolder: inputUrl === "" ? ""
-        : (allFormatsDir !== "" ? allFormatsDir : stripFileUrl(inputUrl).replace(/[\/\\][^\/\\]*$/, ""))
+        : (allFormatsDir !== "" ? stripFileUrl(allFormatsDir) : stripFileUrl(inputUrl).replace(/[\/\\][^\/\\]*$/, ""))
             + "/" + fileName(inputUrl).replace(/\.[^.\/\\]*$/, "") + "-models"
 
     function extOf(path) {
@@ -50,8 +50,9 @@ Window {
         return m ? m[1].toLowerCase() : ""
     }
 
+    // Text for display only. A URL keeps "#" and "%" encoded; a plain path is left as it is.
     function stripFileUrl(u) {
-        return u.replace(/^file:\/\/\//, "")
+        return u.startsWith("file:") ? decodeURIComponent(u.replace(/^file:\/\/\//, "")) : u
     }
 
     function fileName(u) {
@@ -139,7 +140,8 @@ Window {
         id: allFolderDialog
         title: "Choose folder for all formats"
         onAccepted: {
-            converterWindow.allFormatsDir = converterWindow.stripFileUrl(selectedFolder.toString())
+            // Kept as a URL: the converter decodes it, so folders with "#" or "%" stay correct.
+            converterWindow.allFormatsDir = selectedFolder.toString()
             converterWindow.setStatus("", false)
         }
     }
