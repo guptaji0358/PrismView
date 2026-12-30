@@ -153,7 +153,10 @@ LoadResult FbxLoader::loadFromFile(const std::string& utf8Path) {
     opts.ignore_embedded = false;
 
     ufbx_error error{};
-    ufbx_scene* scene = ufbx_load_file(utf8Path.c_str(), &opts, &error);
+    // Owned here so that a bad_alloc further down does not leak the parsed scene.
+    const std::unique_ptr<ufbx_scene, void (*)(ufbx_scene*)> owner(
+        ufbx_load_file(utf8Path.c_str(), &opts, &error), &ufbx_free_scene);
+    ufbx_scene* const scene = owner.get();
     if (!scene) {
         char buf[512];
         ufbx_format_error(buf, sizeof(buf), &error);
@@ -359,7 +362,8 @@ LoadResult FbxLoader::loadFromFile(const std::string& utf8Path) {
         ufbx_bake_opts bakeOpts{};
         bakeOpts.resample_rate = 30.0;
         ufbx_error bakeErr{};
-        ufbx_baked_anim* baked = ufbx_bake_anim(scene, stack->anim, &bakeOpts, &bakeErr);
+        const std::unique_ptr<ufbx_baked_anim, void (*)(ufbx_baked_anim*)> baked(
+            ufbx_bake_anim(scene, stack->anim, &bakeOpts, &bakeErr), &ufbx_free_baked_anim);
         if (!baked) continue;
 
         AnimationClip clip;
@@ -423,13 +427,10 @@ LoadResult FbxLoader::loadFromFile(const std::string& utf8Path) {
             }
         }
 
-        ufbx_free_baked_anim(baked);
         if (!clip.channels.empty()) {
             model->animations.push_back(std::move(clip));
         }
     }
-
-    ufbx_free_scene(scene);
 
     if (model->meshes.empty()) {
         return {false, nullptr, "FBX file contains no renderable mesh geometry."};
