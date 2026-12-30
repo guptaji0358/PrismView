@@ -19,7 +19,7 @@ Window {
 
     property bool dragHovering: false
     property bool captureTransparentBg: false
-    // Which inline sheet is open: "" | "spin" | "light" | "capture" | "parts"
+    // Which inline sheet is open: "" | "spin" | "light" | "capture" | "parts" | "settings" | "recent" | "help"
     property string sheet: ""
 
     Component.onCompleted: {
@@ -36,13 +36,85 @@ Window {
         }
     }
 
-    Shortcut { sequence: "Ctrl+O"; onActivated: openDialog.open() }
-    Shortcut { sequence: "Ctrl+W"; onActivated: viewer.closeModel() }
+    // Title bar buttons; each entry is also a keyboard shortcut and a help row.
+    readonly property var actions: [
+        { id: "open",       group: "file",   icon: "open",          keys: "Ctrl+O",       label: "Open model" },
+        { id: "recent",     group: "file",   icon: "recent",        keys: "Ctrl+R",       label: "Recent files" },
+        { id: "reload",     group: "file",   icon: "rotate",        keys: "F5",           label: "Reload model" },
+        { id: "close",      group: "file",   icon: "close_model",   keys: "Ctrl+W",       label: "Close model" },
+        { id: "previous",   group: "browse", icon: "chevron_left",  keys: "Left",         label: "Previous model in folder" },
+        { id: "next",       group: "browse", icon: "chevron_right", keys: "Right",        label: "Next model in folder" },
+        { id: "reveal",     group: "browse", icon: "reveal",        keys: "Ctrl+E",       label: "Show in Explorer" },
+        { id: "copypath",   group: "browse", icon: "link",          keys: "Ctrl+Shift+C", label: "Copy file path" },
+        { id: "savepng",    group: "view",   icon: "save",          keys: "Ctrl+S",       label: "Save screenshot" },
+        { id: "copyimage",  group: "view",   icon: "copy",          keys: "Ctrl+C",       label: "Copy view to clipboard" },
+        { id: "fullscreen", group: "view",   icon: "fullscreen",    keys: "F11",          label: "Full screen" },
+        { id: "inspector",  group: "view",   icon: "inspector",     keys: "I",            label: "Inspector" },
+        { id: "help",       group: "view",   icon: "help",          keys: "F1",           label: "Keyboard shortcuts" }
+    ]
+    readonly property bool fullScreen: visibility === Window.FullScreen
+    property int windowedVisibility: Window.Windowed
+
+    function actionEnabled(id) {
+        switch (id) {
+        case "reload": case "previous": case "next": case "reveal": case "copypath":
+            return viewer.hasModelFile
+        case "close": return viewer.hasModel || viewer.isLoading
+        case "savepng": case "copyimage": return viewer.hasModel
+        }
+        return true
+    }
+    function actionChecked(id) {
+        switch (id) {
+        case "recent": return sheet === "recent"
+        case "help": return sheet === "help"
+        case "inspector": return viewer.inspectorOpen
+        case "fullscreen": return fullScreen
+        }
+        return false
+    }
+    function actionIcon(action) {
+        return action.id === "fullscreen" && fullScreen ? "exit_fullscreen" : action.icon
+    }
+    function toggleFullScreen() {
+        if (fullScreen) {
+            visibility = windowedVisibility
+        } else {
+            windowedVisibility = visibility
+            visibility = Window.FullScreen
+        }
+    }
+    function runAction(id) {
+        if (!actionEnabled(id)) return
+        switch (id) {
+        case "open": sheet = ""; openDialog.open(); break
+        case "recent": sheet = sheet === "recent" ? "" : "recent"; break
+        case "reload": viewer.reloadModel(); break
+        case "close": viewer.closeModel(); break
+        case "previous": viewer.openSibling(-1); break
+        case "next": viewer.openSibling(1); break
+        case "reveal": viewer.showInFileManager(); break
+        case "copypath": viewer.copyModelPath(); titleBar.confirm(id); break
+        case "savepng": sheet = ""; saveScreenshotDialog.open(); break
+        case "copyimage": viewer.copyScreenshotToClipboard(captureTransparentBg); titleBar.confirm(id); break
+        case "fullscreen": toggleFullScreen(); break
+        case "inspector": viewer.inspectorOpen = !viewer.inspectorOpen; break
+        case "help": sheet = sheet === "help" ? "" : "help"; break
+        }
+    }
+
+    Instantiator {
+        model: window.actions
+        delegate: Shortcut {
+            required property var modelData
+            sequence: modelData.keys
+            onActivated: window.runAction(modelData.id)
+        }
+    }
     Shortcut { sequence: "R"; onActivated: viewer.resetCamera() }
     Shortcut { sequence: "F"; onActivated: viewer.fitModel(viewport.width, viewport.height) }
     Shortcut { sequence: "G"; onActivated: viewer.showGrid = !viewer.showGrid }
     Shortcut { sequence: "Space"; onActivated: viewer.togglePlayPause() }
-    Shortcut { sequence: "I"; onActivated: viewer.inspectorOpen = !viewer.inspectorOpen }
     Shortcut { sequence: "0"; onActivated: viewer.setCameraPreset(0) }
     Shortcut { sequence: "1"; onActivated: viewer.setCameraPreset(1) }
     Shortcut { sequence: "2"; onActivated: viewer.setCameraPreset(2) }
@@ -50,7 +122,13 @@ Window {
     Shortcut { sequence: "4"; onActivated: viewer.setCameraPreset(4) }
     Shortcut { sequence: "5"; onActivated: viewer.setCameraPreset(5) }
     Shortcut { sequence: "6"; onActivated: viewer.setCameraPreset(6) }
-    Shortcut { sequence: "Escape"; onActivated: window.sheet = "" }
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if (window.sheet !== "") window.sheet = ""
+            else if (window.fullScreen) window.toggleFullScreen()
+        }
+    }
     Shortcut { sequence: "Ctrl+Shift+E"; onActivated: converterWindow.show(); }
 
     ConverterWindow {
@@ -97,13 +175,14 @@ Window {
 
         CustomTitleBar {
             id: titleBar
+            z: 10
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             targetWindow: window
-            inspectorOpen: viewer.inspectorOpen
-            onOpenRequested: openDialog.open()
-            onToggleInspector: viewer.inspectorOpen = !viewer.inspectorOpen
+            actions: window.actions
+            actionHost: window
+            onActionTriggered: (actionId) => window.runAction(actionId)
         }
 
         Item {
@@ -460,6 +539,32 @@ Window {
                     width: Math.min(parent.width - 64, 540)
                     message: viewer.errorMessage
                     onDismissed: viewer.clearError()
+                }
+
+                RecentPanel {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.topMargin: 34
+                    anchors.leftMargin: Theme.edgeMargin + 120
+                    visible: window.sheet === "recent"
+                    files: viewer.recentFiles
+                    onFileChosen: (path) => { window.sheet = ""; viewer.openModel(path) }
+                    onClearRequested: viewer.clearRecentFiles()
+                }
+
+                ShortcutsPanel {
+                    anchors.centerIn: parent
+                    height: Math.min(520, parent.height - 24)
+                    visible: window.sheet === "help"
+                    rows: window.actions.map((a) => [a.keys, a.label]).concat([
+                        ["F", "Fit model in view"],
+                        ["R", "Reset camera"],
+                        ["G", "Ground grid"],
+                        ["0 – 6", "Camera presets"],
+                        ["Space", "Play / pause animation"],
+                        ["Ctrl+Shift+E", "Converter"],
+                        ["Esc", "Close panel / leave full screen"]
+                    ])
                 }
 
                 // Parts sheet: view-only node visibility.

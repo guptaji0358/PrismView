@@ -91,6 +91,15 @@ Item {
         "spot":       { d: ["M9 4h6l1 5H8z", "M8 9 4.5 20", "M16 9l3.5 11", "M12 14v7"], fill: false },
         "rough":      { d: ["M3 9c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0", "M3 15c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0"], fill: false },
         "metal":      { d: ["M12 3 21 12 12 21 3 12z", "M3 12h18"], fill: false },
+        "recent":     { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3.5 2"], fill: false },
+        "chevron_left":  { d: ["M15 5l-7 7 7 7"], fill: false },
+        "chevron_right": { d: ["M9 5l7 7-7 7"], fill: false },
+        "reveal":     { d: ["M19 13v6H5V5h6", "M14 4h6v6", "M20 4l-9 9"], fill: false },
+        "link":       { d: ["M9.5 14.5 14.5 9.5", "M11 7l2-2a4.2 4.2 0 0 1 6 6l-2 2", "M13 17l-2 2a4.2 4.2 0 0 1-6-6l2-2"], fill: false },
+        "save":       { d: ["M12 4v11", "M7.5 10.5 12 15l4.5-4.5", "M4 20h16"], fill: false },
+        "fullscreen": { d: ["M4 9V4h5", "M15 4h5v5", "M20 15v5h-5", "M9 20H4v-5"], fill: false },
+        "exit_fullscreen": { d: ["M9 4v5H4", "M20 9h-5V4", "M15 20v-5h5", "M4 15h5v5"], fill: false },
+        "help":       { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.4", "M12 17.3h.01"], fill: false },
         "none":       { d: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M5.6 5.6l12.8 12.8"], fill: false }
     })
 

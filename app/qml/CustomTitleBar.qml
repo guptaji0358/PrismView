@@ -4,10 +4,12 @@ import QtQuick
 Rectangle {
     id: bar
     required property var targetWindow
-    property bool inspectorOpen: true
+    required property var actions
+    required property var actionHost
 
-    signal openRequested()
-    signal toggleInspector()
+    signal actionTriggered(string actionId)
+
+    function confirm(actionId) { titleActions.confirm(actionId) }
 
     implicitHeight: Theme.titleBarHeight
     color: Theme.bg
@@ -16,12 +18,19 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
-        onPressed: bar.targetWindow.startSystemMove()
-        onDoubleClicked: bar.targetWindow.visibility === Window.Maximized
-            ? bar.targetWindow.showNormal() : bar.targetWindow.showMaximized()
+        onPressed: if (bar.targetWindow.visibility !== Window.FullScreen) bar.targetWindow.startSystemMove()
+        onDoubleClicked: {
+            if (bar.targetWindow.visibility === Window.FullScreen) return
+            if (bar.targetWindow.visibility === Window.Maximized) bar.targetWindow.showNormal()
+            else bar.targetWindow.showMaximized()
+        }
     }
 
+    // Keeps presses on a disabled action button from moving the window.
+    MouseArea { anchors.fill: leftRow }
+
     Row {
+        id: leftRow
         anchors.left: parent.left
         anchors.leftMargin: 14
         anchors.verticalCenter: parent.verticalCenter
@@ -46,10 +55,22 @@ Rectangle {
             font.weight: Font.Black
             font.letterSpacing: 2
         }
+        TitleActions {
+            id: titleActions
+            anchors.verticalCenter: parent.verticalCenter
+            actions: bar.actions
+            host: bar.actionHost
+            onTriggered: (actionId) => bar.actionTriggered(actionId)
+        }
     }
 
+    // Centred on the window, but never over the buttons on either side.
     Row {
-        anchors.centerIn: parent
+        id: nameRow
+        readonly property real minX: leftRow.x + leftRow.width + 12
+        readonly property real maxRight: windowKeys.x - 12
+        x: Math.max(minX, Math.min((bar.width - width) / 2, maxRight - width))
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 8
 
         // Same icon Explorer shows for this file type (registered via DefaultIcon).
@@ -75,11 +96,12 @@ Rectangle {
             font.pixelSize: Theme.sizeMicro
             font.letterSpacing: 1.2
             elide: Text.ElideMiddle
-            width: Math.min(implicitWidth, bar.width * 0.6)
+            width: Math.max(0, Math.min(implicitWidth, nameRow.maxRight - nameRow.minX - 26))
         }
     }
 
     Row {
+        id: windowKeys
         anchors.right: parent.right
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
@@ -123,6 +145,31 @@ Rectangle {
         BarKey {
             kind: "close"
             onActivated: Qt.quit()
+        }
+    }
+
+    // Hover label for the action buttons; drawn just below the bar.
+    Rectangle {
+        readonly property Item target: titleActions.hoveredButton
+        visible: target !== null
+        x: {
+            if (!target) return 0
+            const centre = target.mapToItem(bar, target.width / 2, 0).x
+            return Math.max(6, Math.min(centre - width / 2, bar.width - width - 6))
+        }
+        y: bar.height + 2
+        width: tipText.implicitWidth + 16
+        height: tipText.implicitHeight + 10
+        radius: Theme.radiusSmall
+        color: Theme.surfaceAlt
+        border.color: Theme.borderStrong
+        Text {
+            id: tipText
+            anchors.centerIn: parent
+            text: titleActions.hoveredTip
+            color: Theme.text
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.sizeMicro
         }
     }
 }

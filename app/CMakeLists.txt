@@ -21,6 +21,9 @@ qt_add_qml_module(PrismView
         qml/StudioSlider.qml
         qml/StudioIcon.qml
         qml/CustomTitleBar.qml
+        qml/TitleActions.qml
+        qml/RecentPanel.qml
+        qml/ShortcutsPanel.qml
         qml/InspectorDrawer.qml
         qml/AnimationDock.qml
         qml/OrientationGizmo.qml
