@@ -52,6 +52,9 @@ Window {
         { id: "inspector",  group: "view",   icon: "inspector",     keys: "I",            label: "Inspector" },
         { id: "help",       group: "view",   icon: "help",          keys: "F1",           label: "Keyboard shortcuts" }
     ]
+    function helpRows(group) {
+        return actions.filter((a) => a.group === group).map((a) => [a.keys, a.label])
+    }
     readonly property bool fullScreen: visibility === Window.FullScreen
     property int windowedVisibility: Window.Windowed
 
@@ -555,17 +558,28 @@ Window {
 
                 ShortcutsPanel {
                     anchors.centerIn: parent
-                    height: Math.min(520, parent.height - 24)
+                    maxHeight: parent.height - 24
                     visible: window.sheet === "help"
-                    rows: window.actions.map((a) => [a.keys, a.label]).concat([
-                        ["F", "Fit model in view"],
-                        ["R", "Reset camera"],
-                        ["G", "Ground grid"],
-                        ["0 – 6", "Camera presets"],
-                        ["Space", "Play / pause animation"],
-                        ["Ctrl+Shift+E", "Converter"],
-                        ["Esc", "Close panel / leave full screen"]
-                    ])
+                    columns: [
+                        [
+                            { title: "File", rows: window.helpRows("file") },
+                            { title: "Browse", rows: window.helpRows("browse") },
+                            { title: "Capture", rows: window.helpRows("capture") }
+                        ],
+                        [
+                            { title: "View", rows: window.helpRows("view").concat([
+                                ["Ctrl+Shift+E", "Converter"],
+                                ["Esc", "Close panel / full screen"]
+                            ]) },
+                            { title: "Camera & playback", rows: [
+                                ["F", "Fit model in view"],
+                                ["R", "Reset camera"],
+                                ["G", "Ground grid"],
+                                ["0 – 6", "Camera presets"],
+                                ["Space", "Play / pause animation"]
+                            ] }
+                        ]
+                    ]
                 }
 
                 // Parts sheet: view-only node visibility.
