@@ -449,6 +449,68 @@ static void testGltfSkinAndEmissiveStrength() {
           "Skinned mesh bounds incorporate joint transforms");
 }
 
+// Regression test: STEP holds the earlier key, and CUBICSPLINE reads the middle of
+// each (in-tangent, value, out-tangent) triple and follows the tangents.
+static void testGltfAnimationInterpolation() {
+    std::cout << "Running testGltfAnimationInterpolation...\n";
+    std::vector<float> f(50, 0.0f);
+    f[3] = 1.0f; f[7] = 1.0f;                     // positions (floats 0..8)
+    f[11] = 1.0f; f[14] = 1.0f; f[17] = 1.0f;     // morph deltas (9..17)
+    f[19] = 2.0f;                                 // times 0, 2 (18..19)
+    f[26] = 4.0f;                                 // translation: out-tangent of key 0 (20..37)
+    f[32] = 10.0f;                                // translation: value of key 1
+    for (int i = 38; i < 41; ++i) f[i] = 1.0f;    // scale: key 0 (38..40)
+    for (int i = 41; i < 44; ++i) f[i] = 3.0f;    // scale: key 1 (41..43)
+    f[46] = 1.0f;                                 // weight: out-tangent of key 0 (44..49)
+    f[48] = 1.0f;                                 // weight: value of key 1
+    const std::string bin(reinterpret_cast<const char*>(f.data()), f.size() * sizeof(float));
+
+    const std::string json =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"targets\":[{\"POSITION\":1}]}]}],"
+        "\"animations\":[{\"samplers\":["
+        "{\"input\":2,\"output\":3,\"interpolation\":\"CUBICSPLINE\"},"
+        "{\"input\":2,\"output\":4,\"interpolation\":\"STEP\"},"
+        "{\"input\":2,\"output\":5,\"interpolation\":\"CUBICSPLINE\"}],"
+        "\"channels\":["
+        "{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}},"
+        "{\"sampler\":1,\"target\":{\"node\":0,\"path\":\"scale\"}},"
+        "{\"sampler\":2,\"target\":{\"node\":0,\"path\":\"weights\"}}]}],"
+        "\"accessors\":["
+        "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+        "{\"bufferView\":2,\"componentType\":5126,\"count\":2,\"type\":\"SCALAR\",\"min\":[0],\"max\":[2]},"
+        "{\"bufferView\":3,\"componentType\":5126,\"count\":6,\"type\":\"VEC3\"},"
+        "{\"bufferView\":4,\"componentType\":5126,\"count\":2,\"type\":\"VEC3\"},"
+        "{\"bufferView\":5,\"componentType\":5126,\"count\":6,\"type\":\"SCALAR\"}],"
+        "\"bufferViews\":["
+        "{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":72,\"byteLength\":8},"
+        "{\"buffer\":0,\"byteOffset\":80,\"byteLength\":72},"
+        "{\"buffer\":0,\"byteOffset\":152,\"byteLength\":24},"
+        "{\"buffer\":0,\"byteOffset\":176,\"byteLength\":24}],"
+        "\"buffers\":[{\"byteLength\":200}]}";
+
+    const fs::path glbPath = makeTempFile("interpolation.glb", makeGlbWithBin(json, bin));
+    const pv::LoadResult res = pv::ModelLoader::loadFromFile(glbPath.u8string());
+    fs::remove(glbPath);
+    CHECK(res.ok && res.model != nullptr, "Synthetic interpolation GLB must load");
+    if (!res.ok || !res.model) return;
+    const auto& model = *res.model;
+
+    const auto at = [&](float time, float x) {
+        return model.evaluateNodeWorldMatrices(0, time)[0].transformPoint(pv::Vec3{x, 0.0f, 0.0f});
+    };
+    CHECK(std::fabs(at(1.0f, 0.0f).x - 6.0f) < 1e-4f, "CUBICSPLINE translation follows tangents");
+    CHECK(std::fabs(at(2.0f, 0.0f).x - 10.0f) < 1e-4f, "CUBICSPLINE translation ends on the last value");
+    CHECK(std::fabs(at(1.9f, 1.0f).x - at(1.9f, 0.0f).x - 1.0f) < 1e-4f, "STEP scale holds the earlier key");
+    CHECK(std::fabs(at(2.0f, 1.0f).x - at(2.0f, 0.0f).x - 3.0f) < 1e-4f, "STEP scale jumps at the key");
+
+    const auto weights = model.evaluateMorphWeights(0, 0, 1.0f, {});
+    CHECK(weights.size() == 1 && std::fabs(weights[0] - 0.75f) < 1e-4f, "CUBICSPLINE morph weight follows tangents");
+}
+
 // Regression test: skins exceeding 128 joints (and crossing the 256-joint palette
 // texture row boundary) must load without warning and remain skinned.
 static void testLargeSkinPaletteAbove128Joints() {
@@ -914,6 +976,7 @@ int main(int argc, char* argv[]) {
     testOutOfOrderNodeHierarchy();
     testGltfAlphaModeAndImageCache();
     testGltfSkinAndEmissiveStrength();
+    testGltfAnimationInterpolation();
     testLargeSkinPaletteAbove128Joints();
     testNodeVisibilityWalksAncestors();
     testPhase1SettingsAndHelpers();

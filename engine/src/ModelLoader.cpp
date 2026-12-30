@@ -911,38 +911,67 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
             else if (gc.target_path == cgltf_animation_path_type_weights) ch.path = AnimTargetPath::Weights;
             else continue;
 
+            if (gc.sampler->interpolation == cgltf_interpolation_type_step) {
+                ch.interpolation = AnimInterpolation::Step;
+            } else if (gc.sampler->interpolation == cgltf_interpolation_type_cubic_spline) {
+                ch.interpolation = AnimInterpolation::CubicSpline;
+            }
+            // A cubic spline key is three outputs: in-tangent, value, out-tangent.
+            const bool cubic = ch.interpolation == AnimInterpolation::CubicSpline;
+            const cgltf_size perKey = cubic ? 3 : 1;
+
             if (ch.path == AnimTargetPath::Weights) {
                 const cgltf_size keyCount = gc.sampler->input->count;
                 const cgltf_size totalOut = gc.sampler->output->count;
-                if (keyCount == 0 || totalOut < keyCount) continue;
-                const cgltf_size stride = totalOut / keyCount;
+                if (keyCount == 0 || totalOut < keyCount * perKey) continue;
+                const cgltf_size stride = totalOut / (keyCount * perKey);
                 ch.times.resize(keyCount);
                 ch.weightValues.resize(keyCount * stride);
+                if (cubic) {
+                    ch.weightInTangents.resize(keyCount * stride);
+                    ch.weightOutTangents.resize(keyCount * stride);
+                }
                 for (cgltf_size k = 0; k < keyCount; ++k) {
                     float tVal = 0.0f;
                     cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
                     ch.times[k] = tVal;
                     clip.duration = std::max(clip.duration, tVal);
                     for (cgltf_size w = 0; w < stride; ++w) {
+                        const cgltf_size base = k * perKey * stride + w;
                         float wv = 0.0f;
-                        cgltf_accessor_read_float(gc.sampler->output, k * stride + w, &wv, 1);
+                        cgltf_accessor_read_float(gc.sampler->output, cubic ? base + stride : base, &wv, 1);
                         ch.weightValues[k * stride + w] = wv;
+                        if (cubic) {
+                            cgltf_accessor_read_float(gc.sampler->output, base, &ch.weightInTangents[k * stride + w], 1);
+                            cgltf_accessor_read_float(gc.sampler->output, base + 2 * stride,
+                                                      &ch.weightOutTangents[k * stride + w], 1);
+                        }
                     }
                 }
             } else {
-                const cgltf_size count = std::min(gc.sampler->input->count, gc.sampler->output->count);
+                const cgltf_size count = std::min(gc.sampler->input->count, gc.sampler->output->count / perKey);
+                const cgltf_size numComp = (ch.path == AnimTargetPath::Rotation) ? 4 : 3;
+                const auto readOutput = [&](cgltf_size index) {
+                    float val[4] = {0, 0, 0, 1};
+                    cgltf_accessor_read_float(gc.sampler->output, index, val, numComp);
+                    return Vec4{val[0], val[1], val[2], val[3]};
+                };
                 ch.times.resize(count);
                 ch.values.resize(count);
+                if (cubic) {
+                    ch.inTangents.resize(count);
+                    ch.outTangents.resize(count);
+                }
                 for (cgltf_size k = 0; k < count; ++k) {
                     float tVal = 0.0f;
                     cgltf_accessor_read_float(gc.sampler->input, k, &tVal, 1);
                     ch.times[k] = tVal;
                     clip.duration = std::max(clip.duration, tVal);
-
-                    float val[4] = {0, 0, 0, 1};
-                    const cgltf_size numComp = (ch.path == AnimTargetPath::Rotation) ? 4 : 3;
-                    cgltf_accessor_read_float(gc.sampler->output, k, val, numComp);
-                    ch.values[k] = {val[0], val[1], val[2], val[3]};
+                    ch.values[k] = readOutput(cubic ? k * 3 + 1 : k);
+                    if (cubic) {
+                        ch.inTangents[k] = readOutput(k * 3);
+                        ch.outTangents[k] = readOutput(k * 3 + 2);
+                    }
                 }
             }
             if (!ch.times.empty()) {

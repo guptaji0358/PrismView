@@ -90,12 +90,25 @@ enum class AnimTargetPath {
     Weights
 };
 
+// glTF 2.0 sampler interpolation. FBX clips are baked, so they stay Linear.
+enum class AnimInterpolation {
+    Linear,
+    Step,
+    CubicSpline
+};
+
 struct AnimationChannel {
     int nodeIndex = -1;
     AnimTargetPath path = AnimTargetPath::Translation;
     std::vector<float> times;
     std::vector<Vec4> values;        // Vec3 stored in xyz for T/S; Quat in xyzw for R
     std::vector<float> weightValues; // Flattened weights (times.size() * weightCount) for Weights
+    AnimInterpolation interpolation = AnimInterpolation::Linear;
+    // CubicSpline only: one tangent per value, in the same layout as values / weightValues.
+    std::vector<Vec4> inTangents;
+    std::vector<Vec4> outTangents;
+    std::vector<float> weightInTangents;
+    std::vector<float> weightOutTangents;
 };
 
 struct AnimationClip {
@@ -220,6 +233,51 @@ inline std::vector<Mat4> resolveWorldMatrices(const std::vector<SceneNode>& node
 
 } // namespace detail
 
+// The two keys around a time. Step collapses to one key (alpha 0).
+struct KeySpan {
+    size_t i0 = 0;
+    size_t i1 = 0;
+    float alpha = 0.0f;
+    float duration = 0.0f; // seconds between the two keys
+};
+
+inline KeySpan findKeySpan(const AnimationChannel& ch, size_t count, float timeSec) {
+    KeySpan span;
+    if (count <= 1 || timeSec <= ch.times[0]) return span;
+    if (timeSec >= ch.times[count - 1]) {
+        span.i0 = span.i1 = count - 1;
+        return span;
+    }
+    for (size_t k = 0; k + 1 < count; ++k) {
+        if (timeSec >= ch.times[k] && timeSec <= ch.times[k + 1]) {
+            span.i0 = k;
+            span.i1 = k + 1;
+            span.duration = ch.times[k + 1] - ch.times[k];
+            span.alpha = (span.duration > 1e-6f) ? ((timeSec - ch.times[k]) / span.duration) : 0.0f;
+            break;
+        }
+    }
+    if (ch.interpolation == AnimInterpolation::Step) {
+        if (span.alpha >= 1.0f) span.i0 = span.i1;
+        else span.i1 = span.i0;
+        span.alpha = 0.0f;
+    }
+    return span;
+}
+
+inline bool isCubic(const AnimationChannel& ch) {
+    return ch.interpolation == AnimInterpolation::CubicSpline;
+}
+
+// glTF cubic spline: tangents are per second, so they are scaled by the key spacing.
+inline float hermite(float p0, float outTangent0, float p1, float inTangent1, const KeySpan& span) {
+    const float a = span.alpha;
+    const float a2 = a * a;
+    const float a3 = a2 * a;
+    return (2.0f * a3 - 3.0f * a2 + 1.0f) * p0 + span.duration * (a3 - 2.0f * a2 + a) * outTangent0 +
+           (-2.0f * a3 + 3.0f * a2) * p1 + span.duration * (a3 - a2) * inTangent1;
+}
+
 struct SceneModel {
     std::string filePath;
     std::string fileName;
@@ -325,6 +383,8 @@ struct SceneModel {
                 cpuBytes += static_cast<uint64_t>(ch.times.size()) * sizeof(float);
                 cpuBytes += static_cast<uint64_t>(ch.values.size()) * sizeof(Vec4);
                 cpuBytes += static_cast<uint64_t>(ch.weightValues.size()) * sizeof(float);
+                cpuBytes += static_cast<uint64_t>(ch.inTangents.size() + ch.outTangents.size()) * sizeof(Vec4);
+                cpuBytes += static_cast<uint64_t>(ch.weightInTangents.size() + ch.weightOutTangents.size()) * sizeof(float);
             }
         }
         stats.estimatedCpuMemoryBytes = cpuBytes;
@@ -353,42 +413,29 @@ struct SceneModel {
                 animated[ch.nodeIndex] = true;
 
                 const size_t count = std::min(ch.times.size(), ch.values.size());
-                size_t i0 = 0;
-                size_t i1 = 0;
-                float alpha = 0.0f;
-
-                if (timeSec <= ch.times[0] || count == 1) {
-                    i0 = i1 = 0;
-                } else if (timeSec >= ch.times[count - 1]) {
-                    i0 = i1 = count - 1;
-                } else {
-                    for (size_t k = 0; k + 1 < count; ++k) {
-                        if (timeSec >= ch.times[k] && timeSec <= ch.times[k + 1]) {
-                            i0 = k;
-                            i1 = k + 1;
-                            const float denom = ch.times[i1] - ch.times[i0];
-                            alpha = (denom > 1e-6f) ? ((timeSec - ch.times[i0]) / denom) : 0.0f;
-                            break;
-                        }
-                    }
+                const KeySpan span = findKeySpan(ch, count, timeSec);
+                const Vec4 v0 = ch.values[span.i0];
+                const Vec4 v1 = ch.values[span.i1];
+                const bool cubic = isCubic(ch) && span.i0 != span.i1 &&
+                                   ch.inTangents.size() >= count && ch.outTangents.size() >= count;
+                Vec4 v{v0.x + (v1.x - v0.x) * span.alpha,
+                       v0.y + (v1.y - v0.y) * span.alpha,
+                       v0.z + (v1.z - v0.z) * span.alpha,
+                       v0.w + (v1.w - v0.w) * span.alpha};
+                if (cubic) {
+                    const Vec4 m0 = ch.outTangents[span.i0];
+                    const Vec4 m1 = ch.inTangents[span.i1];
+                    v = {hermite(v0.x, m0.x, v1.x, m1.x, span), hermite(v0.y, m0.y, v1.y, m1.y, span),
+                         hermite(v0.z, m0.z, v1.z, m1.z, span), hermite(v0.w, m0.w, v1.w, m1.w, span)};
                 }
-
-                const Vec4& v0 = ch.values[i0];
-                const Vec4& v1 = ch.values[i1];
                 if (ch.path == AnimTargetPath::Translation) {
-                    t[ch.nodeIndex] = {
-                        v0.x + (v1.x - v0.x) * alpha,
-                        v0.y + (v1.y - v0.y) * alpha,
-                        v0.z + (v1.z - v0.z) * alpha
-                    };
+                    t[ch.nodeIndex] = {v.x, v.y, v.z};
                 } else if (ch.path == AnimTargetPath::Scale) {
-                    s[ch.nodeIndex] = {
-                        v0.x + (v1.x - v0.x) * alpha,
-                        v0.y + (v1.y - v0.y) * alpha,
-                        v0.z + (v1.z - v0.z) * alpha
-                    };
+                    s[ch.nodeIndex] = {v.x, v.y, v.z};
                 } else if (ch.path == AnimTargetPath::Rotation) {
-                    r[ch.nodeIndex] = Quat::slerp({v0.x, v0.y, v0.z, v0.w}, {v1.x, v1.y, v1.z, v1.w}, alpha);
+                    r[ch.nodeIndex] = cubic
+                        ? Quat{v.x, v.y, v.z, v.w}.normalized()
+                        : Quat::slerp({v0.x, v0.y, v0.z, v0.w}, {v1.x, v1.y, v1.z, v1.w}, span.alpha);
                 }
             }
         }
@@ -435,28 +482,18 @@ struct SceneModel {
                 const size_t stride = ch.weightValues.size() / keyCount;
                 if (stride == 0) continue;
 
-                size_t i0 = 0, i1 = 0;
-                float alpha = 0.0f;
-                if (timeSec <= ch.times[0] || keyCount == 1) {
-                    i0 = i1 = 0;
-                } else if (timeSec >= ch.times[keyCount - 1]) {
-                    i0 = i1 = keyCount - 1;
-                } else {
-                    for (size_t k = 0; k + 1 < keyCount; ++k) {
-                        if (timeSec >= ch.times[k] && timeSec <= ch.times[k + 1]) {
-                            i0 = k;
-                            i1 = k + 1;
-                            const float denom = ch.times[i1] - ch.times[i0];
-                            alpha = (denom > 1e-6f) ? ((timeSec - ch.times[i0]) / denom) : 0.0f;
-                            break;
-                        }
-                    }
-                }
+                const KeySpan span = findKeySpan(ch, keyCount, timeSec);
+                const bool cubic = isCubic(ch) && span.i0 != span.i1 &&
+                                   ch.weightInTangents.size() >= ch.weightValues.size() &&
+                                   ch.weightOutTangents.size() >= ch.weightValues.size();
                 const size_t applyCount = std::min(tCount, stride);
                 for (size_t w = 0; w < applyCount; ++w) {
-                    const float w0 = ch.weightValues[i0 * stride + w];
-                    const float w1 = ch.weightValues[i1 * stride + w];
-                    weights[w] = w0 + (w1 - w0) * alpha;
+                    const float w0 = ch.weightValues[span.i0 * stride + w];
+                    const float w1 = ch.weightValues[span.i1 * stride + w];
+                    weights[w] = cubic
+                        ? hermite(w0, ch.weightOutTangents[span.i0 * stride + w],
+                                  w1, ch.weightInTangents[span.i1 * stride + w], span)
+                        : w0 + (w1 - w0) * span.alpha;
                 }
             }
         }
