@@ -28,6 +28,11 @@ if (-not (Test-Path $WindeployQt)) {
 
 Write-Host "=== Packaging PrismView ($Config) -> $OutPath ===" -ForegroundColor Cyan
 if (Test-Path $OutPath) {
+    # The folder is deleted below: only accept an empty one or an earlier package.
+    if ((Get-ChildItem -Force $OutPath | Select-Object -First 1) -and -not (Test-Path (Join-Path $OutPath "PrismView.exe"))) {
+        throw "$OutPath is not empty and is not an earlier PrismView package. Choose another -OutputDir."
+    }
+    if (Test-Path (Join-Path $OutPath ".git")) { throw "$OutPath is a Git checkout. Choose another -OutputDir." }
     Remove-Item -Recurse -Force $OutPath
 }
 New-Item -ItemType Directory -Force -Path $OutPath | Out-Null
@@ -40,6 +45,11 @@ $IconOut = Join-Path $OutPath "icons"
 New-Item -ItemType Directory -Force -Path $IconOut | Out-Null
 Copy-Item (Join-Path $Root "app\resources\filetypes\*.ico") $IconOut -Force
 Copy-Item (Join-Path $Root "app\resources\icons\prismview.ico") $IconOut -Force
+
+# The bundled libraries require their licence text to ship with the program.
+$LicenseOut = Join-Path $OutPath "licenses"
+New-Item -ItemType Directory -Force -Path $LicenseOut | Out-Null
+Copy-Item (Join-Path $Root "third_party\LICENSE.*") $LicenseOut -Force
 
 $modeFlag = if ($Config -eq "Debug") { "--debug" } else { "--release" }
 & $WindeployQt $modeFlag --qmldir $QmlDir --no-translations --no-compiler-runtime (Join-Path $OutPath "PrismView.exe")
