@@ -256,8 +256,14 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
         outcome.ok = res.ok;
         outcome.error = QString::fromStdString(res.error);
         if (res.ok && res.model) {
-            pv::optimizeTriangleOrder(*res.model);
-            outcome.model = std::shared_ptr<pv::SceneModel>(std::move(res.model));
+            // An exception that leaves this worker is rethrown on the UI thread and ends the app.
+            try {
+                pv::optimizeTriangleOrder(*res.model);
+                outcome.model = std::shared_ptr<pv::SceneModel>(std::move(res.model));
+            } catch (const std::exception&) {
+                outcome.ok = false;
+                outcome.error = QStringLiteral("Not enough memory to load this model.");
+            }
         }
         return outcome;
     });
