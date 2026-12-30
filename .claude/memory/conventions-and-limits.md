@@ -34,7 +34,9 @@
 - glTF: files are read through a UTF-8 callback (not cgltf's `fopen`), URIs are percent-decoded, external buffers and textures must stay inside the model folder, and `cgltf_validate` runs before any accessor is read.
 - `ModelLoader::loadFromFile` and `MeshConverter::convert` catch exceptions: both run on worker threads. The converter rejects face indices past the last vertex.
 - Converter meshes use glTF UVs (v = 0 at the top); OBJ and PLY readers and writers flip v. A Blender export times out after 10 minutes and is cancelled when the app quits.
-- **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no cancel button; the converter writes OBJ/STL/PLY/GLB straight to the target (a failed write leaves a partial file); the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
+- glTF sizes are checked without overflow (`gltfSizesAreSane`) before `cgltf_validate`, which wraps on huge counts. Sparse accessors are expanded by `AccessorReader` (cgltf's element readers skip them); sparse triangle indices and required Draco/meshopt compression are reported as unsupported.
+- Non-finite positions are left out of bounds; the converter rejects them, and writes through `<output>.part` then renames.
+- **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no cancel button; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
 
 ## Git & Documentation Notes
 
