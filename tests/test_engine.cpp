@@ -6,6 +6,7 @@
 #include "TriangleOrder.h"
 #include "ViewerController.h"
 
+#include <QFileInfo>
 #include <QSettings>
 #include <algorithm>
 #include <array>
@@ -796,6 +797,32 @@ static void testPhase1SettingsAndHelpers() {
     fs::remove(iniPath);
 }
 
+static void testSiblingModelPath() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "pv_sibling_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    for (const char* name : {"part2.stl", "part10.obj", "Part1.glb", "notes.txt"}) {
+        std::ofstream(dir / name) << "x";
+    }
+
+    const auto sibling = [&dir](const char* from, int step) {
+        const QString path = QString::fromStdString((dir / from).string());
+        return QFileInfo(ViewerController::siblingModelPath(path, step)).fileName();
+    };
+    CHECK(sibling("Part1.glb", 1) == "part2.stl", "next model follows natural name order");
+    CHECK(sibling("part2.stl", 1) == "part10.obj", "part10 sorts after part2");
+    CHECK(sibling("part10.obj", 1) == "Part1.glb", "next wraps to the first model");
+    CHECK(sibling("Part1.glb", -1) == "part10.obj", "previous wraps to the last model");
+    CHECK(sibling("part3.stl", 1) == "part10.obj", "next from a removed file");
+    CHECK(sibling("part3.stl", -1) == "part2.stl", "previous from a removed file");
+
+    fs::remove(dir / "part2.stl");
+    fs::remove(dir / "part10.obj");
+    CHECK(sibling("Part1.glb", 1).isEmpty(), "a single model has no sibling");
+    fs::remove_all(dir);
+}
+
 static void testPhase2LightingAndHdr() {
     std::cout << "Running testPhase2LightingAndHdr...\n";
     const auto neutral = pv::evaluateLightingRig(pv::LightingPreset::Neutral, 35.0f, 48.0f);
@@ -1179,6 +1206,7 @@ int main(int argc, char* argv[]) {
     testLargeSkinPaletteAbove128Joints();
     testNodeVisibilityWalksAncestors();
     testPhase1SettingsAndHelpers();
+    testSiblingModelPath();
     testPhase2LightingAndHdr();
     testPhase3UnitsAnimationMorphAndFbx();
     testTangentsShadowAndTelemetry();

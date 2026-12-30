@@ -28,6 +28,8 @@ class ViewerController : public QObject {
     // Read-only model inspection properties
     Q_PROPERTY(QString modelName READ modelName NOTIFY modelChanged)
     Q_PROPERTY(QString modelPath READ modelPath NOTIFY modelChanged)
+    // False for the built-in sample, which has no file behind it.
+    Q_PROPERTY(bool hasModelFile READ hasModelFile NOTIFY modelChanged)
     Q_PROPERTY(QString formatLabel READ formatLabel NOTIFY modelChanged)
     Q_PROPERTY(QString fileSizeFormatted READ fileSizeFormatted NOTIFY modelChanged)
     Q_PROPERTY(qulonglong vertexCount READ vertexCount NOTIFY modelChanged)
@@ -129,12 +131,22 @@ public:
         double rangeEnd,
         bool& stopped);
 
+    // The model file `step` places after `currentPath` in its folder (natural
+    // name order, wrapping around). Empty when the folder holds no other model.
+    static QString siblingModelPath(const QString& currentPath, int step);
+
     // Called from QML
     Q_INVOKABLE void openModel(const QString& filePathOrUrl);
     Q_INVOKABLE void loadReferenceCube();
     Q_INVOKABLE void closeModel();
     Q_INVOKABLE void clearError();
     Q_INVOKABLE void clearRecentFiles();
+
+    // File actions (the model file is only read)
+    Q_INVOKABLE void reloadModel();
+    Q_INVOKABLE void openSibling(int step);
+    Q_INVOKABLE void showInFileManager();
+    Q_INVOKABLE void copyModelPath();
 
     // Screenshot / render capture (view-only)
     Q_INVOKABLE void saveScreenshot(const QString& filePathOrUrl, bool transparentBg);
@@ -185,6 +197,7 @@ public:
 
     QString modelName() const;
     QString modelPath() const;
+    bool hasModelFile() const;
     QString formatLabel() const;
     QString fileSizeFormatted() const;
     qulonglong vertexCount() const;
@@ -316,6 +329,8 @@ private:
     void restorePersistedSettings();
     QString normalizePath(const QString& pathOrUrl) const;
 
+    // Last file asked for, so Next/Previous move on while a load runs or after it fails.
+    QString m_requestedPath;
     mutable QMutex m_mutex;
     std::shared_ptr<pv::SceneModel> m_activeModel;
     std::shared_ptr<pv::EnvironmentMap> m_activeEnv;

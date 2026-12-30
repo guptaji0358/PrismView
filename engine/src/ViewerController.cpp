@@ -4,9 +4,11 @@
 #include "ModelLoader.h"
 
 #include <QClipboard>
+#include <QCollator>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QProcess>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
@@ -239,6 +241,7 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
     const QString path = normalizePath(filePathOrUrl).trimmed();
     if (path.isEmpty()) return;
 
+    m_requestedPath = path;
     m_errorMessage.clear();
     emit errorChanged();
 
@@ -271,6 +274,7 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
 }
 
 void ViewerController::loadReferenceCube() {
+    m_requestedPath.clear();
     pv::CoreBridge::nextGeneration();
     m_isLoading = false;
     m_errorMessage.clear();
@@ -363,6 +367,7 @@ void ViewerController::showAllNodes() {
 }
 
 void ViewerController::closeModel() {
+    m_requestedPath.clear();
     cancelZoom();
     pv::CoreBridge::nextGeneration(); // Cancel any pending async load
     m_isLoading = false;
@@ -684,6 +689,69 @@ QString ViewerController::modelName() const {
 QString ViewerController::modelPath() const {
     QMutexLocker lock(&m_mutex);
     return m_activeModel ? QString::fromStdString(m_activeModel->filePath) : QString();
+}
+
+bool ViewerController::hasModelFile() const {
+    const QString path = modelPath();
+    return !path.isEmpty() && QFileInfo(path).isAbsolute();
+}
+
+QString ViewerController::siblingModelPath(const QString& currentPath, int step) {
+    if (currentPath.isEmpty() || step == 0) return {};
+    const QFileInfo current(currentPath);
+    const QDir dir = current.absoluteDir();
+    QStringList names = dir.entryList(
+        {QStringLiteral("*.glb"), QStringLiteral("*.gltf"), QStringLiteral("*.fbx"),
+         QStringLiteral("*.obj"), QStringLiteral("*.stl")},
+        QDir::Files);
+    // The current file keeps its place in the order even if it has since been removed.
+    const bool present = names.contains(current.fileName(), Qt::CaseInsensitive);
+    if (!present) names.append(current.fileName());
+
+    QCollator order;
+    order.setNumericMode(true);
+    order.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(names.begin(), names.end(), order);
+
+    qsizetype index = 0;
+    while (index < names.size() && names[index].compare(current.fileName(), Qt::CaseInsensitive) != 0) ++index;
+    if (!present) {
+        names.removeAt(index);
+        if (step > 0) --index;
+    }
+    if (names.isEmpty() || (present && names.size() == 1)) return {};
+
+    const qsizetype count = names.size();
+    const qsizetype next = ((index + step) % count + count) % count;
+    return QDir::toNativeSeparators(dir.absoluteFilePath(names[next]));
+}
+
+void ViewerController::reloadModel() {
+    if (hasModelFile()) openModel(modelPath());
+}
+
+void ViewerController::openSibling(int step) {
+    if (!hasModelFile()) return;
+    const QString next = siblingModelPath(m_requestedPath.isEmpty() ? modelPath() : m_requestedPath, step);
+    if (!next.isEmpty()) openModel(next);
+}
+
+void ViewerController::showInFileManager() {
+    if (!hasModelFile()) return;
+    const QString path = QDir::toNativeSeparators(modelPath());
+    if (!QProcess::startDetached(QStringLiteral("explorer.exe"), {QStringLiteral("/select,"), path})) {
+        m_errorMessage = QStringLiteral("Could not open File Explorer.");
+        emit errorChanged();
+    }
+}
+
+void ViewerController::copyModelPath() {
+    if (!hasModelFile()) return;
+    if (QClipboard* cb = QGuiApplication::clipboard()) {
+        cb->setText(QDir::toNativeSeparators(modelPath()));
+        m_statusMessage = QStringLiteral("Copied file path.");
+        emit statusChanged();
+    }
 }
 
 QString ViewerController::formatLabel() const {
