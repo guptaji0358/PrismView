@@ -40,6 +40,7 @@
 
     <nav class="site-nav" id="site-nav" aria-label="Page sections">
       <ul>
+        <li><a href="#screenshots"><i data-lucide="image" class="icon icon--sm" aria-hidden="true"></i>Screenshots</a></li>
         <li><a href="#overview"><i data-lucide="layout-list" class="icon icon--sm" aria-hidden="true"></i>Overview</a></li>
         <li><a href="#features"><i data-lucide="sparkles" class="icon icon--sm" aria-hidden="true"></i>Features</a></li>
         <li><a href="#formats"><i data-lucide="files" class="icon icon--sm" aria-hidden="true"></i>Formats</a></li>
@@ -72,12 +73,22 @@
         </div>
       </div>
       <figure class="preview-frame">
-        <div class="media-placeholder" role="img" aria-label="Screenshot placeholder: awaiting an owner-supplied capture of the main window">
-          <i data-lucide="image" aria-hidden="true"></i>
-          <span>Screenshot pending</span>
-        </div>
-        <figcaption>Main window preview. Awaiting an owner-supplied screenshot.</figcaption>
+        <img src="assets/screenshots/viewer.webp" width="1600" height="1000" alt="PrismView showing a copper monkey head model on a plinth, with the toolbar, view controls and animation bar" fetchpriority="high">
       </figure>
+    </section>
+
+    <section id="screenshots" class="section" aria-labelledby="shots-title">
+      <h2 id="shots-title">Screenshots</h2>
+      <div class="shot-grid">
+        <figure class="shot">
+          <a href="assets/screenshots/inspector.webp"><img src="assets/screenshots/inspector.webp" width="1600" height="1000" loading="lazy" alt="PrismView with the inspector open, listing vertex, triangle and material counts and the model bounds"></a>
+          <figcaption>Inspector: counts, materials and dimensions.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/light-theme.webp"><img src="assets/screenshots/light-theme.webp" width="1600" height="1000" loading="lazy" alt="PrismView in the light theme showing two linked rings"></a>
+          <figcaption>Light theme with PBR materials.</figcaption>
+        </figure>
+      </div>
     </section>
 
     <section id="overview" class="section" aria-labelledby="overview-title">
