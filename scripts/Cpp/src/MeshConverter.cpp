@@ -1,5 +1,6 @@
 #include "MeshConverter.h"
 #include "BlenderExport.h"
+#include "ModelFormats.h"
 #include "MeshConverterInternal.h"
 #include "ModelLoader.h"
 
@@ -77,8 +78,10 @@ bool flattenScene(const SceneModel& model, FlatMesh& out, std::string& err) {
 
 bool MeshConverter::isReadableExtension(const std::string& path) {
     const std::string ext = lowerExtension(path);
-    return ext == ".obj" || ext == ".stl" || ext == ".ply" || ext == ".gltf" || ext == ".glb" || ext == ".fbx" ||
-           ext == ".blend";
+    if (ext.empty()) return false;
+    const std::string bare = ext.substr(1);
+    return formats::contains(formats::kNative, bare) || formats::contains(formats::kAssimp, bare) ||
+           formats::contains(formats::kBlender, bare);
 }
 
 bool MeshConverter::isWritableExtension(const std::string& path) {
@@ -87,11 +90,13 @@ bool MeshConverter::isWritableExtension(const std::string& path) {
 }
 
 bool MeshConverter::isBlendExtension(const std::string& path) {
-    return lowerExtension(path) == ".blend";
+    const std::string ext = lowerExtension(path);
+    return !ext.empty() && formats::isBlenderInput(ext.substr(1));
 }
 
 std::string MeshConverter::supportedFormatsText() {
-    return "Read: OBJ, STL, PLY, glTF, GLB, FBX (and BLEND with Blender installed). Write: OBJ, STL, PLY, GLB.";
+    return "Read: OBJ, STL, PLY, glTF, GLB, FBX, DAE, 3DS, 3MF and more (BLEND, USD and Alembic need Blender). "
+           "Write: OBJ, STL, PLY, GLB.";
 }
 
 void MeshConverter::setBlenderOverride(const std::string& exePath) {
@@ -151,7 +156,8 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     FlatMesh mesh;
     const std::string inExt = lowerExtension(inputPath);
     const std::string outExt = lowerExtension(outputPath);
-    report(1, inExt == ".blend" ? "Exporting " + fs::u8path(inputPath).filename().u8string() + " with Blender"
+    const bool viaBlender = MeshConverter::isBlendExtension(inputPath);
+    report(1, viaBlender ? "Exporting " + fs::u8path(inputPath).filename().u8string() + " with Blender"
                                 : "Reading " + fs::u8path(inputPath).filename().u8string());
     if (inExt == ".obj") {
         if (!readObj(inputPath, mesh, result.error)) return result;
@@ -162,11 +168,11 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     } else {
         std::string loadPath = inputPath;
         QString tempDir;
-        if (inExt == ".blend") {
+        if (viaBlender) {
             // Optional path: needs an installed Blender. The caller checks MeshConverter::findBlender() first.
             const std::string blender = MeshConverter::findBlender();
             if (blender.empty()) {
-                result.error = "Blender not found. Install Blender or choose blender.exe to convert .blend files.";
+                result.error = "Blender not found. Install Blender or choose blender.exe to convert " + inExt + " files.";
                 result.blenderMissing = true;
                 return result;
             }
