@@ -69,3 +69,11 @@ meta:
 - `website/index.html`: intro, overview, feature cards (9), tech stack, meta, Open Graph and JSON-LD descriptions brought in line with the app. Converter review notice removed (formats verified in source). PLY, Draco, measure, section cut, animation, converter and reload added. File-type icons now described as an optional script.
 - `website/css/site.css`: removed the unused `.card--review` and `.placeholder` rules.
 - Footer, tagline, release status, licence, download notice and privacy statements unchanged.
+
+## sync_2027-01-01
+
+- `website/index.html`: meta, Open Graph, Twitter and JSON-LD descriptions, overview, animation and converter cards and tech stack now cover the Assimp formats and the Blender-backed .blend, USD and Alembic.
+- File-type icons card unchanged: the registration script still covers GLB, glTF, FBX, OBJ and STL only.
+- Added a Supported formats section (`#formats`) and nav link; extension lists generated from `scripts/Cpp/include/ModelFormats.h`.
+- Six nav links wrapped at 900px, so the menu drawer now starts at 1024px.
+- Formats section reworked from uneven cards into aligned rows (`.format-table`).
