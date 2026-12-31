@@ -1,4 +1,7 @@
 #include "ModelLoader.h"
+#include "AssimpLoader.h"
+#include "BlenderExport.h"
+#include "MeshConverter.h"
 #include "CoreBridge.h"
 #include "FbxLoader.h"
 #include "GltfDraco.h"
@@ -10,6 +13,8 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+
+#include <QDir>
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +32,26 @@
 namespace fs = std::filesystem;
 
 namespace pv {
+
+bool decodeImageFromMemory(const uint8_t* data, size_t size, const std::string& name, bool srgb, TextureData& out) {
+    if (!data || size == 0 || size > static_cast<size_t>(INT_MAX)) {
+        return false;
+    }
+    int w = 0, h = 0, comp = 0;
+    unsigned char* pixels = stbi_load_from_memory(data, static_cast<int>(size), &w, &h, &comp, 4);
+    if (!pixels || w <= 0 || h <= 0) {
+        if (pixels) stbi_image_free(pixels);
+        return false;
+    }
+    out.name = name;
+    out.width = w;
+    out.height = h;
+    out.channels = 4;
+    out.srgb = srgb;
+    out.pixels.assign(pixels, pixels + static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
+    stbi_image_free(pixels);
+    return true;
+}
 
 namespace {
 
@@ -75,26 +100,6 @@ bool readAllBytes(const std::string& pathStr, std::vector<uint8_t>& out, std::st
 }
 
 constexpr size_t kMaxHdrFileBytes = 256ull * 1024ull * 1024ull; // 256 MiB safety cap for HDRI loads
-
-bool decodeImageFromMemory(const uint8_t* data, size_t size, const std::string& name, bool srgb, TextureData& out) {
-    if (!data || size == 0 || size > static_cast<size_t>(INT_MAX)) {
-        return false;
-    }
-    int w = 0, h = 0, comp = 0;
-    unsigned char* pixels = stbi_load_from_memory(data, static_cast<int>(size), &w, &h, &comp, 4);
-    if (!pixels || w <= 0 || h <= 0) {
-        if (pixels) stbi_image_free(pixels);
-        return false;
-    }
-    out.name = name;
-    out.width = w;
-    out.height = h;
-    out.channels = 4;
-    out.srgb = srgb;
-    out.pixels.assign(pixels, pixels + static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
-    stbi_image_free(pixels);
-    return true;
-}
 
 bool decodeImageFromFile(const std::string& pathStr, bool srgb, TextureData& out, std::string& warning) {
     std::vector<uint8_t> bytes;
@@ -1239,6 +1244,26 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
     return {true, nullptr, {}};
 }
 
+// Blender writes a GLB into a temporary folder, which is then read like any other glTF.
+LoadResult loadViaBlender(const std::string& path, SceneModel& model) {
+    const std::string blender = MeshConverter::findBlender();
+    if (blender.empty()) {
+        return {false, nullptr, "This format needs Blender. Install Blender, or set PV_BLENDER_PATH to blender.exe."};
+    }
+    const uint64_t generation = CoreBridge::currentGeneration(); // changes when this load is abandoned
+    QString glb, tempDir;
+    std::string error;
+    LoadResult res{false, nullptr, {}};
+    if (exportToGlbWithBlender(path, blender, [generation] { return CoreBridge::currentGeneration() != generation; },
+                               glb, tempDir, error)) {
+        res = loadGltf(glb.toStdString(), model);
+    } else {
+        res.error = error;
+    }
+    QDir(tempDir).removeRecursively();
+    return res;
+}
+
 } // namespace
 
 // A hostile or oversized file can make any loader throw (std::bad_alloc, std::length_error). The callers
@@ -1285,6 +1310,12 @@ LoadResult ModelLoader::loadUnguarded(const std::string& utf8Path) {
             break;
         case PV_FORMAT_PLY:
             res = loadPly(model->filePath, *model);
+            break;
+        case PV_FORMAT_ASSIMP:
+            res.ok = loadWithAssimp(model->filePath, *model, res.error);
+            break;
+        case PV_FORMAT_BLENDER:
+            res = loadViaBlender(model->filePath, *model);
             break;
         default:
             return {false, nullptr, probe.message};

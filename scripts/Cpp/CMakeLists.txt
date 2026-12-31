@@ -28,6 +28,12 @@ add_library(pv_engine STATIC
     src/TriangleOrder.cpp
     src/PartSplitter.cpp
     src/FbxLoader.cpp
+    include/ModelFormats.h
+    include/AssimpLoader.h
+    include/AssimpInternal.h
+    include/AssimpFileSystem.h
+    src/AssimpLoader.cpp
+    src/AssimpMaterials.cpp
     include/BlenderExport.h
     src/BlenderExport.cpp
     src/Renderer.cpp
@@ -63,6 +69,7 @@ target_link_libraries(pv_engine PUBLIC
     Qt6::Concurrent
     pv_core
     draco::draco
+    assimp::assimp
 )
 
 target_compile_features(pv_engine PUBLIC cxx_std_17)
