@@ -1166,9 +1166,9 @@ static void testLoaderCraftedFiles() {
     CHECK(sparse.ok && sparse.model && sparse.model->bounds.max.x == 1.0f && sparse.model->bounds.max.y == 1.0f,
           "sparse accessor values are applied");
 
-    const auto draco = load(writeRawGltf(root / "draco", triangleAccessors("3") + "," + kTriangleMesh +
-        ",\"extensionsUsed\":[\"KHR_draco_mesh_compression\"],\"extensionsRequired\":[\"KHR_draco_mesh_compression\"]"));
-    CHECK(!draco.ok && draco.error.find("KHR_draco_mesh_compression") != std::string::npos,
+    const auto draco = load(writeRawGltf(root / "meshopt", triangleAccessors("3") + "," + kTriangleMesh +
+        ",\"extensionsUsed\":[\"EXT_meshopt_compression\"],\"extensionsRequired\":[\"EXT_meshopt_compression\"]"));
+    CHECK(!draco.ok && draco.error.find("EXT_meshopt_compression") != std::string::npos,
           "a required extension that is not supported is named in the error");
 
     const auto plain = load(writeRawGltf(root / "plain", triangleAccessors("3") + "," + kTriangleMesh +
@@ -1222,6 +1222,26 @@ static void testPlyPickingAndSection() {
     fs::remove(path, ec);
 }
 
+// Both files are the same Blender sphere, exported with and without Draco compression.
+static void testDracoGlb() {
+    std::cout << "Running testDracoGlb...\n";
+    const fs::path assets = fs::path(__FILE__).parent_path() / "assets";
+    const auto plain = pv::ModelLoader::loadFromFile((assets / "sphere_plain.glb").u8string());
+    const auto packed = pv::ModelLoader::loadFromFile((assets / "sphere_draco.glb").u8string());
+    CHECK(plain.ok && plain.model, "plain sphere loads");
+    CHECK(packed.ok && packed.model, "Draco sphere loads");
+    if (!plain.ok || !packed.ok) return;
+    CHECK(packed.model->stats.triangleCount == plain.model->stats.triangleCount, "same triangle count");
+    const pv::Vec3 d = packed.model->bounds.size() - plain.model->bounds.size();
+    CHECK(d.length() < 0.01f, "same size");
+    for (const auto& v : packed.model->meshes[0].vertices) {
+        if (std::fabs(v.position.length() - 1.0f) > 0.01f || std::fabs(v.normal.length() - 1.0f) > 0.01f) {
+            CHECK(false, "decoded vertex lies on the sphere and has a unit normal");
+            break;
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -1241,6 +1261,7 @@ int main(int argc, char* argv[]) {
     testPhase1SettingsAndHelpers();
     testSiblingModelPath();
     testPlyPickingAndSection();
+    testDracoGlb();
     testPhase2LightingAndHdr();
     testPhase3UnitsAnimationMorphAndFbx();
     testTangentsShadowAndTelemetry();

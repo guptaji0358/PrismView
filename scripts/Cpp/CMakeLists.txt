@@ -29,6 +29,8 @@ add_library(pv_engine STATIC
     src/PartSplitter.cpp
     src/FbxLoader.cpp
     src/Renderer.cpp
+    include/GltfDraco.h
+    src/GltfDraco.cpp
     include/Picking.h
     src/Picking.cpp
     src/EnvironmentFilter.cpp
@@ -45,6 +47,10 @@ target_include_directories(pv_engine PUBLIC
     ${CMAKE_SOURCE_DIR}/scripts/Rust/include
     ${CMAKE_SOURCE_DIR}/third_party
 )
+target_include_directories(pv_engine PRIVATE
+    ${CMAKE_SOURCE_DIR}/third_party/draco/src
+    ${CMAKE_BINARY_DIR} # draco/draco_features.h is generated here
+)
 
 target_link_libraries(pv_engine PUBLIC
     Qt6::Core
@@ -54,6 +60,7 @@ target_link_libraries(pv_engine PUBLIC
     Qt6::OpenGL
     Qt6::Concurrent
     pv_core
+    draco::draco
 )
 
 target_compile_features(pv_engine PUBLIC cxx_std_17)

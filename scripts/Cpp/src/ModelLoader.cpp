@@ -1,6 +1,7 @@
 #include "ModelLoader.h"
 #include "CoreBridge.h"
 #include "FbxLoader.h"
+#include "GltfDraco.h"
 #include "MeshConverterInternal.h"
 #include "PartSplitter.h"
 
@@ -835,10 +836,10 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
         return {false, nullptr, "Failed to load glTF external or embedded buffers."};
     }
 
-    // Compressed geometry is not decoded here; loading it anyway shows nothing, or garbage.
+    // Meshopt-compressed geometry is not decoded here; loading it anyway shows nothing, or garbage.
     for (cgltf_size i = 0; i < data->extensions_required_count; ++i) {
         const std::string name = data->extensions_required[i];
-        if (name == "KHR_draco_mesh_compression" || name == "EXT_meshopt_compression" || name == "KHR_meshopt_compression") {
+        if (name == "EXT_meshopt_compression" || name == "KHR_meshopt_compression") {
             cgltf_free(data);
             return {false, nullptr, "This model needs " + name + ", which PrismView does not support yet."};
         }
@@ -859,6 +860,14 @@ LoadResult loadGltf(const std::string& path, SceneModel& model) {
                 return {false, nullptr, "Sparse triangle indices are not supported."};
             }
         }
+    }
+
+    // Holds the decoded vertices and indices the accessors read from below.
+    DracoGeometry draco;
+    std::string dracoError;
+    if (!draco.decode(data, dracoError)) {
+        cgltf_free(data);
+        return {false, nullptr, dracoError};
     }
 
     const std::string baseDir = parentDirUtf8(path);

@@ -57,6 +57,9 @@ set_target_properties(pv_core PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/scripts/Rust/include"
 )
 
+# Google Draco (third_party/draco, Apache-2.0): decodes compressed glTF geometry. Only the library is built.
+add_subdirectory(third_party/draco draco_build EXCLUDE_FROM_ALL)
+
 add_subdirectory(scripts/Cpp engine)   # second argument: build tree folder
 add_subdirectory(scripts/Qml app)
 
