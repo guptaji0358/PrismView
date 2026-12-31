@@ -28,6 +28,9 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 - `scripts/Cpp/include/OrbitCamera.h`, `scripts/Cpp/src/OrbitCamera.cpp` — Orbit, `rotateYaw`, pan, zoom, reset, `fitToBounds`, 7 presets (incl. `Bottom`), perspective/ortho matrices.
 - `scripts/Cpp/include/ModelLoader.h`, `scripts/Cpp/src/ModelLoader.cpp` — Dispatches via `CoreBridge::probeFile` to STL, OBJ/MTL, glTF 2.0/GLB (skins, morph targets, alphaMode, emissive strength), `FbxLoader`, HDR loader (`stbi_loadf_from_memory`), and `createProceduralTestCube()`.
 - `scripts/Cpp/include/FbxLoader.h`, `scripts/Cpp/src/FbxLoader.cpp` — Honest offline stub for `.fbx` via `ufbx` (`PV_HAS_UFBX` compile hook).
+- `scripts/Cpp/include/ModelFormats.h` — the extension lists (native / Assimp / Blender); `lib.rs` keeps a copy and `testAssimpFormats` checks they agree. `ModelFormatFilters.h` builds the dialog filters from them.
+- `scripts/Cpp/src/AssimpLoader.cpp`, `AssimpMaterials.cpp`, `include/AssimpFileSystem.h` — Assimp scene to `SceneModel`; file access is limited to the model folder.
+- `scripts/Cpp/src/BlenderExport.cpp` — headless Blender to GLB, used by the viewer and the converter.
 - `scripts/Cpp/include/Renderer.h`, `scripts/Cpp/src/Renderer.cpp` — OpenGL 3.3 Core shaders (PBR GGX, Solid, Wireframe, Wireframe Overlay, debug channels, exposure + lighting rig presets + `evaluateLightingRig`, HDR IBL + skybox, soft ground shadow, dynamic morph VBOs, BBox overlay, grid/axes).
 - `scripts/Cpp/include/EnvironmentFilter.h`, `scripts/Cpp/src/EnvironmentFilter.cpp` — prefiltered environment, irradiance and BRDF LUT built on HDR upload.
 - `scripts/Cpp/include/Accumulator.h`, `scripts/Cpp/src/Accumulator.cpp` — still-camera jittered sample averaging on the viewport framebuffer.
@@ -55,6 +58,7 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 
 - `scripts/Cpp/src/GltfDraco.cpp` — decodes Draco primitives and repoints their accessors at the decoded data, so `loadGltf` reads them unchanged.
 - `third_party/draco/` — vendored Draco 1.5.9 source (Apache-2.0), built as a static library by the root `CMakeLists.txt`.
+- `third_party/assimp/` — Assimp 6.0.6 source (BSD-3-Clause; tests, tools, samples and docs left out), static, importers chosen in the root `CMakeLists.txt`, no exporters.
 - `third_party/` — `cgltf.h` v1.14 (`LICENSE.cgltf`), `stb_image.h` (`LICENSE.stb_image`), `ufbx.h`/`ufbx.c` (`LICENSE.ufbx`), `blender/` (partial Blender source, mostly GPL; not built).
 - `scripts/Tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (bridge, camera/Bottom/rotateYaw, OBJ/MTL, STL, GLB alpha/skin/emissive/morph, HDR loader, lighting rig, settings INI round-trip, units, A-B loop, `FbxLoader` stub).
 - `scripts/Tests/python/generate_test_assets.py` — Generates `animated_cube.glb` (`TurntableSpin`) and `triangle.stl` into a temp directory.

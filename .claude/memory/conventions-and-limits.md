@@ -39,6 +39,9 @@
 - Non-finite positions are left out of bounds; the converter rejects them, and writes through `<output>.part` then renames.
 - OBJ/MTL: options before a texture file name (`-bm`, `-s`, `-o`, ...) are skipped and `map_kd`/`map_bump` match in any case; a face corner without `vn` gets that triangle's normal.
 - `--screenshot` exits with code 1 when the model load or the PNG write fails.
+- Assimp formats: files a model names are read only from its own folder (`FolderIOSystem`; textures fall back to the same file name there). Instanced meshes are capped at 40 M vertices.
+- Verified 2027-01-01 by screenshot with Assimp test models and Blender-made USD/Alembic/blend; `usd` and `usdz` were not tried separately. The first Blender import or first run of a new build can take over 90 s.
+- **Open:** `register_file_types.ps1` still registers only GLB, glTF, FBX, OBJ and STL.
 - The camera has no fixed distance cap: fit, zoom limit and clip planes scale with the model (millimetre-sized STL/OBJ).
 - QML passes file and folder URLs to C++ unchanged; `stripFileUrl` is for display only.
 - **Open:** the converter overwrites an existing output file (default: next to the input) without asking.
