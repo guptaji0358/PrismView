@@ -12,6 +12,14 @@ const MAX_RECENT_FILES: usize = 10;
 const GLB_MAGIC: u32 = 0x4654_6C67; // "glTF" little-endian
 const STL_MAX_REASONABLE_TRIS: u32 = 100_000_000;
 
+// Same lists as scripts/Cpp/include/ModelFormats.h.
+const ASSIMP_EXTENSIONS: &[&str] = &[
+    "3ds", "3mf", "ac", "amf", "ase", "b3d", "cob", "dae", "dxf", "hmp", "ifc", "iqm", "irr", "irrmesh",
+    "lwo", "lws", "md2", "md3", "md5mesh", "mdc", "mdl", "ms3d", "ndo", "nff", "off", "pmx", "q3o", "q3s",
+    "sib", "smd", "ter", "x", "x3d", "xgl", "zgl",
+];
+const BLENDER_EXTENSIONS: &[&str] = &["blend", "usd", "usda", "usdc", "usdz", "abc"];
+
 static GENERATION_COUNTER: AtomicU64 = AtomicU64::new(0);
 static RECENT_FILES: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
@@ -43,6 +51,8 @@ pub enum PvModelFormat {
     StlAscii = 5,
     Fbx = 6,
     Ply = 7,
+    Assimp = 8,
+    Blender = 9,
 }
 
 #[repr(C)]
@@ -78,6 +88,9 @@ fn format_label(fmt: PvModelFormat) -> &'static str {
         PvModelFormat::StlAscii => "STL ASCII (.stl)",
         PvModelFormat::Fbx => "Autodesk FBX (.fbx)",
         PvModelFormat::Ply => "Stanford PLY (.ply)",
+        // The probe replaces these two with the file's own extension.
+        PvModelFormat::Assimp => "3D model",
+        PvModelFormat::Blender => "Blender import",
     }
 }
 
@@ -188,12 +201,21 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
         PvModelFormat::Fbx
     } else if ext == "ply" {
         PvModelFormat::Ply
+    } else if ASSIMP_EXTENSIONS.contains(&ext.as_str()) {
+        PvModelFormat::Assimp
+    } else if BLENDER_EXTENSIONS.contains(&ext.as_str()) {
+        PvModelFormat::Blender
     } else {
         PvModelFormat::Unknown
     };
 
     probe.format = fmt;
-    set_c_string(&mut probe.format_label, format_label(fmt));
+    if matches!(fmt, PvModelFormat::Assimp | PvModelFormat::Blender) {
+        let label = format!("{} (.{ext})", ext.to_ascii_uppercase());
+        set_c_string(&mut probe.format_label, &label);
+    } else {
+        set_c_string(&mut probe.format_label, format_label(fmt));
+    }
 
     match fmt {
         PvModelFormat::Glb => {
@@ -283,10 +305,15 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
             probe.status = PvStatus::Ok;
             set_c_string(&mut probe.message, "PLY ready to load.");
         }
+        PvModelFormat::Assimp | PvModelFormat::Blender => {
+            probe.is_supported = 1;
+            probe.status = PvStatus::Ok;
+            set_c_string(&mut probe.message, "Ready to load.");
+        }
         PvModelFormat::Unknown => {
             probe.is_supported = 0;
             probe.status = PvStatus::UnsupportedFormat;
-            set_c_string(&mut probe.message, "Unsupported file format. Supported formats: GLB, glTF, OBJ, STL, FBX, PLY.");
+            set_c_string(&mut probe.message, "Unsupported file format. Supported: GLB, glTF, OBJ, STL, FBX, PLY, DAE, 3DS, 3MF, USD, BLEND and more.");
         }
     }
 
