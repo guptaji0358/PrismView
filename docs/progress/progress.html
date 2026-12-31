@@ -348,40 +348,40 @@
   "project": {
     "name": "PrismView",
     "root_path": ".",
-    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 (master)"
+    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master)"
   },
   "review": {
-    "review_id": "rev-20261231-223944",
-    "reviewed_at": "2026-12-31T22:39:44+05:30",
+    "review_id": "rev-20270101-023223",
+    "reviewed_at": "2027-01-01T02:32:23+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
     "interaction_mode": "skipped_defaults",
     "assumptions": [
       "Kept the previous settings: equal weighting, standard dashboard, preserved history.",
-      "The six features requested on 2026-12-31 are in scope although ROADMAP.md does not list them."
+      "The additional model formats requested on 2027-01-01 are in scope although ROADMAP.md does not list them."
     ],
     "limitations": [
-      "TASK-001 to TASK-026 keep their earlier status and evidence notes; only file paths were refreshed and the test suite re-run.",
-      "Nothing from this review is pushed, so CI has not run on these commits.",
-      "package_windows.ps1 gained the Draco licence line and has not been run since.",
-      "TASK-026 visual QA evidence is from the 2026-12-27 review."
+      "Apart from TASK-008 and TASK-021, TASK-001 to TASK-032 keep their earlier status and evidence notes, some with old file paths.",
+      "origin/master is behind, so CI has not built these commits, including Assimp.",
+      "register_file_types.ps1 still registers only the older formats.",
+      "The website folder is outside this scope."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 93.8,
+    "verified_completion_pct": 91.4,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 3.1,
-    "remaining_pct": 3.1,
+    "needs_verification_pct": 5.7,
+    "remaining_pct": 2.9,
     "weights_source": "none",
-    "notes": "Equal weighting: each of 32 items counts 1/32. Verified completion = completed / total."
+    "notes": "Equal weighting: each of 35 items counts 1/35. Verified completion = completed / total."
   },
   "statistics": {
-    "total_tasks": 32,
-    "completed_count": 30,
+    "total_tasks": 35,
+    "completed_count": 32,
     "remaining_count": 1,
-    "needs_verification_count": 1,
+    "needs_verification_count": 2,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -417,11 +417,11 @@
       },
       {
         "name": "Phase 4 - Inspection Tools & Formats",
-        "total": 6,
-        "completed": 5,
+        "total": 9,
+        "completed": 7,
         "remaining": 0,
-        "needs_verification": 1,
-        "verified_completion_pct": 83.3
+        "needs_verification": 2,
+        "verified_completion_pct": 77.8
       }
     ]
   },
@@ -623,18 +623,18 @@
         {
           "type": "test",
           "location": "scripts/PowerShell/build.ps1",
-          "detail": "build.ps1 -RunTests at b047992 with Qt 6.12.1 msvc2022_64 (PV_QT_DIR): cargo test 10/10 passed, pv_tests passed, pytest 3/3 passed; pv_converter_tests passed (one Blender-missing check skipped)."
+          "detail": "build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
         }
       ],
       "verification": {
         "verified": true,
         "method": "test_run",
-        "detail": "build.ps1 -RunTests at b047992 with Qt 6.12.1 msvc2022_64 (PV_QT_DIR): cargo test 10/10 passed, pv_tests passed, pytest 3/3 passed; pv_converter_tests passed (one Blender-missing check skipped).",
+        "detail": "build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261230-190625"
+      "last_updated_review_id": "rev-20270101-023223"
     },
     {
       "id": "TASK-009",
@@ -961,20 +961,20 @@
       "weight": null,
       "evidence": [
         {
-          "type": "doc",
-          "location": ".claude/memory/conventions-and-limits.md",
-          "detail": "Recorded in .claude/memory/conventions-and-limits.md: scripts/package_windows.ps1 builds a portable bundle with the MSVC runtime DLLs, verified with a bare Windows PATH. Not re-run in this update."
+          "type": "build",
+          "location": "scripts/PowerShell/package_windows.ps1",
+          "detail": "package_windows.ps1 run on 2027-01-01: bundle built with the Assimp licence and opened a Collada file with only the Windows system folders on PATH."
         }
       ],
       "verification": {
         "verified": true,
-        "method": "recorded_result",
-        "detail": "Recorded in .claude/memory/conventions-and-limits.md: scripts/package_windows.ps1 builds a portable bundle with the MSVC runtime DLLs, verified with a bare Windows PATH. Not re-run in this update.",
+        "method": "runtime_observation",
+        "detail": "package_windows.ps1 run on 2027-01-01: bundle built with the Assimp licence and opened a Collada file with only the Windows system folders on PATH.",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261230-182718"
+      "last_updated_review_id": "rev-20270101-023223"
     },
     {
       "id": "TASK-022",
@@ -1289,21 +1289,116 @@
       "dependencies": [],
       "first_seen_review_id": "rev-20261231-223944",
       "last_updated_review_id": "rev-20261231-223944"
+    },
+    {
+      "id": "TASK-033",
+      "title": "Open 35 more model formats through Assimp",
+      "description": "Open 35 more model formats through Assimp.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/AssimpLoader.cpp",
+          "detail": "Meshes, materials, textures, skins and node animation."
+        },
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_engine.cpp",
+          "detail": "testAssimpFormats: probe lists, OFF load and conversion, folder limit, corrupt file."
+        },
+        {
+          "type": "runtime",
+          "location": "third_party/assimp",
+          "detail": "Sample files of the 35 Assimp extensions opened and their renders were looked at; vertex colours and morph animation are not read. build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "runtime_observation",
+        "detail": "Sample files of the 35 Assimp extensions opened and their renders were looked at; vertex colours and morph animation are not read. build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-023223",
+      "last_updated_review_id": "rev-20270101-023223"
+    },
+    {
+      "id": "TASK-034",
+      "title": "Open .blend, USD and Alembic through an installed Blender",
+      "description": "Open .blend, USD and Alembic through an installed Blender.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/BlenderExport.cpp",
+          "detail": "Headless export to GLB with cancel and a time limit."
+        },
+        {
+          "type": "runtime",
+          "location": "out/build/bin/PrismView.exe",
+          "detail": ".blend, .usda, .usdc and .abc samples rendered; .usd and .usdz loaded without error. All were made with the installed Blender 5.3."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "runtime_observation",
+        "detail": ".blend, .usda, .usdc and .abc samples rendered; .usd and .usdz loaded without error. All were made with the installed Blender 5.3.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-023223",
+      "last_updated_review_id": "rev-20270101-023223"
+    },
+    {
+      "id": "TASK-035",
+      "title": "New formats appear in the viewer and converter file dialogs",
+      "description": "New formats appear in the viewer and converter file dialogs.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/include/ModelFormatFilters.h",
+          "detail": "Code is wired and builds; the new dialog filters have not been opened by hand."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Code is wired and builds; the new dialog filters have not been opened by hand."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Code is wired and builds; the new dialog filters have not been opened by hand.",
+        "what_needs_checking": "Open both file dialogs, pick a new format in each, and convert a .usd file with the converter."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-023223",
+      "last_updated_review_id": "rev-20270101-023223"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "bfc360b",
+      "commit_sha": "cb65b44",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
-        "total_tasks": 32,
-        "completed_count": 30,
+        "total_tasks": 35,
+        "completed_count": 32,
         "remaining_count": 1,
-        "needs_verification_count": 1,
-        "verified_completion_pct": 93.8
+        "needs_verification_count": 2,
+        "verified_completion_pct": 91.4
       },
       "tasks": []
     }
@@ -1689,6 +1784,43 @@
           "from_status": null,
           "to_status": "needs_verification",
           "reason": "New feature added on 2026-12-31."
+        }
+      ],
+      "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-023223",
+      "reviewed_at": "2027-01-01T02:32:23+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 35,
+        "completed_count": 32,
+        "remaining_count": 1,
+        "needs_verification_count": 2,
+        "verified_completion_pct": 91.4
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-033",
+          "title": "Open 35 more model formats through Assimp",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2027-01-01."
+        },
+        {
+          "task_id": "TASK-034",
+          "title": "Open .blend, USD and Alembic through an installed Blender",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2027-01-01."
+        },
+        {
+          "task_id": "TASK-035",
+          "title": "New formats appear in the viewer and converter file dialogs",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "New feature added on 2027-01-01."
         }
       ],
       "archive_path": null

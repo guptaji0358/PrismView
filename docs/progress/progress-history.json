@@ -379,6 +379,43 @@
         }
       ],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-023223",
+      "reviewed_at": "2027-01-01T02:32:23+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 35,
+        "completed_count": 32,
+        "remaining_count": 1,
+        "needs_verification_count": 2,
+        "verified_completion_pct": 91.4
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-033",
+          "title": "Open 35 more model formats through Assimp",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2027-01-01."
+        },
+        {
+          "task_id": "TASK-034",
+          "title": "Open .blend, USD and Alembic through an installed Blender",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2027-01-01."
+        },
+        {
+          "task_id": "TASK-035",
+          "title": "New formats appear in the viewer and converter file dialogs",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "New feature added on 2027-01-01."
+        }
+      ],
+      "archive_path": null
     }
   ]
 }
