@@ -5,6 +5,7 @@
 
 #include <QClipboard>
 #include <QCollator>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -44,6 +45,10 @@ ViewerController::ViewerController(QObject* parent)
     m_zoomTimer.setInterval(16);
     connect(&m_zoomTimer, &QTimer::timeout, this, &ViewerController::onZoomTick);
 
+    m_fileTimer.setInterval(700);
+    connect(&m_fileTimer, &QTimer::timeout, this, &ViewerController::checkModelFile);
+    m_fileTimer.start();
+
     connect(&m_loadWatcher, &QFutureWatcher<AsyncLoadOutcome>::finished, this, [this]() {
         const AsyncLoadOutcome out = m_loadWatcher.result();
         // Discard stale results if another load or close occurred.
@@ -66,7 +71,7 @@ ViewerController::ViewerController(QObject* parent)
             persistCurrentSettings();
             emit recentFilesChanged();
         }
-        applyLoadedModel(out.model);
+        applyLoadedModel(out.model, out.generation == m_keepViewGeneration);
     });
 }
 
@@ -112,6 +117,7 @@ ViewerController::SettingsData ViewerController::loadSettings(QSettings& setting
     const QString theme = settings.value(QStringLiteral("ui/activeTheme"), QStringLiteral("prism_dark")).toString().trimmed();
     data.activeTheme = theme.isEmpty() ? QStringLiteral("prism_dark") : theme;
     data.fontScale = std::clamp(settings.value(QStringLiteral("ui/fontScale"), 1.0).toDouble(), 0.8, 1.5);
+    data.autoReload = settings.value(QStringLiteral("ui/autoReload"), true).toBool();
     return data;
 }
 
@@ -124,6 +130,7 @@ void ViewerController::saveSettings(QSettings& settings, const SettingsData& dat
     settings.setValue(QStringLiteral("view/unitSystem"), std::clamp(data.unitSystem, 0, 2));
     settings.setValue(QStringLiteral("ui/activeTheme"), data.activeTheme.trimmed().isEmpty() ? QStringLiteral("prism_dark") : data.activeTheme);
     settings.setValue(QStringLiteral("ui/fontScale"), std::clamp(data.fontScale, 0.8, 1.5));
+    settings.setValue(QStringLiteral("ui/autoReload"), data.autoReload);
     settings.sync();
 }
 
@@ -208,6 +215,7 @@ void ViewerController::restorePersistedSettings() {
     m_unitSystem = data.unitSystem;
     m_activeTheme = data.activeTheme;
     m_fontScale = data.fontScale;
+    m_autoReload = data.autoReload;
 
     pv::CoreBridge::clearRecentFiles();
     for (auto it = data.recentFiles.crbegin(); it != data.recentFiles.crend(); ++it) {
@@ -226,6 +234,7 @@ void ViewerController::persistCurrentSettings() const {
     data.unitSystem = m_unitSystem;
     data.activeTheme = m_activeTheme;
     data.fontScale = m_fontScale;
+    data.autoReload = m_autoReload;
     saveSettings(settings, data);
 }
 
@@ -242,6 +251,8 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
     if (path.isEmpty()) return;
 
     m_requestedPath = path;
+    m_loadedStamp = fileStamp(path);
+    m_seenStamp = m_loadedStamp;
     m_errorMessage.clear();
     emit errorChanged();
 
@@ -273,6 +284,30 @@ void ViewerController::openModel(const QString& filePathOrUrl) {
     m_loadWatcher.setFuture(future);
 }
 
+QString ViewerController::fileStamp(const QString& path) {
+    const QFileInfo info(path);
+    if (!info.isFile()) return {};
+    return QStringLiteral("%1/%2").arg(info.size()).arg(info.lastModified().toMSecsSinceEpoch());
+}
+
+void ViewerController::setAutoReload(bool enabled) {
+    if (m_autoReload == enabled) return;
+    m_autoReload = enabled;
+    persistCurrentSettings();
+    emit uiSettingsChanged();
+}
+
+void ViewerController::checkModelFile() {
+    if (!m_autoReload || m_isLoading || m_requestedPath.isEmpty()) return;
+    const QString stamp = fileStamp(m_requestedPath);
+    // An exporter may still be writing, or may be replacing the file: wait until two checks agree.
+    const bool settled = stamp == m_seenStamp;
+    m_seenStamp = stamp;
+    if (!settled || stamp.isEmpty() || stamp == m_loadedStamp) return;
+    openModel(QString(m_requestedPath));
+    m_keepViewGeneration = pv::CoreBridge::currentGeneration();
+}
+
 void ViewerController::loadReferenceCube() {
     m_requestedPath.clear();
     pv::CoreBridge::nextGeneration();
@@ -285,7 +320,7 @@ void ViewerController::loadReferenceCube() {
     applyLoadedModel(cube);
 }
 
-void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
+void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model, bool keepView) {
     cancelZoom();
     m_animTimer.stop();
     m_isPlaying = false;
@@ -311,7 +346,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model) {
             }
         }
         m_sceneRevision++;
-        if (m_activeModel) {
+        if (m_activeModel && !keepView) {
             m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
         }
     }

@@ -165,6 +165,14 @@ Item {
                 onActivated: (idx) => viewer.debugMode = idx
             }
 
+            StudioButton {
+                width: parent.width
+                text: viewer.autoReload ? "Auto-reload: on" : "Auto-reload: off"
+                iconName: "rotate"
+                checked: viewer.autoReload
+                onClicked: viewer.autoReload = !viewer.autoReload
+            }
+
             // Morph target sliders.
             Section { visible: viewer.hasMorphTargets; text: "MORPH TARGETS" }
             Repeater {

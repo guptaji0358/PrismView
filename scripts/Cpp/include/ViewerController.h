@@ -74,6 +74,9 @@ class ViewerController : public QObject {
     Q_PROPERTY(QVariantList nodeVisibility READ nodeVisibility NOTIFY modelChanged)
     Q_PROPERTY(int hiddenRevision READ hiddenRevision NOTIFY hiddenNodesChanged)
 
+    // Load the open file again when it changes on disk.
+    Q_PROPERTY(bool autoReload READ autoReload WRITE setAutoReload NOTIFY uiSettingsChanged)
+
     // Turntable auto-rotate & camera orientation
     Q_PROPERTY(bool turntableEnabled READ turntableEnabled WRITE setTurntableEnabled NOTIFY turntableChanged)
     Q_PROPERTY(double turntableSpeed READ turntableSpeed WRITE setTurntableSpeed NOTIFY turntableChanged)
@@ -106,6 +109,7 @@ public:
         int unitSystem = 0; // 0 = m, 1 = cm, 2 = mm
         QString activeTheme = QStringLiteral("prism_dark");
         double fontScale = 1.0;
+        bool autoReload = true;
     };
 
     explicit ViewerController(QObject* parent = nullptr);
@@ -255,6 +259,10 @@ public:
     void setOrthographic(bool ortho);
     bool inspectorOpen() const { return m_inspectorOpen; }
     void setInspectorOpen(bool open);
+    bool autoReload() const { return m_autoReload; }
+    void setAutoReload(bool enabled);
+    // One look at the open file. A change is loaded once the file has stopped changing.
+    void checkModelFile();
     QString activeTheme() const { return m_activeTheme; }
     void setActiveTheme(const QString& themeId);
     double fontScale() const { return m_fontScale; }
@@ -319,7 +327,7 @@ private:
         QString error;
     };
 
-    void applyLoadedModel(std::shared_ptr<pv::SceneModel> model);
+    void applyLoadedModel(std::shared_ptr<pv::SceneModel> model, bool keepView = false);
     void onAnimationTick();
     void onTurntableTick();
     void onZoomTick();
@@ -328,6 +336,8 @@ private:
     void persistCurrentSettings() const;
     void restorePersistedSettings();
     QString normalizePath(const QString& pathOrUrl) const;
+    // Size and modification time; empty while the file is missing.
+    static QString fileStamp(const QString& path);
 
     // Last file asked for, so Next/Previous move on while a load runs or after it fails.
     QString m_requestedPath;
@@ -387,6 +397,12 @@ private:
     double m_animationTime = 0.0;
     QTimer m_animTimer;
     QElapsedTimer m_animClock; // real time between animation ticks
+
+    bool m_autoReload = true;
+    QString m_loadedStamp; // stamp of the file when its load started
+    QString m_seenStamp;   // stamp at the previous check
+    uint64_t m_keepViewGeneration = 0; // load that keeps the camera
+    QTimer m_fileTimer;
 
     QFutureWatcher<AsyncLoadOutcome> m_loadWatcher;
 };
