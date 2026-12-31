@@ -3,37 +3,40 @@
   "project": {
     "name": "PrismView",
     "root_path": ".",
-    "scope": "Roadmap items in .claude/docs/ROADMAP.md (current checkout only)"
+    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 (master)"
   },
   "review": {
-    "review_id": "rev-20261230-190625",
-    "reviewed_at": "2026-12-30T19:06:25+05:30",
+    "review_id": "rev-20261231-223944",
+    "reviewed_at": "2026-12-31T22:39:44+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
-    "interaction_mode": "asking_window",
+    "interaction_mode": "skipped_defaults",
     "assumptions": [
-      "Scope is the roadmap in .claude/docs/ROADMAP.md."
+      "Kept the previous settings: equal weighting, standard dashboard, preserved history.",
+      "The six features requested on 2026-12-31 are in scope although ROADMAP.md does not list them."
     ],
     "limitations": [
-      "Verified with Qt 6.12.1, not the documented 6.12.0, which is no longer on this machine.",
-      "TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb."
+      "TASK-001 to TASK-026 keep their earlier status and evidence notes; only file paths were refreshed and the test suite re-run.",
+      "Nothing from this review is pushed, so CI has not run on these commits.",
+      "package_windows.ps1 gained the Draco licence line and has not been run since.",
+      "TASK-026 visual QA evidence is from the 2026-12-27 review."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 96.2,
+    "verified_completion_pct": 93.8,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 0.0,
-    "remaining_pct": 3.8,
+    "needs_verification_pct": 3.1,
+    "remaining_pct": 3.1,
     "weights_source": "none",
-    "notes": "Equal weighting: each of 26 roadmap items counts 1/26. Verified completion = completed / total."
+    "notes": "Equal weighting: each of 32 items counts 1/32. Verified completion = completed / total."
   },
   "statistics": {
-    "total_tasks": 26,
-    "completed_count": 25,
+    "total_tasks": 32,
+    "completed_count": 30,
     "remaining_count": 1,
-    "needs_verification_count": 0,
+    "needs_verification_count": 1,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -66,6 +69,14 @@
         "remaining": 1,
         "needs_verification": 0,
         "verified_completion_pct": 85.7
+      },
+      {
+        "name": "Phase 4 - Inspection Tools & Formats",
+        "total": 6,
+        "completed": 5,
+        "remaining": 0,
+        "needs_verification": 1,
+        "verified_completion_pct": 83.3
       }
     ]
   },
@@ -136,7 +147,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/CoreBridge.cpp",
+          "location": "scripts/Cpp/src/CoreBridge.cpp",
           "detail": "pv_core.h, lib.rs and CoreBridge.cpp present; pv_tests passed."
         }
       ],
@@ -161,7 +172,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/Renderer.cpp",
+          "location": "scripts/Cpp/src/Renderer.cpp",
           "detail": "Renderer.cpp, app/qml/Main.qml; GL 3.3 references in app/main.cpp and Renderer.cpp; build succeeded."
         }
       ],
@@ -186,7 +197,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/ModelLoader.cpp",
+          "location": "scripts/Cpp/src/ModelLoader.cpp",
           "detail": "ModelLoader.cpp handles the formats; pv_tests suite passed."
         }
       ],
@@ -211,12 +222,12 @@
       "evidence": [
         {
           "type": "code",
-          "location": "app/qml/AnimationDock.qml",
+          "location": "scripts/Qml/AnimationDock.qml",
           "detail": "AnimationDock.qml and ViewerController.cpp; covered by testPhase3UnitsAnimationMorphAndFbx."
         },
         {
           "type": "test",
-          "location": "tests/test_engine.cpp",
+          "location": "scripts/Tests/test_engine.cpp",
           "detail": "testGltfAnimationInterpolation (STEP and CUBICSPLINE, fixed in ccaa04c) passed in a standalone loader build."
         }
       ],
@@ -241,7 +252,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "app/qml/InspectorDrawer.qml",
+          "location": "scripts/Qml/InspectorDrawer.qml",
           "detail": "InspectorDrawer.qml present; cleanup referenced in app/main.cpp."
         }
       ],
@@ -266,7 +277,7 @@
       "evidence": [
         {
           "type": "test",
-          "location": "build.ps1",
+          "location": "scripts/PowerShell/build.ps1",
           "detail": "build.ps1 -RunTests at b047992 with Qt 6.12.1 msvc2022_64 (PV_QT_DIR): cargo test 10/10 passed, pv_tests passed, pytest 3/3 passed; pv_converter_tests passed (one Blender-missing check skipped)."
         }
       ],
@@ -291,7 +302,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/Renderer.cpp",
+          "location": "scripts/Cpp/src/Renderer.cpp",
           "detail": "Shadow and light rig code in Renderer.cpp, exposure/azimuth controls in Main.qml; testTangentsShadowAndTelemetry passed."
         }
       ],
@@ -316,7 +327,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/ModelLoader.cpp",
+          "location": "scripts/Cpp/src/ModelLoader.cpp",
           "detail": "stbi_loadf_from_memory in ModelLoader.cpp; skybox in Renderer.cpp; testPhase2LightingAndHdr passed."
         }
       ],
@@ -341,7 +352,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "app/qml/Theme.qml",
+          "location": "scripts/Qml/Theme.qml",
           "detail": "Theme.qml generated by scripts/generate_theme.py during build; turntable in ViewerController.cpp; OrientationGizmo.qml present."
         }
       ],
@@ -366,7 +377,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/FbxLoader.cpp",
+          "location": "scripts/Cpp/src/FbxLoader.cpp",
           "detail": "FbxLoader.cpp and ufbx in engine/CMakeLists.txt; testPhase3UnitsAnimationMorphAndFbx passed."
         }
       ],
@@ -391,7 +402,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/Renderer.cpp",
+          "location": "scripts/Cpp/src/Renderer.cpp",
           "detail": "Shadow pass in Renderer.cpp; testTangentsShadowAndTelemetry passed."
         }
       ],
@@ -416,7 +427,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/include/SceneData.h",
+          "location": "scripts/Cpp/include/SceneData.h",
           "detail": "computeMeshTangents in SceneData.h, FbxLoader.cpp and ModelLoader.cpp; tangent test passed."
         }
       ],
@@ -441,17 +452,17 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/Renderer.cpp#L43-L67",
+          "location": "scripts/Cpp/src/Renderer.cpp",
           "detail": "Skinning vertex shader (fetchJointMatrix, texelFetch(uJointTex, ...), uSkinned, uJointBase, uJointCount) in PBR and shadow depth shaders."
         },
         {
           "type": "code",
-          "location": "engine/src/Renderer.cpp#L830-L905",
+          "location": "scripts/Cpp/src/Renderer.cpp",
           "detail": "uploadSkinPalettes packs joint matrices into GL_RGBA32F texture (kJointTexWidth=1024, 256 mat4s/row)."
         },
         {
           "type": "test",
-          "location": "tests/test_engine.cpp#L351-L540",
+          "location": "scripts/Tests/test_engine.cpp",
           "detail": "testGltfSkinAndEmissiveStrength and testLargeSkinPaletteAbove128Joints (300 joints) passed; PrismView.exe --smoke-quit-ms 1500 loaded a synthetic animated skinned GLB cleanly (exit 0)."
         }
       ],
@@ -476,7 +487,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/include/SceneData.h",
+          "location": "scripts/Cpp/include/SceneData.h",
           "detail": "Morph data in SceneData.h and Renderer.h; morph slider in InspectorDrawer.qml; testPhase3UnitsAnimationMorphAndFbx passed."
         }
       ],
@@ -501,7 +512,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "app/qml/Main.qml",
+          "location": "scripts/Qml/Main.qml",
           "detail": "Parts sheet calls viewer.setNodeHidden in Main.qml."
         }
       ],
@@ -526,7 +537,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/ViewerController.cpp",
+          "location": "scripts/Cpp/src/ViewerController.cpp",
           "detail": "BoundsBox in InspectorDrawer.qml; unit handling in ViewerController.cpp; testPhase3UnitsAnimationMorphAndFbx passed."
         }
       ],
@@ -551,7 +562,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "app/qml/AnimationDock.qml",
+          "location": "scripts/Qml/AnimationDock.qml",
           "detail": "frame step and A-B controls in AnimationDock.qml and ViewerController.cpp."
         }
       ],
@@ -581,7 +592,7 @@
       "evidence": [
         {
           "type": "code",
-          "location": "engine/src/ViewerController.cpp",
+          "location": "scripts/Cpp/src/ViewerController.cpp",
           "detail": "QSettings used in ViewerController.cpp."
         }
       ],
@@ -631,12 +642,12 @@
       "evidence": [
         {
           "type": "code",
-          "location": "core/src/lib.rs#L417-L471",
+          "location": "scripts/Rust/src/lib.rs",
           "detail": "resolve_relative_path_safe / pv_resolve_relative_path blocks ../ traversal, absolute paths, drive prefixes, and empty paths; verified by Rust unit test resolve_relative_path_blocks_traversal_and_absolute and C++ testCoreBridge."
         },
         {
           "type": "code",
-          "location": "engine/src/ModelLoader.cpp#L72-L77",
+          "location": "scripts/Cpp/src/ModelLoader.cpp",
           "detail": "kMaxHdrFileBytes = 256 MiB (line 72, enforced at line 1007) and INT_MAX guards before stbi_load_from_memory (line 75) and stbi_loadf_from_memory (line 1016); FbxLoader.cpp enforces INT_MAX guards at lines 41 and 66."
         }
       ],
@@ -745,7 +756,7 @@
         },
         {
           "type": "visual",
-          "location": "engine/src/ViewportItem.cpp#L96-L195",
+          "location": "scripts/Cpp/src/ViewportItem.cpp",
           "detail": "Visually inspected all 6 rendered PNG screenshots: PBR/emissive on DamagedHelmet, mirrored tangent-space normals on NormalTangentMirrorTest, mid-stride skeletal skinning on CesiumMan, morph cube, PCF shadow on shadow_anim_test, and all 8 progressive tiles on large_progressive_test."
         }
       ],
@@ -758,21 +769,196 @@
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
       "last_updated_review_id": "rev-20261227-171500"
+    },
+    {
+      "id": "TASK-027",
+      "title": "PLY model viewing",
+      "description": "PLY model viewing.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/ModelLoader.cpp",
+          "detail": "Loader test for PLY passed; not opened by hand in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Tests/test_engine.cpp",
+          "detail": "Loader test for PLY passed; not opened by hand in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Loader test for PLY passed; not opened by hand in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261231-223944",
+      "last_updated_review_id": "rev-20261231-223944"
+    },
+    {
+      "id": "TASK-028",
+      "title": "Reload the open model when its file changes",
+      "description": "Reload the open model when its file changes.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/ViewerController.cpp",
+          "detail": "Seen in the running app on 2026-12-31: a rewritten STL reloaded and kept the view. No automated test."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "runtime_observation",
+        "detail": "Seen in the running app on 2026-12-31: a rewritten STL reloaded and kept the view. No automated test.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261231-223944",
+      "last_updated_review_id": "rev-20261231-223944"
+    },
+    {
+      "id": "TASK-029",
+      "title": "Measure the distance between two surface points",
+      "description": "Measure the distance between two surface points.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/Picking.cpp",
+          "detail": "Picking test passed and a distance was shown in the running app; not tried on animated models. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/MeasureOverlay.qml",
+          "detail": "Picking test passed and a distance was shown in the running app; not tried on animated models. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Picking test passed and a distance was shown in the running app; not tried on animated models. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261231-223944",
+      "last_updated_review_id": "rev-20261231-223944"
+    },
+    {
+      "id": "TASK-030",
+      "title": "Section cut along X, Y or Z",
+      "description": "Section cut along X, Y or Z.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/Picking.cpp",
+          "detail": "Cut test passed and Cut along X was seen in the app; Y, Z and flip were not clicked. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/Renderer.cpp",
+          "detail": "Cut test passed and Cut along X was seen in the app; Y, Z and flip were not clicked. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Cut test passed and Cut along X was seen in the app; Y, Z and flip were not clicked. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261231-223944",
+      "last_updated_review_id": "rev-20261231-223944"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Draco-compressed glTF loading",
+      "description": "Draco-compressed glTF loading.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/GltfDraco.cpp",
+          "detail": "Compressed sphere matches the plain export and renders in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Tests/assets/sphere_draco.glb",
+          "detail": "Compressed sphere matches the plain export and renders in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Compressed sphere matches the plain export and renders in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261231-223944",
+      "last_updated_review_id": "rev-20261231-223944"
+    },
+    {
+      "id": "TASK-032",
+      "title": "Converter asks before replacing an existing file",
+      "description": "Converter asks before replacing an existing file.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/ConverterController.cpp",
+          "detail": "Implemented and builds; the dialog has never been clicked through and has no test."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Implemented and builds; the dialog has never been clicked through and has no test."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Implemented and builds; the dialog has never been clicked through and has no test.",
+        "what_needs_checking": "Convert to a file that already exists, then try both Cancel and Replace."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261231-223944",
+      "last_updated_review_id": "rev-20261231-223944"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "109f160",
+      "commit_sha": "bfc360b",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
-        "total_tasks": 26,
-        "completed_count": 25,
+        "total_tasks": 32,
+        "completed_count": 30,
         "remaining_count": 1,
-        "needs_verification_count": 0,
-        "verified_completion_pct": 96.2
+        "needs_verification_count": 1,
+        "verified_completion_pct": 93.8
       },
       "tasks": []
     }

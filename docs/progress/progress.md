@@ -1,15 +1,15 @@
 # PrismView progress
 
-- Scope: Roadmap items in .claude/docs/ROADMAP.md (current checkout only)
-- Review ID: `rev-20261230-190625`
-- Reviewed at: 2026-12-30T19:06:25+05:30
+- Scope: Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 (master)
+- Review ID: `rev-20261231-223944`
+- Reviewed at: 2026-12-31T22:39:44+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
 
 | Completed | Remaining | Needs verification | Total | Verified completion | Method |
 |---|---|---|---|---|---|
-| 25 | 1 | 0 | 26 | 96.2% | equal |
+| 30 | 1 | 1 | 32 | 93.8% | equal |
 
 ## Completed
 
@@ -38,21 +38,22 @@
 - [x] **TASK-023: CI workflow scaffold** — ci.yml defines build and test steps.
 - [x] **TASK-024: Configure Git remote and verify CI run** — Confirmed origin remote and verified latest GitHub Actions CI runs for ci.yml completed with success.
 - [x] **TASK-026: Large-asset visual QA and progressive texture upload with telemetry** — Verified progressive texture upload, PV_TELEMETRY=1 metrics, and visual screenshots across 6/7 assets (4 Khronos glTF-Sample-Assets + 2 synthetic shadow/progressive GLBs). User-local file Claude Starburst Face-20261217-190343.glb was not present on disk.
+- [x] **TASK-027: PLY model viewing** — Loader test for PLY passed; not opened by hand in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
+- [x] **TASK-028: Reload the open model when its file changes** — Seen in the running app on 2026-12-31: a rewritten STL reloaded and kept the view. No automated test.
+- [x] **TASK-029: Measure the distance between two surface points** — Picking test passed and a distance was shown in the running app; not tried on animated models. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
+- [x] **TASK-030: Section cut along X, Y or Z** — Cut test passed and Cut along X was seen in the app; Y, Z and flip were not clicked. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
+- [x] **TASK-031: Draco-compressed glTF loading** — Compressed sphere matches the plain export and renders in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
 
 ## Remaining Tasks
+
+### Phase 3 - Desktop Polish, Hardening & Packaging
 
 - [ ] **TASK-025: Windows installer and code signing** — No installer script or signing configuration found in the repository.
 
 ## Needs Verification
 
-- None.
+- [ ] **Needs verification: TASK-032: Converter asks before replacing an existing file** — Convert to a file that already exists, then try both Cancel and Replace.
 
-## Task Dependencies
+## Branch Breakdown
 
-- TASK-019 depends on TASK-006
-- TASK-024 depends on TASK-023
-
-## Limitations
-
-- Verified with Qt 6.12.1, not the documented 6.12.0, which is no longer on this machine.
-- TASK-026 visual QA evidence is from the 2026-12-27 review, which did not have the user-local asset Claude Starburst Face-20261217-190343.glb.
+All local and remote branches are contained in `master` (`bfc360b`).

@@ -321,6 +321,64 @@
         "verified_completion_pct": 96.2
       },
       "status_changes": []
+    },
+    {
+      "review_id": "rev-20261231-223944",
+      "reviewed_at": "2026-12-31T22:39:44+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 (master)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 32,
+        "completed_count": 30,
+        "remaining_count": 1,
+        "needs_verification_count": 1,
+        "verified_completion_pct": 93.8
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-027",
+          "title": "PLY model viewing",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2026-12-31."
+        },
+        {
+          "task_id": "TASK-028",
+          "title": "Reload the open model when its file changes",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2026-12-31."
+        },
+        {
+          "task_id": "TASK-029",
+          "title": "Measure the distance between two surface points",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2026-12-31."
+        },
+        {
+          "task_id": "TASK-030",
+          "title": "Section cut along X, Y or Z",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2026-12-31."
+        },
+        {
+          "task_id": "TASK-031",
+          "title": "Draco-compressed glTF loading",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "New feature added on 2026-12-31."
+        },
+        {
+          "task_id": "TASK-032",
+          "title": "Converter asks before replacing an existing file",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "New feature added on 2026-12-31."
+        }
+      ],
+      "archive_path": null
     }
   ]
 }
