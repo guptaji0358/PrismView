@@ -28,14 +28,14 @@
   - **Progressive upload (`PV_TELEMETRY=1`):** `large_progressive_test.glb` created placeholders in `0.42 ms`, streamed 8 meshes across 4 frames (`1.82–3.08 ms`/chunk, 2 meshes/frame), streamed 4×2048² textures 1/frame (`5.84–18.43 ms`/chunk), and ran steady-state frames in `0.10–0.34 ms` with zero multi-second stalls. `DamagedHelmet.glb` (85.1 MB CPU, 5×2048² textures) streamed in `0.58 ms` initial + `0.59 ms` mesh + `10.64–19.71 ms`/texture, steady-state `0.08–0.23 ms`.
   - **Animation, shadows & normals:** Verified skeletal skinning (`CesiumMan.glb` across `0.0s`/`0.5s`/`1.0s`), morph target deformation (`AnimatedMorphCube.glb` across `0.0s`/`1.0s`/`2.0s`), rotating node + 2048×2048 PCF shadow sweep (`shadow_anim_test.glb`), tangent handedness across mirrored UVs (`NormalTangentMirrorTest.glb` Geometry/Normal/V-Mirror/U-Mirror columns), and PBR + HDR IBL reflections (`DamagedHelmet.glb`).
   - **QA fixes applied:** Added `emissiveTexture` and `occlusionTexture` support (`SceneData.h`, `ModelLoader.cpp`, `FbxLoader.cpp`, `Renderer.cpp`); updated `SceneModel::recomputeStatsAndBounds()` to evaluate initial-pose skin joint palettes for accurate skinned framing and shadows; increased key-light shadow occlusion factor from `0.82` to `0.94`; fixed `StudioComboBox.qml` `arrowCanvas.requestPaint()` TypeError, `OrientationGizmo.qml` quoted `"Segoe UI"` Canvas font warning, and `Main.qml` left-edge HUD pill clipping via clipped `Flickable`.
-  - **Earlier note:** `Betta splendens.glb` uses `KHR_draco_mesh_compression` which is not decoded by `cgltf` alone.
+  - **Earlier note:** `Betta splendens.glb` uses `KHR_draco_mesh_compression`; Draco decoding was added later and not re-tried on that file.
 
 ## Untrusted Input Rules (audit 2026-12-30)
 
 - glTF: files are read through a UTF-8 callback (not cgltf's `fopen`), URIs are percent-decoded, external buffers and textures must stay inside the model folder, and `cgltf_validate` runs before any accessor is read.
 - `ModelLoader::loadFromFile` and `MeshConverter::convert` catch exceptions: both run on worker threads. The converter rejects face indices past the last vertex.
 - Converter meshes use glTF UVs (v = 0 at the top); OBJ and PLY readers and writers flip v. A Blender export times out after 10 minutes and is cancelled when the app quits.
-- glTF sizes are checked without overflow (`gltfSizesAreSane`) before `cgltf_validate`, which wraps on huge counts. Sparse accessors are expanded by `AccessorReader` (cgltf's element readers skip them); sparse triangle indices and required Draco/meshopt compression are reported as unsupported.
+- glTF sizes are checked without overflow (`gltfSizesAreSane`) before `cgltf_validate`, which wraps on huge counts. Sparse accessors are expanded by `AccessorReader` (cgltf's element readers skip them); sparse triangle indices and required meshopt compression are reported as unsupported; Draco is decoded (`GltfDraco.cpp`).
 - Non-finite positions are left out of bounds; the converter rejects them, and writes through `<output>.part` then renames.
 - OBJ/MTL: options before a texture file name (`-bm`, `-s`, `-o`, ...) are skipped and `map_kd`/`map_bump` match in any case; a face corner without `vn` gets that triangle's normal.
 - `--screenshot` exits with code 1 when the model load or the PNG write fails.

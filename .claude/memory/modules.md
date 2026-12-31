@@ -32,6 +32,7 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 - `scripts/Cpp/include/EnvironmentFilter.h`, `scripts/Cpp/src/EnvironmentFilter.cpp` — prefiltered environment, irradiance and BRDF LUT built on HDR upload.
 - `scripts/Cpp/include/Accumulator.h`, `scripts/Cpp/src/Accumulator.cpp` — still-camera jittered sample averaging on the viewport framebuffer.
 - `scripts/Cpp/include/TriangleOrder.h`, `scripts/Cpp/src/TriangleOrder.cpp` — vertex-cache triangle reorder (Tipsify), run on the load worker thread for every non-Blend mesh; vertices and winding unchanged.
+- `scripts/Cpp/include/Picking.h`, `scripts/Cpp/src/Picking.cpp` — camera ray, point projection, section plane and CPU surface picking; used by the measure tool (`scripts/Qml/MeasureOverlay.qml`) and the renderer's `uClipPlane`.
 - `scripts/Cpp/include/ShaderCommon.h` — GLSL shared by shaders (AgX, equirect mapping).
 - `scripts/Cpp/include/PartSplitter.h`, `scripts/Cpp/src/PartSplitter.cpp` — Part nodes for formats without a hierarchy: STL pieces that share no vertex position become `Part N` (largest first; over 1000 pieces stays whole). OBJ parts come from `o`/`g` names (one mesh per part and material).
 - `scripts/Cpp/include/ViewportItem.h`, `scripts/Cpp/src/ViewportItem.cpp` — `QQuickFramebufferObject` hosting `ViewportFboRenderer` with revision-based scene/HDR sync and render-thread PNG/clipboard screenshot capture (incl. transparent BG).
@@ -52,6 +53,8 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 
 ## `third_party/` & `scripts/Tests/`
 
+- `scripts/Cpp/src/GltfDraco.cpp` — decodes Draco primitives and repoints their accessors at the decoded data, so `loadGltf` reads them unchanged.
+- `third_party/draco/` — vendored Draco 1.5.9 source (Apache-2.0), built as a static library by the root `CMakeLists.txt`.
 - `third_party/` — `cgltf.h` v1.14 (`LICENSE.cgltf`), `stb_image.h` (`LICENSE.stb_image`), `ufbx.h`/`ufbx.c` (`LICENSE.ufbx`), `blender/` (partial Blender source, mostly GPL; not built).
 - `scripts/Tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (bridge, camera/Bottom/rotateYaw, OBJ/MTL, STL, GLB alpha/skin/emissive/morph, HDR loader, lighting rig, settings INI round-trip, units, A-B loop, `FbxLoader` stub).
 - `scripts/Tests/python/generate_test_assets.py` — Generates `animated_cube.glb` (`TurntableSpin`) and `triangle.stl` into a temp directory.
