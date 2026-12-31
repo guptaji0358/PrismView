@@ -832,10 +832,7 @@ QString ViewerController::siblingModelPath(const QString& currentPath, int step)
     if (currentPath.isEmpty() || step == 0) return {};
     const QFileInfo current(currentPath);
     const QDir dir = current.absoluteDir();
-    QStringList names = dir.entryList(
-        {QStringLiteral("*.glb"), QStringLiteral("*.gltf"), QStringLiteral("*.fbx"),
-         QStringLiteral("*.obj"), QStringLiteral("*.stl"), QStringLiteral("*.ply")},
-        QDir::Files);
+    QStringList names = dir.entryList(pv::formats::wildcards(), QDir::Files);
     // The current file keeps its place in the order even if it has since been removed.
     const bool present = names.contains(current.fileName(), Qt::CaseInsensitive);
     if (!present) names.append(current.fileName());

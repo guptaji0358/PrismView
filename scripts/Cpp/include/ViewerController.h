@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelFormatFilters.h"
+
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
 #include "SceneData.h"
@@ -24,6 +26,7 @@ class ViewerController : public QObject {
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
     Q_PROPERTY(QString coreVersion READ coreVersion CONSTANT)
+    Q_PROPERTY(QStringList openNameFilters READ openNameFilters CONSTANT)
 
     // Read-only model inspection properties
     Q_PROPERTY(QString modelName READ modelName NOTIFY modelChanged)
@@ -107,6 +110,7 @@ class ViewerController : public QObject {
     Q_PROPERTY(double loopEnd READ loopEnd NOTIFY animationChanged)
 
 public:
+    QStringList openNameFilters() const { return pv::formats::nameFilters(); }
     struct SettingsData {
         QStringList recentFiles;
         int backgroundPreset = 0;
