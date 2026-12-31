@@ -348,6 +348,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model, b
         }
         m_sceneRevision++;
         m_measurePoints.clear();
+        if (!keepView) m_sectionAxis = 0;
         if (m_activeModel && !keepView) {
             m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
         }
@@ -358,6 +359,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model, b
         : QStringLiteral("Ready.");
     emit modelChanged();
     emit measureChanged();
+    emit sectionChanged();
     emit morphChanged();
     emit animationChanged();
     emit statusChanged();
@@ -425,6 +427,7 @@ void ViewerController::closeModel() {
         m_morphOverrides.clear();
         m_sceneRevision++;
         m_measurePoints.clear();
+        m_sectionAxis = 0;
     }
 
     m_statusMessage = QStringLiteral("Model closed — GPU resources released.");
@@ -432,6 +435,7 @@ void ViewerController::closeModel() {
     emit errorChanged();
     emit modelChanged();
     emit measureChanged();
+    emit sectionChanged();
     emit morphChanged();
     emit animationChanged();
     emit statusChanged();
@@ -461,6 +465,7 @@ void ViewerController::pickMeasurePoint(double x, double y, double width, double
     pose.timeSec = static_cast<float>(m_animationTime);
     pose.hiddenNodes = &m_hiddenNodes;
     pose.morphOverrides = &m_morphOverrides;
+    pose.clip = sectionClip();
     pv::Vec3 hit;
     if (!pv::pickSurface(*m_activeModel, pose,
                          pv::cameraRay(m_camera, static_cast<float>(width / height), ndcX, ndcY), hit)) {
@@ -496,6 +501,34 @@ QString ViewerController::measureText() const {
     const QString suffix = m_unitSystem == 1 ? QStringLiteral(" cm")
         : (m_unitSystem == 2 ? QStringLiteral(" mm") : QStringLiteral(" m"));
     return QString::number(metres * scale, 'f', m_unitSystem == 2 ? 1 : (m_unitSystem == 1 ? 2 : 3)) + suffix;
+}
+
+void ViewerController::setSectionAxis(int axis) {
+    const int next = std::clamp(axis, 0, 3);
+    if (m_sectionAxis == next) return;
+    m_sectionAxis = next;
+    emit sectionChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setSectionPosition(double position) {
+    const double next = std::clamp(position, 0.0, 1.0);
+    if (m_sectionPosition == next) return;
+    m_sectionPosition = next;
+    emit sectionChanged();
+    emit requestViewportUpdate();
+}
+
+void ViewerController::setSectionFlip(bool flip) {
+    if (m_sectionFlip == flip) return;
+    m_sectionFlip = flip;
+    emit sectionChanged();
+    emit requestViewportUpdate();
+}
+
+pv::Vec4 ViewerController::sectionClip() const {
+    if (!m_activeModel) return {0.0f, 0.0f, 0.0f, 0.0f};
+    return pv::sectionPlane(m_activeModel->bounds, m_sectionAxis, static_cast<float>(m_sectionPosition), m_sectionFlip);
 }
 
 void ViewerController::clearError() {

@@ -151,6 +151,7 @@ uniform float uEnvMaxLod;
 uniform int uHasShadowMap;
 uniform sampler2D uShadowMap;
 uniform int uSampleIndex;
+uniform vec4 uClipPlane;
 
 const float PI = 3.14159265359;
 
@@ -245,6 +246,7 @@ vec3 evalDirLight(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float meta
 }
 
 void main() {
+    if (dot(vWorldPos, uClipPlane.xyz) + uClipPlane.w > 0.0) discard;
     if (uShadingMode == 2) {
         FragColor = vec4(0.32, 0.72, 1.0, 1.0);
         return;
@@ -454,6 +456,7 @@ uniform int uJointCount;
 uniform int uSkinned;
 uniform mat4 uModel;
 uniform mat4 uLightSpaceMatrix;
+out vec3 vWorldPos;
 
 mat4 fetchJointMatrix(int jointIndex) {
     int idx = uJointBase + clamp(jointIndex, 0, uJointCount - 1);
@@ -476,13 +479,18 @@ void main() {
                   + aWeights.w * fetchJointMatrix(aJoints.w);
         localPos = skin * localPos;
     }
-    gl_Position = uLightSpaceMatrix * uModel * localPos;
+    vec4 worldPos = uModel * localPos;
+    vWorldPos = worldPos.xyz;
+    gl_Position = uLightSpaceMatrix * worldPos;
 }
 )";
 
 const char* kShadowDepthFragmentShader = R"(
 #version 330 core
+in vec3 vWorldPos;
+uniform vec4 uClipPlane;
 void main() {
+    if (dot(vWorldPos, uClipPlane.xyz) + uClipPlane.w > 0.0) discard;
 }
 )";
 
@@ -935,7 +943,8 @@ void Renderer::renderShadowMap(
     const SceneModel& model,
     const std::vector<Mat4>& worldMatrices,
     const std::vector<bool>& hiddenNodes,
-    const Mat4& lightViewProj) {
+    const Mat4& lightViewProj,
+    const Vec4& clip) {
     if (!m_shadowFbo || !m_shadowDepthTex || !m_shadowDepthShader) return;
 
     GLint prevFbo = 0;
@@ -954,6 +963,7 @@ void Renderer::renderShadowMap(
     m_shadowDepthShader->bind();
     m_shadowDepthShader->setUniformValue("uLightSpaceMatrix", toQMatrix(lightViewProj));
     m_shadowDepthShader->setUniformValue("uJointTex", 7);
+    m_shadowDepthShader->setUniformValue("uClipPlane", QVector4D(clip.x, clip.y, clip.z, clip.w));
     if (m_jointPaletteTex != 0) {
         glActiveTexture(GL_TEXTURE7);
         glBindTexture(GL_TEXTURE_2D, m_jointPaletteTex);
@@ -1412,12 +1422,14 @@ void Renderer::render(
     };
     const bool shadowStale = !m_shadowValid
         || m_shadowMeshCount != m_gpuMeshes.size()
+        || std::memcmp(&m_shadowClip, &settings.clip, sizeof(Vec4)) != 0
         || m_shadowHiddenNodes != hiddenNodes
         || !sameMatrix(m_shadowLightMat, lightSpaceMat)
         || !std::equal(worldMatrices.begin(), worldMatrices.end(),
                        m_shadowWorldMatrices.begin(), m_shadowWorldMatrices.end(), sameMatrix);
     if (useShadowMap && shadowStale) {
-        renderShadowMap(*model, worldMatrices, hiddenNodes, lightSpaceMat);
+        renderShadowMap(*model, worldMatrices, hiddenNodes, lightSpaceMat, settings.clip);
+        m_shadowClip = settings.clip;
         m_shadowValid = true;
         m_shadowLightMat = lightSpaceMat;
         m_shadowWorldMatrices = worldMatrices;
@@ -1451,6 +1463,7 @@ void Renderer::render(
     m_pbrShader->setUniformValue("uIrradianceTex", 8);
     m_pbrShader->setUniformValue("uBrdfLut", 9);
     m_pbrShader->setUniformValue("uSampleIndex", settings.sampleIndex);
+    m_pbrShader->setUniformValue("uClipPlane", QVector4D(settings.clip.x, settings.clip.y, settings.clip.z, settings.clip.w));
     m_pbrShader->setUniformValue("uShadowMap", 4);
     m_pbrShader->setUniformValue("uEmissiveTex", 5);
     m_pbrShader->setUniformValue("uOcclusionTex", 6);

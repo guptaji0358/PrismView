@@ -2,6 +2,7 @@
 #include "FbxLoader.h"
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
+#include "Picking.h"
 #include "Renderer.h"
 #include "TriangleOrder.h"
 #include "ViewerController.h"
@@ -1189,6 +1190,38 @@ static void testLoaderCraftedFiles() {
     fs::remove_all(root);
 }
 
+static void testPlyPickingAndSection() {
+    std::cout << "Running testPlyPickingAndSection...\n";
+    const fs::path path = fs::temp_directory_path() / "pv_cpp_test_quad.ply";
+    std::ofstream(path) << "ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\n"
+                           "property float z\nelement face 1\nproperty list uchar int vertex_indices\n"
+                           "end_header\n-1 -1 0\n1 -1 0\n1 1 0\n-1 1 0\n4 0 1 2 3\n";
+    const pv::LoadResult quad = pv::ModelLoader::loadFromFile(path.u8string());
+    CHECK(quad.ok && quad.model, "PLY loads in the viewer");
+    if (!quad.ok || !quad.model) return;
+    CHECK(quad.model->stats.triangleCount == 2, "PLY quad is two triangles");
+    CHECK(quad.model->meshes[0].vertices[0].normal.z > 0.99f, "missing PLY normals are computed");
+
+    pv::OrbitCamera camera;
+    camera.applyPreset(pv::CameraPreset::Front);
+    for (const bool ortho : {false, true}) {
+        camera.setOrthographic(ortho);
+        float x = 0.0f, y = 0.0f;
+        CHECK(pv::projectToNdc(camera, 1.5f, {0.5f, 0.25f, 0.0f}, x, y), "point is in front of the camera");
+        pv::Vec3 hit;
+        CHECK(pv::pickSurface(*quad.model, {}, pv::cameraRay(camera, 1.5f, x, y), hit), "ray hits the quad");
+        CHECK(std::fabs(hit.x - 0.5f) < 1e-3f && std::fabs(hit.y - 0.25f) < 1e-3f, "picked point matches");
+
+        pv::PoseView cut;
+        cut.clip = pv::sectionPlane(quad.model->bounds, 1, 0.5f, false); // removes x > 0
+        CHECK(!pv::pickSurface(*quad.model, cut, pv::cameraRay(camera, 1.5f, x, y), hit), "cut surface is not picked");
+        cut.clip = pv::sectionPlane(quad.model->bounds, 1, 0.5f, true);
+        CHECK(pv::pickSurface(*quad.model, cut, pv::cameraRay(camera, 1.5f, x, y), hit), "flipped cut keeps it");
+    }
+    std::error_code ec;
+    fs::remove(path, ec);
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -1207,6 +1240,7 @@ int main(int argc, char* argv[]) {
     testNodeVisibilityWalksAncestors();
     testPhase1SettingsAndHelpers();
     testSiblingModelPath();
+    testPlyPickingAndSection();
     testPhase2LightingAndHdr();
     testPhase3UnitsAnimationMorphAndFbx();
     testTangentsShadowAndTelemetry();

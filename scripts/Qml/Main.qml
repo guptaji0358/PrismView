@@ -390,6 +390,15 @@ Window {
                             tip: "Show / hide individual scene parts (view-only)"
                             onClicked: window.sheet = window.sheet === "parts" ? "" : "parts"
                         }
+                        StudioButton {
+                            text: "Section"
+                            iconName: "clip"
+                            implicitHeight: Math.round(26 * Theme.fontScale)
+                            enabled: viewer.hasModel
+                            checked: viewer.sectionAxis !== 0 || window.sheet === "section"
+                            tip: "Cut the view open to look inside (view-only)"
+                            onClicked: window.sheet = window.sheet === "section" ? "" : "section"
+                        }
                         StudioComboBox {
                             // Wide enough for "LIGHT STUDIO" without eliding.
                             implicitWidth: Math.round(140 * Theme.fontScale)
@@ -672,6 +681,50 @@ Window {
                             Text { text: "INTENSITY " + viewer.envIntensity.toFixed(2) + "×"; color: Theme.textMuted; font.family: Theme.fontMono; font.pixelSize: Theme.sizeMicro; anchors.verticalCenter: parent.verticalCenter }
                         }
                         StudioSlider { width: parent.width; enabled: viewer.hasEnvironment; from: 0; to: 3; value: viewer.envIntensity; onMoved: (v) => viewer.envIntensity = v }
+                    }
+                }
+
+                // Section sheet: cutting plane axis, position and side.
+                FloatingPanel {
+                    anchors.top: hud.bottom
+                    anchors.left: parent.left
+                    anchors.topMargin: 8
+                    anchors.leftMargin: Theme.edgeMargin + 120
+                    width: Math.round(260 * Theme.fontScale)
+                    height: sectionCol.implicitHeight + 24
+                    visible: window.sheet === "section"
+
+                    Column {
+                        id: sectionCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 12
+                        spacing: 8
+                        StudioComboBox {
+                            width: parent.width
+                            implicitHeight: Math.round(26 * Theme.fontScale)
+                            iconName: "clip"
+                            model: ["Off", "Cut along X", "Cut along Y", "Cut along Z"]
+                            currentIndex: viewer.sectionAxis
+                            onActivated: (idx) => viewer.sectionAxis = idx
+                        }
+                        StudioSlider {
+                            width: parent.width
+                            enabled: viewer.sectionAxis !== 0
+                            from: 0
+                            to: 1
+                            value: viewer.sectionPosition
+                            onMoved: (v) => viewer.sectionPosition = v
+                        }
+                        StudioButton {
+                            width: parent.width
+                            text: "Flip side"
+                            iconName: "rotate"
+                            enabled: viewer.sectionAxis !== 0
+                            checked: viewer.sectionFlip
+                            onClicked: viewer.sectionFlip = !viewer.sectionFlip
+                        }
                     }
                 }
 

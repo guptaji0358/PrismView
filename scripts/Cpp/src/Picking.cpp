@@ -36,6 +36,20 @@ bool projectToNdc(const OrbitCamera& camera, float aspect, const Vec3& p, float&
     return true;
 }
 
+Vec4 sectionPlane(const AABB& bounds, int axis, float position, bool flip) {
+    Vec4 plane{0.0f, 0.0f, 0.0f, 0.0f};
+    if (axis < 1 || axis > 3 || !bounds.valid()) return plane;
+    const float lo = axis == 1 ? bounds.min.x : (axis == 2 ? bounds.min.y : bounds.min.z);
+    const float hi = axis == 1 ? bounds.max.x : (axis == 2 ? bounds.max.y : bounds.max.z);
+    const float cut = lo + (hi - lo) * std::clamp(position, 0.0f, 1.0f);
+    const float sign = flip ? -1.0f : 1.0f;
+    if (axis == 1) plane.x = sign;
+    if (axis == 2) plane.y = sign;
+    if (axis == 3) plane.z = sign;
+    plane.w = -sign * cut;
+    return plane;
+}
+
 namespace {
 
 // Moller-Trumbore, both faces. Returns the distance along the ray, or a negative number on a miss.
@@ -109,6 +123,7 @@ bool pickSurface(const SceneModel& model, const PoseView& pose, const Ray& ray, 
             const float t = intersectTriangle(ray, positions[a], positions[b], positions[c]);
             if (t < 0.0f || t >= nearest) continue;
             const Vec3 point = ray.origin + ray.direction * t;
+            if (point.x * pose.clip.x + point.y * pose.clip.y + point.z * pose.clip.z + pose.clip.w > 0.0f) continue;
             nearest = t;
             hit = point;
         }

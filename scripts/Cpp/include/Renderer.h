@@ -74,6 +74,7 @@ struct RenderSettings {
     float jitterNdcX = 0.0f;
     float jitterNdcY = 0.0f;
     int sampleIndex = 0;
+    Vec4 clip{0.0f, 0.0f, 0.0f, 0.0f}; // cutting plane, see sectionPlane()
 };
 
 class Renderer : protected QOpenGLFunctions_3_3_Core {
@@ -153,7 +154,8 @@ private:
         const SceneModel& model,
         const std::vector<Mat4>& worldMatrices,
         const std::vector<bool>& hiddenNodes,
-        const Mat4& lightViewProj);
+        const Mat4& lightViewProj,
+        const Vec4& clip);
     void clearBackground(BackgroundPreset preset, bool transparentBg);
     void renderSkybox(const OrbitCamera& camera, float aspect, const RenderSettings& settings);
     void setupTextureSampling();
@@ -191,6 +193,7 @@ private:
     std::vector<Mat4> m_shadowWorldMatrices;
     std::vector<bool> m_shadowHiddenNodes;
     size_t m_shadowMeshCount = 0;
+    Vec4 m_shadowClip{0.0f, 0.0f, 0.0f, 0.0f};
 
     GLuint m_jointPaletteTex = 0;
     int m_jointTexRows = 0;

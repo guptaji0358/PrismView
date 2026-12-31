@@ -77,9 +77,12 @@ class ViewerController : public QObject {
     // Load the open file again when it changes on disk.
     Q_PROPERTY(bool autoReload READ autoReload WRITE setAutoReload NOTIFY uiSettingsChanged)
 
-    // Measure between two points picked on the surface (view-only).
+    // Measure between two points picked on the surface, and a cutting plane (view-only).
     Q_PROPERTY(bool measureActive READ measureActive WRITE setMeasureActive NOTIFY measureChanged)
     Q_PROPERTY(QString measureText READ measureText NOTIFY measureChanged)
+    Q_PROPERTY(int sectionAxis READ sectionAxis WRITE setSectionAxis NOTIFY sectionChanged)
+    Q_PROPERTY(double sectionPosition READ sectionPosition WRITE setSectionPosition NOTIFY sectionChanged)
+    Q_PROPERTY(bool sectionFlip READ sectionFlip WRITE setSectionFlip NOTIFY sectionChanged)
 
     // Turntable auto-rotate & camera orientation
     Q_PROPERTY(bool turntableEnabled READ turntableEnabled WRITE setTurntableEnabled NOTIFY turntableChanged)
@@ -191,6 +194,13 @@ public:
     bool measureActive() const { return m_measureActive; }
     void setMeasureActive(bool active);
     QString measureText() const;
+    int sectionAxis() const { return m_sectionAxis; }
+    void setSectionAxis(int axis);
+    double sectionPosition() const { return m_sectionPosition; }
+    void setSectionPosition(double position);
+    bool sectionFlip() const { return m_sectionFlip; }
+    void setSectionFlip(bool flip);
+    pv::Vec4 sectionClip() const;
 
     // Animation controls
     Q_INVOKABLE void togglePlayPause();
@@ -330,6 +340,7 @@ signals:
     void morphChanged();
     void recentFilesChanged();
     void measureChanged();
+    void sectionChanged();
     void requestViewportUpdate();
     void screenshotRequested(const QString& savePath, bool copyToClipboard, bool transparentBg);
     void screenshotSaved(const QString& savePath);
@@ -415,6 +426,9 @@ private:
 
     bool m_measureActive = false;
     std::vector<pv::Vec3> m_measurePoints; // at most two, in world space
+    int m_sectionAxis = 0; // 0 = off, 1 = X, 2 = Y, 3 = Z
+    double m_sectionPosition = 0.5;
+    bool m_sectionFlip = false;
 
     bool m_autoReload = true;
     QString m_loadedStamp; // stamp of the file when its load started

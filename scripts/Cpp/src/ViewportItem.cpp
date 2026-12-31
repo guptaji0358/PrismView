@@ -60,6 +60,7 @@ public:
         m_settings.envIntensity = static_cast<float>(ctrl->envIntensity());
         m_settings.envRotationDeg = static_cast<float>(ctrl->envRotation());
         m_settings.showSkybox = ctrl->showSkybox();
+        m_settings.clip = ctrl->sectionClip();
         m_hiddenNodes = ctrl->hiddenNodeMask();
         m_morphOverrides = ctrl->morphOverridesSnapshot();
         m_animationIndex = ctrl->currentAnimationIndex();
