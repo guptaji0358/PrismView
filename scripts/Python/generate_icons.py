@@ -1,17 +1,17 @@
 """Generate PrismView app icon and per-extension file-type icons (multi-size .ico).
 
-Palette is sampled from app/themes/prism_dark.json (accent #5b9bff, accentSecondary #8b7bff,
-surface #0f131c, text #edf1f7). Run from anywhere: python scripts/generate_icons.py
+Palette is sampled from scripts/Themes/prism_dark.json (accent #5b9bff, accentSecondary #8b7bff,
+surface #0f131c, text #edf1f7). Run from anywhere: python scripts/Python/generate_icons.py
 """
 import json
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parent.parent
-THEME = json.loads((ROOT / "app/themes/prism_dark.json").read_text(encoding="utf-8"))["colors"]
+ROOT = Path(__file__).resolve().parents[2]
+THEME = json.loads((ROOT / "scripts/Themes/prism_dark.json").read_text(encoding="utf-8"))["colors"]
 SIZES = [16, 24, 32, 48, 64, 128, 256]
-OUT_APP = ROOT / "app/resources/icons"
-OUT_FT = ROOT / "app/resources/filetypes"
+OUT_APP = ROOT / "scripts/Resources/icons"
+OUT_FT = ROOT / "scripts/Resources/filetypes"
 
 def hex_rgba(h, a=255):
     h = h.lstrip("#")

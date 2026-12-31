@@ -1,11 +1,11 @@
 qt_add_executable(PrismView
-    main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Cpp/main/main.cpp
 )
 
-set_source_files_properties(qml/Theme.qml PROPERTIES
+set_source_files_properties(Theme.qml PROPERTIES
     QT_QML_SINGLETON_TYPE TRUE
 )
-set_source_files_properties(qml/ComboState.qml PROPERTIES
+set_source_files_properties(ComboState.qml PROPERTIES
     QT_QML_SINGLETON_TYPE TRUE
 )
 
@@ -13,33 +13,36 @@ qt_add_qml_module(PrismView
     URI PrismViewApp
     VERSION 1.0
     QML_FILES
-        qml/Theme.qml
-        qml/ComboState.qml
-        qml/FloatingPanel.qml
-        qml/StudioButton.qml
-        qml/StudioComboBox.qml
-        qml/StudioSlider.qml
-        qml/StudioIcon.qml
-        qml/CustomTitleBar.qml
-        qml/TitleActions.qml
-        qml/RecentPanel.qml
-        qml/ShortcutsPanel.qml
-        qml/InspectorDrawer.qml
-        qml/AnimationDock.qml
-        qml/OrientationGizmo.qml
-        qml/EmptyStateOverlay.qml
-        qml/ToastBanner.qml
-        qml/ConverterWindow.qml
-        qml/Main.qml
-        qml/components/GlassPanel.qml
-        qml/components/SpringButton.qml
-        qml/components/EdgeHandle.qml
-        qml/components/EdgeDrawer.qml
+        Theme.qml
+        ComboState.qml
+        FloatingPanel.qml
+        StudioButton.qml
+        StudioComboBox.qml
+        StudioSlider.qml
+        StudioIcon.qml
+        CustomTitleBar.qml
+        TitleActions.qml
+        RecentPanel.qml
+        ShortcutsPanel.qml
+        InspectorDrawer.qml
+        AnimationDock.qml
+        OrientationGizmo.qml
+        EmptyStateOverlay.qml
+        ToastBanner.qml
+        ConverterWindow.qml
+        Main.qml
+        components/GlassPanel.qml
+        components/SpringButton.qml
+        components/EdgeHandle.qml
+        components/EdgeDrawer.qml
 )
 
 # Runtime window/taskbar icon (QIcon ":/icons/prismview.ico" and ":/icons/prismview_256.png").
+set_source_files_properties(../Resources/app_resources.qrc PROPERTIES
+    QT_RESOURCE_ALIAS resources/app_resources.qrc
+)
 qt_add_resources(PrismView prismview_icons
-    FILES resources/app_resources.qrc
+    FILES ../Resources/app_resources.qrc
 )
 
 target_link_libraries(PrismView PRIVATE
@@ -54,8 +57,8 @@ target_link_libraries(PrismView PRIVATE
 
 if(WIN32)
     # Embeds the .ico as the exe icon (File Explorer, Task Manager, shortcuts).
-    set(PV_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/prismview.ico")
-    configure_file(resources/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+    set(PV_APP_ICON "${CMAKE_SOURCE_DIR}/scripts/Resources/icons/prismview.ico")
+    configure_file(../Resources/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
     target_sources(PrismView PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
     # Shell32 for SetCurrentProcessExplicitAppUserModelID (taskbar grouping).
     target_link_libraries(PrismView PRIVATE shell32)

@@ -5,11 +5,11 @@ import sys
 
 import pytest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-BIN_DIR = ROOT / "build" / "bin"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+BIN_DIR = ROOT / "out" / "build" / "bin"
 APP_EXE = BIN_DIR / "PrismView.exe"
 TEST_EXE = BIN_DIR / "pv_tests.exe"
-GEN_SCRIPT = ROOT / "tests" / "python" / "generate_test_assets.py"
+GEN_SCRIPT = ROOT / "scripts" / "Tests" / "python" / "generate_test_assets.py"
 
 QT_ENV = os.environ.copy()
 QT_DIR = os.environ.get("PV_QT_DIR", r"E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64")

@@ -39,28 +39,28 @@ if(COMMAND qt_policy)
     qt_policy(SET QTP0004 NEW)
 endif()
 
-# Rust core shared library (built by Cargo via build.ps1 or ExternalProject)
-set(PV_CORE_LIB_DIR "${CMAKE_SOURCE_DIR}/core/target/x86_64-pc-windows-msvc/release" CACHE PATH "Directory containing pv_core.dll / import library")
+# Rust core shared library (built by Cargo via scripts/PowerShell/build.ps1 or ExternalProject)
+set(PV_CORE_LIB_DIR "${CMAKE_SOURCE_DIR}/scripts/Rust/target/x86_64-pc-windows-msvc/release" CACHE PATH "Directory containing pv_core.dll / import library")
 set(PV_CORE_IMPLIB "${PV_CORE_LIB_DIR}/pv_core.dll.lib")
 if(NOT EXISTS "${PV_CORE_IMPLIB}")
-    message(FATAL_ERROR "Rust pv_core import library not found in ${PV_CORE_LIB_DIR}. Run build.ps1.")
+    message(FATAL_ERROR "Rust pv_core import library not found in ${PV_CORE_LIB_DIR}. Run run.bat or scripts/PowerShell/build.ps1.")
 endif()
 set(PV_CORE_DLL "${PV_CORE_LIB_DIR}/pv_core.dll")
 if(NOT EXISTS "${PV_CORE_DLL}")
-    message(FATAL_ERROR "Rust pv_core.dll not found in ${PV_CORE_LIB_DIR}. Run build.ps1.")
+    message(FATAL_ERROR "Rust pv_core.dll not found in ${PV_CORE_LIB_DIR}. Run run.bat or scripts/PowerShell/build.ps1.")
 endif()
 
 add_library(pv_core SHARED IMPORTED GLOBAL)
 set_target_properties(pv_core PROPERTIES
     IMPORTED_LOCATION "${PV_CORE_DLL}"
     IMPORTED_IMPLIB "${PV_CORE_IMPLIB}"
-    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/core/include"
+    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/scripts/Rust/include"
 )
 
-add_subdirectory(engine)
-add_subdirectory(app)
+add_subdirectory(scripts/Cpp engine)   # second argument: build tree folder
+add_subdirectory(scripts/Qml app)
 
 if(PV_BUILD_TESTS)
     enable_testing()
-    add_subdirectory(tests)
+    add_subdirectory(scripts/Tests tests)
 endif()

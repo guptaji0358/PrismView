@@ -20,7 +20,7 @@ jobs:
           toolchain: stable-x86_64-pc-windows-msvc
 
       - name: Build and test Rust core (pv_core)
-        working-directory: core
+        working-directory: scripts/Rust
         shell: pwsh
         run: |
           cargo build --release --target x86_64-pc-windows-msvc
@@ -47,20 +47,20 @@ jobs:
         run: python -m pip install --upgrade pip pytest
 
       - name: Generate theme tokens
-        run: python scripts/generate_theme.py
+        run: python scripts/Python/generate_theme.py
 
       - name: Configure and build CMake project
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-          cmake -S . -B build -G Ninja `
+          cmake -S . -B out/build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
             -DCMAKE_C_COMPILER=cl `
             -DCMAKE_CXX_COMPILER=cl
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build build --parallel
+          cmake --build out/build --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run C++ and Python tests
@@ -68,9 +68,9 @@ jobs:
         env:
           QT_OPENGL: software
         run: |
-          ./build/bin/pv_tests.exe
+          ./out/build/bin/pv_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./build/bin/pv_converter_tests.exe
+          ./out/build/bin/pv_converter_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest tests/python -v
+          python -m pytest scripts/Tests/python -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

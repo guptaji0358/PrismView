@@ -1,8 +1,8 @@
 # Registers (or removes) PrismView file associations for the current user only (HKCU, no admin).
 #
-#   Register:    .\scripts\register_file_types.ps1
-#   Uninstall:   .\scripts\register_file_types.ps1 -Uninstall
-#   Export .reg: .\scripts\register_file_types.ps1 -ExportReg .\scripts\register_file_types.reg
+#   Register:    .\scripts\PowerShell\register_file_types.ps1
+#   Uninstall:   .\scripts\PowerShell\register_file_types.ps1 -Uninstall
+#   Export .reg: .\scripts\PowerShell\register_file_types.ps1 -ExportReg .\scripts\PowerShell\register_file_types.reg
 #
 # Keys written under HKCU\Software\Classes for each extension:
 #   <ext>                   default -> ProgID; OpenWithProgids entry
@@ -10,8 +10,8 @@
 #   <ProgID>\DefaultIcon    <IconDir>\prismview_<ext>.ico
 #   <ProgID>\shell\open\command  "<AppExe>" "%1"
 param(
-    [string]$AppExe = (Join-Path $PSScriptRoot "..\dist\PrismView\PrismView.exe"),
-    [string]$IconDir = (Join-Path $PSScriptRoot "..\dist\PrismView\icons"),
+    [string]$AppExe = (Join-Path $PSScriptRoot "..\..\out\dist\PrismView\PrismView.exe"),
+    [string]$IconDir = (Join-Path $PSScriptRoot "..\..\out\dist\PrismView\icons"),
     [switch]$Uninstall,
     [string]$ExportReg = ""
 )

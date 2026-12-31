@@ -239,7 +239,7 @@ static void testBlendExportWithInstalledBlender() {
         std::cout << "[skip] Blender is not installed; .blend export check skipped.\n";
         return;
     }
-    const std::string in = (fs::path(__FILE__).parent_path().parent_path() / "cube.blend").u8string();
+    const std::string in = (fs::path(__FILE__).parent_path() / "assets" / "cube.blend").u8string();
     const std::string glb = tmp("cube.glb");
     for (int run = 0; run < 2; ++run) {
         const pv::ConvertResult r = pv::MeshConverter::convert(in, glb);

@@ -4,7 +4,7 @@
 /dist/
 /out/
 /target/
-core/target/
+scripts/Rust/target/
 *.exe
 *.dll
 *.lib
@@ -36,7 +36,7 @@ __pycache__/
 .venv/
 
 # Generated / temporary test assets
-tests/assets_generated/
+scripts/Tests/assets_generated/
 *.tmp
 *.log
 

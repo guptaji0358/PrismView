@@ -3,13 +3,13 @@ setlocal
 
 set "ROOT=%~dp0"
 if defined PV_QT_DIR (set "QT_BIN=%PV_QT_DIR%\bin") else (set "QT_BIN=E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64\bin")
-set "APP_EXE=%ROOT%build\bin\PrismView.exe"
+set "APP_EXE=%ROOT%out\build\bin\PrismView.exe"
 
 echo === Checking for running PrismView instance ===
 taskkill /F /IM PrismView.exe >nul 2>&1
 
 echo === Rebuilding PrismView ===
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%build.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\PowerShell\build.ps1"
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed. See messages above.

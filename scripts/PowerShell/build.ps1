@@ -6,19 +6,19 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-. (Join-Path $Root "scripts\toolchain.ps1")
+. (Join-Path $PSScriptRoot "toolchain.ps1")
 Enter-PvToolchain
-$BuildDir = Join-Path $Root "build"
+$BuildDir = Join-Path $Root "out\build"
 
 Write-Host "=== [0/4] Generating theme tokens (Python -> C + QML) ===" -ForegroundColor Cyan
-python (Join-Path $Root "scripts\generate_theme.py")
+python (Join-Path $Root "scripts\Python\generate_theme.py")
 if ($LASTEXITCODE -ne 0) { throw "Theme token generation failed" }
 
 if (-not $SkipRust) {
     Write-Host "=== [1/4] Building Rust core (pv_core) ===" -ForegroundColor Cyan
-    Push-Location (Join-Path $Root "core")
+    Push-Location (Join-Path $Root "scripts\Rust")
     try {
         & $Cargo build --release --target $RustTarget
         if ($LASTEXITCODE -ne 0) { throw "Cargo build failed" }
@@ -42,7 +42,7 @@ if ($LASTEXITCODE -ne 0) { throw "CMake build failed" }
 
 if ($RunTests) {
     Write-Host "=== [4/4] Running Automated Tests ===" -ForegroundColor Cyan
-    Push-Location (Join-Path $Root "core")
+    Push-Location (Join-Path $Root "scripts\Rust")
     try {
         & $Cargo test --target $RustTarget
         if ($LASTEXITCODE -ne 0) { throw "Rust tests failed" }
@@ -50,13 +50,13 @@ if ($RunTests) {
         Pop-Location
     }
 
-    & (Join-Path $Root "build\bin\pv_tests.exe")
+    & (Join-Path $Root "out\build\bin\pv_tests.exe")
     if ($LASTEXITCODE -ne 0) { throw "C++ tests failed" }
 
-    & (Join-Path $Root "build\bin\pv_converter_tests.exe")
+    & (Join-Path $Root "out\build\bin\pv_converter_tests.exe")
     if ($LASTEXITCODE -ne 0) { throw "Converter tests failed" }
 
-    python -m pytest (Join-Path $Root "tests\python") -v
+    python -m pytest (Join-Path $Root "scripts\Tests\python") -v
     if ($LASTEXITCODE -ne 0) { throw "Python smoke tests failed" }
 }
 

@@ -107,7 +107,7 @@ Window {
         }
     }
 
-    // Formats with a PrismView file-type icon (app/resources/filetypes).
+    // Formats with a PrismView file-type icon (scripts/Resources/filetypes).
     readonly property var iconExts: ["obj", "stl", "gltf", "glb", "fbx", "blend"]
     function hasIcon(ext) {
         return iconExts.indexOf(ext) >= 0
