@@ -107,8 +107,7 @@ QString ConverterController::startConvertAll(const QString& inputPathOrUrl, cons
     // Every format goes into "<name>-models/" in the chosen parent folder (default: next to the input),
     // e.g. model.glb -> model-models/model.obj.
     const QFileInfo info(in);
-    const QString parent = parentDirOrUrl.isEmpty() ? info.absolutePath() : toLocalPath(parentDirOrUrl);
-    const QString folder = parent + QLatin1Char('/') + info.completeBaseName() + QStringLiteral("-models");
+    const QString folder = allFormatsFolder(in, parentDirOrUrl);
     if (!QDir().mkpath(folder)) {
         return QStringLiteral("Could not create the folder ") + folder + QStringLiteral(".");
     }
@@ -121,6 +120,29 @@ QString ConverterController::startConvertAll(const QString& inputPathOrUrl, cons
         outs.push_back(out.toStdString());
     }
     return launch(in, outs, folder);
+}
+
+QString ConverterController::allFormatsFolder(const QString& in, const QString& parentDirOrUrl) {
+    const QFileInfo info(in);
+    const QString parent = parentDirOrUrl.isEmpty() ? info.absolutePath() : toLocalPath(parentDirOrUrl);
+    return parent + QLatin1Char('/') + info.completeBaseName() + QStringLiteral("-models");
+}
+
+QStringList ConverterController::existingOutputs(const QString& inputPathOrUrl, const QString& outputOrDir,
+                                                 bool allFormats) const {
+    const QString in = toLocalPath(inputPathOrUrl);
+    QStringList outs;
+    if (allFormats) {
+        const QString base = allFormatsFolder(in, outputOrDir) + QLatin1Char('/') + QFileInfo(in).completeBaseName();
+        for (const char* ext : kAllFormatExts) outs << base + QLatin1Char('.') + QLatin1String(ext);
+    } else {
+        outs << toLocalPath(outputOrDir);
+    }
+    QStringList existing;
+    for (const QString& out : outs) {
+        if (QFileInfo::exists(out)) existing << QFileInfo(out).fileName();
+    }
+    return existing;
 }
 
 QString ConverterController::launch(const QString& in, const std::vector<std::string>& outs, const QString& result) {

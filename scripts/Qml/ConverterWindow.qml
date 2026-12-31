@@ -83,12 +83,20 @@ Window {
 
     // Runs the conversion, or asks for Blender first when a .blend needs it.
     // Runs the conversion on a worker thread; the result arrives in converter.finished.
-    function runConvert() {
+    function runConvert(replace) {
         if (converter.busy)
             return
         if (needsBlender) {
             blenderAsk.open()
             return
+        }
+        if (replace !== true) {
+            const existing = converter.existingOutputs(inputUrl, allFormats ? allFormatsDir : outputUrl, allFormats)
+            if (existing.length > 0) {
+                replaceAsk.files = existing.join(", ")
+                replaceAsk.open()
+                return
+            }
         }
         const err = allFormats ? converter.startConvertAll(inputUrl, allFormatsDir) : converter.startConvert(inputUrl, outputUrl)
         if (err !== "")
@@ -164,6 +172,7 @@ Window {
     Dialog {
         id: blenderAsk
         parent: Overlay.overlay
+        width: 400
         modal: true
         title: "Blender is needed for .blend files"
         standardButtons: Dialog.Ok | Dialog.Cancel
@@ -177,6 +186,27 @@ Window {
             font.pixelSize: Theme.sizeBody
             text: "PrismView does not need Blender for other formats. To convert this .blend file, "
                 + "point PrismView at a Blender install, or cancel and convert a different format."
+        }
+    }
+
+    Dialog {
+        id: replaceAsk
+        property string files: ""
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 400
+        modal: true
+        title: "Replace existing file?"
+        standardButtons: Dialog.Yes | Dialog.Cancel
+        Component.onCompleted: standardButton(Dialog.Yes).text = "Replace"
+        onAccepted: converterWindow.runConvert(true)
+        Label {
+            width: 360
+            wrapMode: Text.WordWrap
+            color: Theme.text
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.sizeBody
+            text: "Already there: " + replaceAsk.files
         }
     }
 

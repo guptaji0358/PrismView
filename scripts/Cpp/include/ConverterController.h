@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 #include <string>
@@ -47,6 +48,11 @@ public:
     // Same return and finished() contract as startConvert(); finished() reports the folder.
     Q_INVOKABLE QString startConvertAll(const QString& inputPathOrUrl, const QString& parentDirOrUrl = QString());
 
+    // Files the next conversion would replace, so the window can ask first. outputOrDir is the
+    // output file, or for allFormats the same parent folder startConvertAll() takes.
+    Q_INVOKABLE QStringList existingOutputs(const QString& inputPathOrUrl, const QString& outputOrDir,
+                                            bool allFormats) const;
+
     // Lets the user point at blender.exe when it is not found automatically.
     // Returns "" when the path is accepted, otherwise the reason it is not.
     Q_INVOKABLE QString setBlenderPath(const QString& pathOrUrl);
@@ -59,6 +65,7 @@ signals:
 
 private:
     static QString toLocalPath(const QString& pathOrUrl);
+    static QString allFormatsFolder(const QString& in, const QString& parentDirOrUrl);
     QString validate(const QString& in, const QString& out) const;
     // Runs the conversion of `in` into each path in `outs` on one worker thread.
     QString launch(const QString& in, const std::vector<std::string>& outs, const QString& result);
