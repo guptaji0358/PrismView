@@ -6,6 +6,7 @@ target_link_libraries(pv_tests PRIVATE
     pv_engine
     Qt6::Core
     Qt6::Gui
+    assimp::assimp
 )
 
 set_target_properties(pv_tests PROPERTIES

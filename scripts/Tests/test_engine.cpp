@@ -1,4 +1,7 @@
+#include "AssimpFileSystem.h"
 #include "CoreBridge.h"
+#include "MeshConverter.h"
+#include "ModelFormats.h"
 #include "FbxLoader.h"
 #include "ModelLoader.h"
 #include "OrbitCamera.h"
@@ -1242,6 +1245,50 @@ static void testDracoGlb() {
     }
 }
 
+static void testAssimpFormats() {
+    std::cout << "Running testAssimpFormats...\n";
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "pv_assimp_test";
+    fs::remove_all(root);
+    fs::create_directories(root / "model");
+
+    // The C++ lists and the Rust probe must name the same extensions.
+    const auto probes = [&](const auto& list, PvModelFormat expected) {
+        for (const char* ext : list) {
+            const fs::path file = root / (std::string("probe.") + ext);
+            std::ofstream(file, std::ios::binary) << "data";
+            const pv::FileProbeResult result = pv::CoreBridge::probeFile(file.u8string());
+            CHECK(result.isSupported && result.format == expected, ext);
+        }
+    };
+    probes(pv::formats::kAssimp, PV_FORMAT_ASSIMP);
+    probes(pv::formats::kBlender, PV_FORMAT_BLENDER);
+
+    const std::string off = (root / "model" / "tetra.off").u8string();
+    std::ofstream(fs::u8path(off)) << "OFF\n4 4 0\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n"
+                                      "3 0 2 1\n3 0 1 3\n3 0 3 2\n3 1 2 3\n";
+    pv::LoadResult loaded = pv::ModelLoader::loadFromFile(off);
+    CHECK(loaded.ok && loaded.model, "OFF loads through Assimp");
+    if (loaded.model) CHECK(loaded.model->stats.triangleCount == 4, "OFF tetrahedron has 4 triangles");
+
+    const std::string out = (root / "model" / "tetra.obj").u8string();
+    const pv::ConvertResult converted = pv::MeshConverter::convert(off, out);
+    CHECK(converted.ok && converted.triangleCount == 4, "OFF converts to OBJ");
+
+    // A model must not pull in files from outside its own folder.
+    std::ofstream(root / "outside.ac") << "x";
+    pv::FolderIOSystem files(off);
+    CHECK(files.Exists("tetra.off"), "file beside the model is readable");
+    CHECK(!files.Exists("../outside.ac"), "parent folder is blocked");
+    CHECK(!files.Exists((root / "outside.ac").u8string().c_str()), "absolute path outside is blocked");
+
+    const std::string broken = (root / "model" / "broken.dae").u8string();
+    std::ofstream(fs::u8path(broken)) << "<COLLADA><broken";
+    loaded = pv::ModelLoader::loadFromFile(broken);
+    CHECK(!loaded.ok && !loaded.error.empty(), "corrupt DAE reports an error");
+    fs::remove_all(root);
+}
+
 int main(int argc, char* argv[]) {
     testCoreBridge();
     testCameraAndMath();
@@ -1268,6 +1315,7 @@ int main(int argc, char* argv[]) {
     testTriangleOrder();
     testGltfHostileAndUnusualFiles();
     testLoaderCraftedFiles();
+    testAssimpFormats();
 
     if (g_failures == 0) {
         std::cout << "ALL C++ TESTS PASSED.\n";
