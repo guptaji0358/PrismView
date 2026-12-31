@@ -36,7 +36,8 @@ typedef enum PvModelFormat {
     PV_FORMAT_OBJ = 3,
     PV_FORMAT_STL_BINARY = 4,
     PV_FORMAT_STL_ASCII = 5,
-    PV_FORMAT_FBX = 6
+    PV_FORMAT_FBX = 6,
+    PV_FORMAT_PLY = 7
 } PvModelFormat;
 
 typedef struct PvFileProbe {

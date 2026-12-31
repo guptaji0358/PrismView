@@ -1,6 +1,7 @@
 #include "ModelLoader.h"
 #include "CoreBridge.h"
 #include "FbxLoader.h"
+#include "MeshConverterInternal.h"
 #include "PartSplitter.h"
 
 #define CGLTF_IMPLEMENTATION
@@ -252,6 +253,62 @@ LoadResult loadStlAscii(const std::string& path, SceneModel& model) {
     if (mesh.vertices.empty()) {
         return {false, nullptr, "ASCII STL contains no valid facets."};
     }
+
+    addConnectedParts(model, std::move(mesh), fileNameUtf8(path));
+    model.recomputeStatsAndBounds();
+    return {true, nullptr, {}};
+}
+
+// ============================================================================
+// Stanford PLY Loader (shares the converter's reader)
+// ============================================================================
+LoadResult loadPly(const std::string& path, SceneModel& model) {
+    convert_detail::FlatMesh flat;
+    std::string err;
+    if (!convert_detail::readPly(path, flat, err)) {
+        return {false, nullptr, err};
+    }
+    const size_t count = flat.positions.size();
+    if (flat.indices.empty() || flat.indices.size() % 3 != 0) {
+        return {false, nullptr, "PLY file contains no triangles (point clouds are not supported)."};
+    }
+    for (const uint32_t index : flat.indices) {
+        if (index >= count) return {false, nullptr, "PLY face refers to a missing vertex."};
+    }
+
+    MaterialData mat;
+    mat.name = "PLY Material";
+    mat.baseColorFactor = {0.72f, 0.77f, 0.84f, 1.0f};
+    mat.metallicFactor = 0.15f;
+    mat.roughnessFactor = 0.42f;
+    model.materials.push_back(mat);
+
+    MeshData mesh;
+    mesh.name = fileNameUtf8(path);
+    mesh.materialIndex = 0;
+    mesh.vertices.resize(count);
+    for (size_t i = 0; i < count; ++i) {
+        Vertex& v = mesh.vertices[i];
+        v.position = flat.positions[i];
+        v.normal = flat.hasNormals && i < flat.normals.size() ? flat.normals[i] : Vec3{0.0f, 0.0f, 0.0f};
+        if (flat.hasUVs && i < flat.uvs.size()) v.uv = flat.uvs[i];
+        v.tangent = {1, 0, 0, 1};
+    }
+    // Vertices without a normal get the area-weighted normal of their triangles.
+    std::vector<bool> missing(count, false);
+    for (size_t i = 0; i < count; ++i) missing[i] = mesh.vertices[i].normal.lengthSquared() < 1e-10f;
+    for (size_t i = 0; i + 2 < flat.indices.size(); i += 3) {
+        const uint32_t ids[3] = {flat.indices[i], flat.indices[i + 1], flat.indices[i + 2]};
+        const Vec3 p0 = mesh.vertices[ids[0]].position;
+        const Vec3 n = Vec3::cross(mesh.vertices[ids[1]].position - p0, mesh.vertices[ids[2]].position - p0);
+        for (const uint32_t k : ids) {
+            if (missing[k]) mesh.vertices[k].normal += n;
+        }
+    }
+    for (Vertex& v : mesh.vertices) {
+        v.normal = v.normal.lengthSquared() > 0.0f ? v.normal.normalized() : Vec3{0.0f, 1.0f, 0.0f};
+    }
+    mesh.indices = std::move(flat.indices);
 
     addConnectedParts(model, std::move(mesh), fileNameUtf8(path));
     model.recomputeStatsAndBounds();
@@ -1216,6 +1273,9 @@ LoadResult ModelLoader::loadUnguarded(const std::string& utf8Path) {
             break;
         case PV_FORMAT_FBX:
             res = FbxLoader::loadFromFile(model->filePath);
+            break;
+        case PV_FORMAT_PLY:
+            res = loadPly(model->filePath, *model);
             break;
         default:
             return {false, nullptr, probe.message};

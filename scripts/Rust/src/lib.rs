@@ -42,6 +42,7 @@ pub enum PvModelFormat {
     StlBinary = 4,
     StlAscii = 5,
     Fbx = 6,
+    Ply = 7,
 }
 
 #[repr(C)]
@@ -76,6 +77,7 @@ fn format_label(fmt: PvModelFormat) -> &'static str {
         PvModelFormat::StlBinary => "STL Binary (.stl)",
         PvModelFormat::StlAscii => "STL ASCII (.stl)",
         PvModelFormat::Fbx => "Autodesk FBX (.fbx)",
+        PvModelFormat::Ply => "Stanford PLY (.ply)",
     }
 }
 
@@ -184,6 +186,8 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
         }
     } else if ext == "fbx" || head.starts_with(b"Kaydara FBX Binary") {
         PvModelFormat::Fbx
+    } else if ext == "ply" {
+        PvModelFormat::Ply
     } else {
         PvModelFormat::Unknown
     };
@@ -269,10 +273,20 @@ fn probe_path_internal(path_str: &str) -> PvFileProbe {
             probe.status = PvStatus::Ok;
             set_c_string(&mut probe.message, "Autodesk FBX ready to load.");
         }
+        PvModelFormat::Ply => {
+            if !head.starts_with(b"ply") {
+                probe.status = PvStatus::CorruptFile;
+                set_c_string(&mut probe.message, "PLY file does not start with the 'ply' signature.");
+                return probe;
+            }
+            probe.is_supported = 1;
+            probe.status = PvStatus::Ok;
+            set_c_string(&mut probe.message, "PLY ready to load.");
+        }
         PvModelFormat::Unknown => {
             probe.is_supported = 0;
             probe.status = PvStatus::UnsupportedFormat;
-            set_c_string(&mut probe.message, "Unsupported file format. Supported formats: GLB, glTF, OBJ, STL.");
+            set_c_string(&mut probe.message, "Unsupported file format. Supported formats: GLB, glTF, OBJ, STL, FBX, PLY.");
         }
     }
 

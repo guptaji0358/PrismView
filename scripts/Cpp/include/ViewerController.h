@@ -341,7 +341,7 @@ private:
 
     bool m_isLoading = false;
     QString m_errorMessage;
-    QString m_statusMessage = "Ready — Open a 3D model (GLB, glTF, FBX, OBJ, STL) or drag & drop.";
+    QString m_statusMessage = "Ready — Open a 3D model (GLB, glTF, FBX, OBJ, STL, PLY) or drag & drop.";
 
     int m_shadingMode = 0;      // MaterialPreview
     bool m_wireframeOverlay = false;

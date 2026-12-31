@@ -52,7 +52,7 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: "GLB · glTF 2.0 · FBX · OBJ · STL\nRead-only studio inspection with PBR lighting and animation."
+            text: "GLB · glTF 2.0 · FBX · OBJ · STL · PLY\nRead-only studio inspection with PBR lighting and animation."
             color: Theme.textMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeSmall
