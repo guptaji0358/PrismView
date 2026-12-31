@@ -73,7 +73,9 @@ void Accumulator::allocate(int width, int height) {
     };
     glActiveTexture(GL_TEXTURE0);
     make(m_resolveFbo, m_resolveTex, GL_RGBA8); // must match the source to resolve MSAA
-    make(m_accumFbo, m_accumTex, GL_RGBA16F);
+    // Integer, not float: on Intel UHD a float target recreated after a resize read back
+    // as garbage (magenta specks). 16 bits keeps the precision the average needs.
+    make(m_accumFbo, m_accumTex, GL_RGBA16);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
