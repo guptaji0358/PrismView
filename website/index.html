@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PrismView - 3D Model Viewer and Converter</title>
-  <meta name="description" content="PrismView is a Windows desktop app for viewing 3D models with an orbit camera, converting between mesh formats, and opening FBX, GLB, glTF, OBJ and STL files.">
+  <meta name="description" content="PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.">
   <meta property="og:title" content="PrismView - 3D Model Viewer and Converter">
-  <meta property="og:description" content="PrismView is a Windows desktop app for viewing 3D models with an orbit camera, converting between mesh formats, and opening FBX, GLB, glTF, OBJ and STL files.">
+  <meta property="og:description" content="PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="PrismView - 3D Model Viewer and Converter">
-  <meta name="twitter:description" content="PrismView is a Windows desktop app for viewing 3D models with an orbit camera, converting between mesh formats, and opening FBX, GLB, glTF, OBJ and STL files.">
+  <meta name="twitter:description" content="PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.">
   <link rel="icon" href="assets/icons/prismview_256.png" type="image/png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PrismView",
-    "description": "A Windows desktop app for viewing 3D models with an orbit camera, converting mesh formats, and opening FBX, GLB, glTF, OBJ and STL files.",
+    "description": "PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Windows",
     "softwareVersion": "0.1.0",
@@ -64,7 +64,7 @@
         <p class="eyebrow"><i data-lucide="box" class="icon icon--sm" aria-hidden="true"></i>3D model viewer and converter</p>
         <h1 id="hero-title">PrismView</h1>
         <p class="tagline">Every mesh, seen from every angle.</p>
-        <p class="intro">PrismView is a Windows desktop app built with Qt 6 and C++. It loads 3D models into a viewport you can orbit, and it ships with a Rust core library.</p>
+        <p class="intro">PrismView is a Windows desktop app built with Qt 6 and C++. It opens, inspects and animates 3D models without ever changing the source file, and includes a separate mesh format converter.</p>
         <div class="actions">
           <span class="button button--placeholder" aria-disabled="true"><i data-lucide="clock" class="icon icon--sm" aria-hidden="true"></i>Download: not yet available</span>
           <a class="button button--secondary" href="https://github.com/guptaji0358/PrismView"><i data-lucide="code" class="icon icon--sm" aria-hidden="true"></i>View source on GitHub</a>
@@ -82,9 +82,9 @@
     <section id="overview" class="section" aria-labelledby="overview-title">
       <h2 id="overview-title">Overview</h2>
       <ul class="highlights">
-        <li><i data-lucide="monitor" class="icon" aria-hidden="true"></i><span>A 3D viewport rendered with OpenGL 3.3 Core and 4x MSAA.</span></li>
-        <li><i data-lucide="rotate-3d" class="icon" aria-hidden="true"></i><span>An orbit camera for inspecting models from any angle.</span></li>
-        <li><i data-lucide="file-box" class="icon" aria-hidden="true"></i><span>Custom document icons for FBX, GLB, glTF, OBJ and STL files.</span></li>
+        <li><i data-lucide="file-box" class="icon" aria-hidden="true"></i><span>Opens GLB, glTF, OBJ, STL, PLY and FBX files, including Draco-compressed glTF.</span></li>
+        <li><i data-lucide="eye" class="icon" aria-hidden="true"></i><span>A viewer, not an editor: your source model files are never modified.</span></li>
+        <li><i data-lucide="monitor" class="icon" aria-hidden="true"></i><span>PBR rendering with OpenGL 3.3 Core, 4x MSAA, soft shadows and optional HDR environment lighting.</span></li>
         <li><i data-lucide="palette" class="icon" aria-hidden="true"></i><span>Three UI themes: dark, light and midnight amber.</span></li>
       </ul>
     </section>
@@ -93,35 +93,49 @@
       <h2 id="features-title">Features</h2>
       <div class="card-grid">
         <article class="card">
-          <span class="card-icon"><i data-lucide="scan-eye" aria-hidden="true"></i></span>
-          <h3>Inspect models in a live viewport</h3>
-          <p>Load a 3D model and view it in an OpenGL viewport with antialiasing.</p>
+          <span class="card-icon"><i data-lucide="rotate-3d" aria-hidden="true"></i></span>
+          <h3>Look from every side</h3>
+          <p>Orbit, pan and zoom, jump to seven camera presets, switch between perspective and orthographic, or let the turntable rotate the model.</p>
         </article>
         <article class="card">
-          <span class="card-icon"><i data-lucide="rotate-3d" aria-hidden="true"></i></span>
-          <h3>Orbit around any model</h3>
-          <p>Rotate the camera around a model to check its shape from every side.</p>
+          <span class="card-icon"><i data-lucide="sun" aria-hidden="true"></i></span>
+          <h3>Light and shade</h3>
+          <p>PBR materials with three lighting presets, HDR environments, plus clay, wireframe and channel debug views.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><i data-lucide="play" aria-hidden="true"></i></span>
+          <h3>Play animations</h3>
+          <p>glTF and FBX node animation, glTF skinning and morph targets, with frame stepping, A-B loop and speed control.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><i data-lucide="ruler" aria-hidden="true"></i></span>
+          <h3>Measure and cut</h3>
+          <p>Measure the distance between two surface points, and cut the view along X, Y or Z to see inside.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><i data-lucide="list-tree" aria-hidden="true"></i></span>
+          <h3>Inspect the details</h3>
+          <p>Triangle, material and texture counts, a bounding box with units, per-part visibility and load warnings.</p>
         </article>
         <article class="card">
           <span class="card-icon"><i data-lucide="folder-open" aria-hidden="true"></i></span>
-          <h3>Open FBX, GLB, glTF, OBJ and STL files</h3>
-          <p>Open 3D model files, including FBX, and each supported file type gets its own icon.</p>
+          <h3>Move through your files</h3>
+          <p>Drag and drop, recent files, previous and next model in the folder, and reload when the open file changes.</p>
         </article>
         <article class="card">
-          <span class="card-icon"><i data-lucide="palette" aria-hidden="true"></i></span>
-          <h3>Choose a theme</h3>
-          <p>Switch between prism dark, prism light and midnight amber.</p>
+          <span class="card-icon"><i data-lucide="camera" aria-hidden="true"></i></span>
+          <h3>Capture the view</h3>
+          <p>Save a PNG screenshot or copy it to the clipboard, with an optional transparent background.</p>
         </article>
         <article class="card">
-          <span class="card-icon"><i data-lucide="library" aria-hidden="true"></i></span>
-          <h3>Shared core library</h3>
-          <p>A Rust library handles file validation, format detection and session state.</p>
-        </article>
-        <article class="card card--review">
           <span class="card-icon"><i data-lucide="repeat" aria-hidden="true"></i></span>
           <h3>Convert between mesh formats</h3>
-          <p>Converter modules for GLB, PLY, and read and write operations are present.</p>
-          <p class="placeholder"><i data-lucide="triangle-alert" class="icon icon--sm" aria-hidden="true"></i><span>Owner review required: supported input and output pairs are not confirmed.</span></p>
+          <p>Read OBJ, STL, PLY, glTF, GLB, FBX and, with Blender installed, .blend. Write OBJ, STL, PLY or GLB. Geometry only.</p>
+        </article>
+        <article class="card">
+          <span class="card-icon"><i data-lucide="file-type" aria-hidden="true"></i></span>
+          <h3>File-type icons</h3>
+          <p>An optional script registers PrismView icons for GLB, glTF, FBX, OBJ and STL files for your user account.</p>
         </article>
       </div>
     </section>
@@ -133,8 +147,9 @@
         <li>C++17</li>
         <li>OpenGL 3.3 Core</li>
         <li>Rust core library</li>
+        <li>ufbx, cgltf and Draco loaders</li>
         <li>CMake and Cargo</li>
-        <li>C++ unit tests</li>
+        <li>C++, Rust and Python tests</li>
       </ul>
     </section>
 

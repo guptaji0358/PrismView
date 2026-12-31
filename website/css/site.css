@@ -225,7 +225,6 @@ main, .site-footer { max-width: var(--max-width); margin: 0 auto; padding: 0 var
   margin-bottom: var(--space-md);
 }
 .card p:last-child { margin-bottom: 0; }
-.card--review { border-style: dashed; }
 
 .highlights {
   list-style: none;
@@ -265,9 +264,6 @@ main, .site-footer { max-width: var(--max-width); margin: 0 auto; padding: 0 var
 .status-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-sm); }
 .status-list li { display: flex; gap: var(--space-sm); align-items: flex-start; }
 .status-list .icon { color: var(--accent-text); margin-top: 3px; }
-
-.placeholder { color: var(--state-warn); display: flex; gap: var(--space-sm); align-items: flex-start; }
-.placeholder .icon { margin-top: 3px; }
 
 .download-note { display: flex; gap: var(--space-md); align-items: flex-start; }
 .download-note .icon { color: var(--accent-text); margin-top: 3px; }
