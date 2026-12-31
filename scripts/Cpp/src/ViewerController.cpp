@@ -1,6 +1,7 @@
 #include "ViewerController.h"
 #include "TriangleOrder.h"
 #include "CoreBridge.h"
+#include "Picking.h"
 #include "ModelLoader.h"
 
 #include <QClipboard>
@@ -346,6 +347,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model, b
             }
         }
         m_sceneRevision++;
+        m_measurePoints.clear();
         if (m_activeModel && !keepView) {
             m_camera.fitToBounds(m_activeModel->bounds, m_viewportAspect);
         }
@@ -355,6 +357,7 @@ void ViewerController::applyLoadedModel(std::shared_ptr<pv::SceneModel> model, b
         ? QString("Loaded %1 (%2 tris)").arg(modelName()).arg(triangleCount())
         : QStringLiteral("Ready.");
     emit modelChanged();
+    emit measureChanged();
     emit morphChanged();
     emit animationChanged();
     emit statusChanged();
@@ -421,17 +424,78 @@ void ViewerController::closeModel() {
         m_hiddenNodes.clear();
         m_morphOverrides.clear();
         m_sceneRevision++;
+        m_measurePoints.clear();
     }
 
     m_statusMessage = QStringLiteral("Model closed — GPU resources released.");
     emit loadingChanged();
     emit errorChanged();
     emit modelChanged();
+    emit measureChanged();
     emit morphChanged();
     emit animationChanged();
     emit statusChanged();
     syncTurntableTimer();
     emit requestViewportUpdate();
+}
+
+void ViewerController::setMeasureActive(bool active) {
+    if (m_measureActive == active) return;
+    m_measureActive = active;
+    m_measurePoints.clear();
+    emit measureChanged();
+}
+
+void ViewerController::clearMeasure() {
+    if (m_measurePoints.empty()) return;
+    m_measurePoints.clear();
+    emit measureChanged();
+}
+
+void ViewerController::pickMeasurePoint(double x, double y, double width, double height) {
+    if (!m_measureActive || !m_activeModel || width <= 0.0 || height <= 0.0) return;
+    const float ndcX = static_cast<float>(x / width * 2.0 - 1.0);
+    const float ndcY = static_cast<float>(1.0 - y / height * 2.0);
+    pv::PoseView pose;
+    pose.animationIndex = m_currentAnimationIndex;
+    pose.timeSec = static_cast<float>(m_animationTime);
+    pose.hiddenNodes = &m_hiddenNodes;
+    pose.morphOverrides = &m_morphOverrides;
+    pv::Vec3 hit;
+    if (!pv::pickSurface(*m_activeModel, pose,
+                         pv::cameraRay(m_camera, static_cast<float>(width / height), ndcX, ndcY), hit)) {
+        return;
+    }
+    // A third click starts a new measurement.
+    if (m_measurePoints.size() >= 2) m_measurePoints.clear();
+    m_measurePoints.push_back(hit);
+    emit measureChanged();
+}
+
+QVariantList ViewerController::measureScreenPoints(double width, double height) const {
+    QVariantList list;
+    if (width <= 0.0 || height <= 0.0) return list;
+    for (const pv::Vec3& point : m_measurePoints) {
+        float ndcX = 0.0f, ndcY = 0.0f;
+        const bool visible = pv::projectToNdc(m_camera, static_cast<float>(width / height), point, ndcX, ndcY);
+        QVariantMap row;
+        row["x"] = (ndcX + 1.0) * 0.5 * width;
+        row["y"] = (1.0 - ndcY) * 0.5 * height;
+        row["visible"] = visible;
+        list.append(row);
+    }
+    return list;
+}
+
+QString ViewerController::measureText() const {
+    if (!m_measureActive) return {};
+    if (m_measurePoints.empty()) return QStringLiteral("Click a point on the model");
+    if (m_measurePoints.size() == 1) return QStringLiteral("Click the second point");
+    const double metres = (m_measurePoints[1] - m_measurePoints[0]).length();
+    const double scale = m_unitSystem == 1 ? 100.0 : (m_unitSystem == 2 ? 1000.0 : 1.0);
+    const QString suffix = m_unitSystem == 1 ? QStringLiteral(" cm")
+        : (m_unitSystem == 2 ? QStringLiteral(" mm") : QStringLiteral(" m"));
+    return QString::number(metres * scale, 'f', m_unitSystem == 2 ? 1 : (m_unitSystem == 1 ? 2 : 3)) + suffix;
 }
 
 void ViewerController::clearError() {
@@ -949,6 +1013,7 @@ void ViewerController::setUnitSystem(int unit) {
     if (m_unitSystem == clamped) return;
     m_unitSystem = clamped;
     persistCurrentSettings();
+    emit measureChanged();
     emit viewSettingsChanged();
     emit modelChanged();
 }

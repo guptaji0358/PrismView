@@ -77,6 +77,10 @@ class ViewerController : public QObject {
     // Load the open file again when it changes on disk.
     Q_PROPERTY(bool autoReload READ autoReload WRITE setAutoReload NOTIFY uiSettingsChanged)
 
+    // Measure between two points picked on the surface (view-only).
+    Q_PROPERTY(bool measureActive READ measureActive WRITE setMeasureActive NOTIFY measureChanged)
+    Q_PROPERTY(QString measureText READ measureText NOTIFY measureChanged)
+
     // Turntable auto-rotate & camera orientation
     Q_PROPERTY(bool turntableEnabled READ turntableEnabled WRITE setTurntableEnabled NOTIFY turntableChanged)
     Q_PROPERTY(double turntableSpeed READ turntableSpeed WRITE setTurntableSpeed NOTIFY turntableChanged)
@@ -177,6 +181,16 @@ public:
         return nodeIndex >= 0 && static_cast<size_t>(nodeIndex) < m_hiddenNodes.size() && m_hiddenNodes[static_cast<size_t>(nodeIndex)];
     }
     int hiddenRevision() const { return m_hiddenRevision; }
+
+    // x, y are in the viewport item's coordinates; width and height are its size.
+    Q_INVOKABLE void pickMeasurePoint(double x, double y, double width, double height);
+    // The picked points on screen: [{x, y, visible}].
+    Q_INVOKABLE QVariantList measureScreenPoints(double width, double height) const;
+    Q_INVOKABLE void clearMeasure();
+
+    bool measureActive() const { return m_measureActive; }
+    void setMeasureActive(bool active);
+    QString measureText() const;
 
     // Animation controls
     Q_INVOKABLE void togglePlayPause();
@@ -315,6 +329,7 @@ signals:
     void animationChanged();
     void morphChanged();
     void recentFilesChanged();
+    void measureChanged();
     void requestViewportUpdate();
     void screenshotRequested(const QString& savePath, bool copyToClipboard, bool transparentBg);
     void screenshotSaved(const QString& savePath);
@@ -397,6 +412,9 @@ private:
     double m_animationTime = 0.0;
     QTimer m_animTimer;
     QElapsedTimer m_animClock; // real time between animation ticks
+
+    bool m_measureActive = false;
+    std::vector<pv::Vec3> m_measurePoints; // at most two, in world space
 
     bool m_autoReload = true;
     QString m_loadedStamp; // stamp of the file when its load started

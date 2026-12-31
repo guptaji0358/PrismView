@@ -58,6 +58,7 @@ Window {
         { id: "ortho",      group: "scene",  side: "end", icon: "persp",    keys: "",             label: "Perspective / orthographic" },
         { id: "grid",       group: "scene",  side: "end", icon: "grid",     keys: "G",            label: "Ground grid" },
         { id: "axes",       group: "scene",  side: "end", icon: "axes",     keys: "",             label: "XYZ axes" },
+        { id: "measure",    group: "scene",  side: "end", icon: "size",     keys: "M",            label: "Measure distance" },
         { id: "convert",    group: "app",    side: "end", icon: "convert",  keys: "Ctrl+Shift+E", label: "Convert model format" },
         { id: "settings",   group: "app",    side: "end", icon: "settings", keys: "",             label: "Settings: text size" }
     ]
@@ -72,7 +73,7 @@ Window {
         case "reload": case "previous": case "next": case "reveal": case "copypath":
             return viewer.hasModelFile
         case "close": return viewer.hasModel || viewer.isLoading
-        case "savepng": case "copyimage": return viewer.hasModel
+        case "savepng": case "copyimage": case "measure": return viewer.hasModel
         case "wire": return viewer.shadingMode !== 2
         }
         return true
@@ -84,6 +85,7 @@ Window {
         case "inspector": return viewer.inspectorOpen
         case "fullscreen": return fullScreen
         case "wire": return viewer.wireframeOverlay
+        case "measure": return viewer.measureActive
         case "ortho": return viewer.orthographic
         case "grid": return viewer.showGrid
         case "axes": return viewer.showAxes
@@ -126,6 +128,7 @@ Window {
         case "ortho": viewer.orthographic = !viewer.orthographic; break
         case "grid": viewer.showGrid = !viewer.showGrid; break
         case "axes": viewer.showAxes = !viewer.showAxes; break
+        case "measure": viewer.measureActive = !viewer.measureActive; break
         case "convert": converterWindow.show(); break
         case "settings": sheet = sheet === "settings" ? "" : "settings"; break
         }
@@ -151,6 +154,7 @@ Window {
         sequence: "Escape"
         onActivated: {
             if (window.sheet !== "") window.sheet = ""
+            else if (viewer.measureActive) viewer.measureActive = false
             else if (window.fullScreen) window.toggleFullScreen()
         }
     }
@@ -231,8 +235,16 @@ Window {
                 property real lastX: 0
                 property real lastY: 0
                 property bool dragging: false
+                // A press that barely moves is a click; anything further is a camera drag.
+                property real pressX: 0
+                property real pressY: 0
+                property bool moved: false
+                cursorShape: viewer.measureActive ? Qt.CrossCursor : Qt.ArrowCursor
 
                 onPressed: (mouse) => {
+                    pressX = mouse.x
+                    pressY = mouse.y
+                    moved = false
                     lastX = mouse.x
                     lastY = mouse.y
                     dragging = true
@@ -248,6 +260,7 @@ Window {
                 }
                 onPositionChanged: (mouse) => {
                     if (!dragging) return
+                    if (Math.abs(mouse.x - pressX) + Math.abs(mouse.y - pressY) > 4) moved = true
                     const dx = mouse.x - lastX
                     const dy = mouse.y - lastY
                     lastX = mouse.x
@@ -261,7 +274,15 @@ Window {
                         viewer.orbit(dx, dy)
                 }
                 onWheel: (wheel) => viewer.zoom(wheel.angleDelta.y / 120.0)
-                onClicked: window.sheet = ""
+                onClicked: (mouse) => {
+                    window.sheet = ""
+                    if (!moved && mouse.button === Qt.LeftButton)
+                        viewer.pickMeasurePoint(mouse.x, mouse.y, width, height)
+                }
+            }
+
+            MeasureOverlay {
+                anchors.fill: parent
             }
 
             DropArea {

@@ -23,6 +23,7 @@ qt_add_qml_module(PrismView
         CustomTitleBar.qml
         TitleActions.qml
         RecentPanel.qml
+        MeasureOverlay.qml
         ShortcutsPanel.qml
         InspectorDrawer.qml
         AnimationDock.qml

@@ -29,6 +29,8 @@ add_library(pv_engine STATIC
     src/PartSplitter.cpp
     src/FbxLoader.cpp
     src/Renderer.cpp
+    include/Picking.h
+    src/Picking.cpp
     src/EnvironmentFilter.cpp
     src/Accumulator.cpp
     src/ViewportItem.cpp
