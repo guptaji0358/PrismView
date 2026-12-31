@@ -77,3 +77,5 @@ meta:
 - Added a Supported formats section (`#formats`) and nav link; extension lists generated from `scripts/Cpp/include/ModelFormats.h`.
 - Six nav links wrapped at 900px, so the menu drawer now starts at 1024px.
 - Formats section reworked from uneven cards into aligned rows (`.format-table`).
+- Hero rebuilt (centred, full-width app capture) and a Screenshots section added. Captures in `website/assets/screenshots/` are real PrismView windows showing demo models generated in Blender.
+- Hero is side by side on landscape screens 900px and wider; page max width is 1600px.
