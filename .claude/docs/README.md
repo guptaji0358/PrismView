@@ -27,6 +27,7 @@ It is designed strictly for **viewing, inspecting, and playing** 3D models — n
   - **glTF** (`.gltf`, glTF 2.0 JSON) via `cgltf` + `stb_image`.
   - **OBJ** (`.obj` + `.mtl`) custom C++ parser with n-gon fan triangulation and graceful missing-texture warnings.
   - **STL** (`.stl`, binary and ASCII) custom C++ parser with normal fallback.
+  - **DAE, 3DS, 3MF, OFF, X, X3D, LWO, MD2/MD3/MD5, IFC, DXF and more** through Assimp; **.blend, USD and Alembic** through an installed Blender.
 - **Animation**: Discovery, play/pause, stop, timeline scrubber, speed control (0.25x–2.0x), loop toggle, clip selection for glTF/GLB node TRS animations.
 - **Read-Only Inspection**: Vertex/triangle/mesh/material/texture counts, bounding box min/max, dimensions, file size, format label, texture summary, warnings.
 

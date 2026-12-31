@@ -10,6 +10,7 @@ PrismView maintains strict license hygiene. **This repository contains Blender s
 | `third_party/stb_image.h` | stb_image | https://github.com/nothings/stb | MIT / Public Domain (dual) | `third_party/LICENSE.stb_image` | None (unmodified) |
 | `third_party/ufbx.h`, `third_party/ufbx.c` | ufbx | https://github.com/ufbx/ufbx | MIT / Public Domain (dual) | `third_party/LICENSE.ufbx` | Not recorded |
 | `third_party/draco/` (`src/`, `cmake/`) | Google Draco 1.5.9 (commit `5546288`) | https://github.com/google/draco | Apache-2.0 | `third_party/draco/LICENSE` | None (unmodified; tests, docs and bindings left out) |
+| `third_party/assimp/` (`code/`, `include/`, `contrib/`) | Assimp 6.0.6 (release source archive) | https://github.com/assimp/assimp | BSD-3-Clause (bundled `contrib/` libraries keep their own) | `third_party/assimp/LICENSE` | None (unmodified; tests, tools, samples, docs, `contrib/draco` and `contrib/googletest` left out) |
 | `third_party/blender/` (partial tree: `extern/`, `intern/`, `source/`) | Blender | https://github.com/blender/blender | Per-file SPDX: mostly GPL-2.0-or-later; also Apache-2.0, BSD-2-Clause, BSD-3-Clause, MIT, Zlib | Per-file headers; some `extern/` folders have their own. No GPL licence text is included | Upstream version and modifications not recorded |
 
 Distributing this repository, including the Blender folder, means meeting the GPL terms for that code (include the licence text, keep the notices). Linking any of it into PrismView would put the combined program under the GPL.
