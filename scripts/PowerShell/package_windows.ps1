@@ -50,6 +50,7 @@ Copy-Item (Join-Path $Root "scripts\Resources\icons\prismview.ico") $IconOut -Fo
 $LicenseOut = Join-Path $OutPath "licenses"
 New-Item -ItemType Directory -Force -Path $LicenseOut | Out-Null
 Copy-Item (Join-Path $Root "third_party\LICENSE.*") $LicenseOut -Force
+Copy-Item (Join-Path $Root "third_party\draco\LICENSE") (Join-Path $LicenseOut "LICENSE.draco") -Force
 
 $modeFlag = if ($Config -eq "Debug") { "--debug" } else { "--release" }
 & $WindeployQt $modeFlag --qmldir $QmlDir --no-translations --no-compiler-runtime (Join-Path $OutPath "PrismView.exe")
