@@ -79,6 +79,7 @@ a { color: var(--accent-text); text-underline-offset: 3px; }
   gap: var(--space-xs);
 }
 .site-nav a {
+  white-space: nowrap;
   color: var(--text-muted);
   text-decoration: none;
   font-size: var(--size-small);
@@ -237,6 +238,52 @@ main, .site-footer { max-width: var(--max-width); margin: 0 auto; padding: 0 var
 .highlights li { display: flex; gap: var(--space-sm); align-items: flex-start; }
 .highlights .icon { color: var(--accent-text); margin-top: 3px; }
 
+/* Supported formats: one row per loader, extensions on an even grid */
+.section-lead { color: var(--text-muted); }
+.format-table {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+}
+.format-row {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: var(--space-xl);
+  padding: var(--space-xl);
+}
+.format-row + .format-row { border-top: 1px solid var(--border-subtle); }
+.format-info h3 { margin-bottom: var(--space-xs); }
+.format-info p { margin: 0; color: var(--text-muted); font-size: var(--size-small); }
+.format-count {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--size-micro);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.format-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--space-sm);
+  align-content: start;
+}
+.format-list li {
+  padding: var(--space-xs) var(--space-sm);
+  text-align: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--size-small);
+}
+@media (max-width: 640px) {
+  .format-row { grid-template-columns: 1fr; gap: var(--space-md); padding: var(--space-lg); }
+  .format-list { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+}
+
 /* Pills */
 .pills {
   list-style: none;
@@ -326,7 +373,7 @@ main, .site-footer { max-width: var(--max-width); margin: 0 auto; padding: 0 var
 @media (max-width: 1024px) {
   .hero { grid-template-columns: 1fr; }
 }
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .menu-toggle { display: inline-flex; }
   .site-nav {
     position: fixed;

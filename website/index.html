@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PrismView - 3D Model Viewer and Converter</title>
-  <meta name="description" content="PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.">
+  <meta name="description" content="PrismView is a Windows 3D model viewer for GLB, glTF, FBX, OBJ, STL, DAE, 3MF, USD, .blend and more, with animation, measuring, section cuts and conversion.">
   <meta property="og:title" content="PrismView - 3D Model Viewer and Converter">
-  <meta property="og:description" content="PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.">
+  <meta property="og:description" content="PrismView is a Windows 3D model viewer for GLB, glTF, FBX, OBJ, STL, DAE, 3MF, USD, .blend and more, with animation, measuring, section cuts and conversion.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="PrismView - 3D Model Viewer and Converter">
-  <meta name="twitter:description" content="PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.">
+  <meta name="twitter:description" content="PrismView is a Windows 3D model viewer for GLB, glTF, FBX, OBJ, STL, DAE, 3MF, USD, .blend and more, with animation, measuring, section cuts and conversion.">
   <link rel="icon" href="assets/icons/prismview_256.png" type="image/png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "PrismView",
-    "description": "PrismView is a Windows 3D model viewer for GLB, glTF, OBJ, STL, PLY and FBX files, with animation playback, measuring, section cuts and conversion.",
+    "description": "PrismView is a Windows 3D model viewer for GLB, glTF, FBX, OBJ, STL, DAE, 3MF, USD, .blend and more, with animation, measuring, section cuts and conversion.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Windows",
     "softwareVersion": "0.1.0",
@@ -42,6 +42,7 @@
       <ul>
         <li><a href="#overview"><i data-lucide="layout-list" class="icon icon--sm" aria-hidden="true"></i>Overview</a></li>
         <li><a href="#features"><i data-lucide="sparkles" class="icon icon--sm" aria-hidden="true"></i>Features</a></li>
+        <li><a href="#formats"><i data-lucide="files" class="icon icon--sm" aria-hidden="true"></i>Formats</a></li>
         <li><a href="#tech-stack"><i data-lucide="cpu" class="icon icon--sm" aria-hidden="true"></i>Tech stack</a></li>
         <li><a href="#download"><i data-lucide="download" class="icon icon--sm" aria-hidden="true"></i>Download</a></li>
         <li><a href="#privacy-status"><i data-lucide="shield-check" class="icon icon--sm" aria-hidden="true"></i>Privacy and status</a></li>
@@ -82,7 +83,7 @@
     <section id="overview" class="section" aria-labelledby="overview-title">
       <h2 id="overview-title">Overview</h2>
       <ul class="highlights">
-        <li><i data-lucide="file-box" class="icon" aria-hidden="true"></i><span>Opens GLB, glTF, OBJ, STL, PLY and FBX files, including Draco-compressed glTF.</span></li>
+        <li><i data-lucide="file-box" class="icon" aria-hidden="true"></i><span>Opens GLB, glTF, OBJ, STL, PLY and FBX files, including Draco-compressed glTF, plus DAE, 3DS, 3MF, DXF, IFC and more, and, with Blender installed, .blend, USD and Alembic.</span></li>
         <li><i data-lucide="eye" class="icon" aria-hidden="true"></i><span>A viewer, not an editor: your source model files are never modified.</span></li>
         <li><i data-lucide="monitor" class="icon" aria-hidden="true"></i><span>PBR rendering with OpenGL 3.3 Core, 4x MSAA, soft shadows and optional HDR environment lighting.</span></li>
         <li><i data-lucide="palette" class="icon" aria-hidden="true"></i><span>Three UI themes: dark, light and midnight amber.</span></li>
@@ -105,7 +106,7 @@
         <article class="card">
           <span class="card-icon"><i data-lucide="play" aria-hidden="true"></i></span>
           <h3>Play animations</h3>
-          <p>glTF and FBX node animation, glTF skinning and morph targets, with frame stepping, A-B loop and speed control.</p>
+          <p>glTF and FBX node animation, glTF skinning and morph targets, and animation in formats read through Assimp, with frame stepping, A-B loop and speed control.</p>
         </article>
         <article class="card">
           <span class="card-icon"><i data-lucide="ruler" aria-hidden="true"></i></span>
@@ -130,13 +131,48 @@
         <article class="card">
           <span class="card-icon"><i data-lucide="repeat" aria-hidden="true"></i></span>
           <h3>Convert between mesh formats</h3>
-          <p>Read OBJ, STL, PLY, glTF, GLB, FBX and, with Blender installed, .blend. Write OBJ, STL, PLY or GLB. Geometry only.</p>
+          <p>Read any format the viewer opens (.blend, USD and Alembic need Blender). Write OBJ, STL, PLY or GLB. Geometry only.</p>
         </article>
         <article class="card">
           <span class="card-icon"><i data-lucide="file-type" aria-hidden="true"></i></span>
           <h3>File-type icons</h3>
           <p>An optional script registers PrismView icons for GLB, glTF, FBX, OBJ and STL files for your user account.</p>
         </article>
+      </div>
+    </section>
+
+    <section id="formats" class="section" aria-labelledby="formats-title">
+      <h2 id="formats-title">Supported formats</h2>
+      <p class="section-lead">PrismView opens 47 file extensions.</p>
+      <div class="format-table">
+        <div class="format-row">
+          <div class="format-info">
+            <h3>Built in <span class="format-count">6 formats</span></h3>
+            <p>Read by PrismView's own loaders. PLY: triangles only, no vertex colours.</p>
+          </div>
+          <ul class="format-list"><li>.glb</li><li>.gltf</li><li>.fbx</li><li>.obj</li><li>.stl</li><li>.ply</li></ul>
+        </div>
+        <div class="format-row">
+          <div class="format-info">
+            <h3>Through Assimp <span class="format-count">35 formats</span></h3>
+            <p>Included with PrismView. No vertex colours or morph animation.</p>
+          </div>
+          <ul class="format-list"><li>.3ds</li><li>.3mf</li><li>.ac</li><li>.amf</li><li>.ase</li><li>.b3d</li><li>.cob</li><li>.dae</li><li>.dxf</li><li>.hmp</li><li>.ifc</li><li>.iqm</li><li>.irr</li><li>.irrmesh</li><li>.lwo</li><li>.lws</li><li>.md2</li><li>.md3</li><li>.md5mesh</li><li>.mdc</li><li>.mdl</li><li>.ms3d</li><li>.ndo</li><li>.nff</li><li>.off</li><li>.pmx</li><li>.q3o</li><li>.q3s</li><li>.sib</li><li>.smd</li><li>.ter</li><li>.x</li><li>.x3d</li><li>.xgl</li><li>.zgl</li></ul>
+        </div>
+        <div class="format-row">
+          <div class="format-info">
+            <h3>Through Blender <span class="format-count">6 formats</span></h3>
+            <p>Needs Blender installed on your computer.</p>
+          </div>
+          <ul class="format-list"><li>.blend</li><li>.usd</li><li>.usda</li><li>.usdc</li><li>.usdz</li><li>.abc</li></ul>
+        </div>
+        <div class="format-row">
+          <div class="format-info">
+            <h3>Converts to <span class="format-count">4 formats</span></h3>
+            <p>Geometry only.</p>
+          </div>
+          <ul class="format-list"><li>.obj</li><li>.stl</li><li>.ply</li><li>.glb</li></ul>
+        </div>
       </div>
     </section>
 
@@ -147,7 +183,7 @@
         <li>C++17</li>
         <li>OpenGL 3.3 Core</li>
         <li>Rust core library</li>
-        <li>ufbx, cgltf and Draco loaders</li>
+        <li>ufbx, cgltf, Draco and Assimp loaders</li>
         <li>CMake and Cargo</li>
         <li>C++, Rust and Python tests</li>
       </ul>
