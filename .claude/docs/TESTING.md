@@ -2,14 +2,14 @@
 
 ## Test Layers
 
-1. **Rust Core Unit Tests** (`cargo test` in `core/`)
+1. **Rust Core Unit Tests** (`cargo test` in `scripts/Rust/`)
    - File size formatting.
    - Missing file, empty file, valid binary STL, truncated binary STL, valid GLB header.
    - FBX planned-format detection.
    - Monotonic generation counter.
    - Recent files deduplication and cap.
 
-2. **C++ Engine Integration Tests** (`build/bin/pv_tests.exe`)
+2. **C++ Engine Integration Tests** (`out/build/bin/pv_tests.exe`)
    - Rust C ABI bridge round-trip (`CoreBridge`).
    - Camera orbit, zoom, bounds fit, orthographic projection matrix.
    - Repeated procedural cube creation and cleanup cycles.
@@ -17,7 +17,7 @@
    - ASCII STL loading, invalid/empty/missing files, FBX honest error reporting.
    - Animated GLB loading and node matrix evaluation across time.
 
-3. **Python End-to-End Smoke Suite** (`python -m pytest tests/python -v`)
+3. **Python End-to-End Smoke Suite** (`python -m pytest scripts/Tests/python -v`)
    - Generates lightweight temporary `.glb` (with `TurntableSpin` animation) and `.stl` fixtures in `tmp_path`.
    - Verifies build output artifacts (`PrismView.exe`, `pv_core.dll`, `pv_tests.exe`).
    - Runs `pv_tests.exe` with the generated animated GLB.
@@ -26,5 +26,5 @@
 ## Running All Tests
 
 ```powershell
-.\build.ps1 -RunTests
+.\scripts\PowerShell\build.ps1 -RunTests
 ```

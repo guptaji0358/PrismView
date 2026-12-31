@@ -27,7 +27,7 @@
 
 ## Phase 3 — Desktop Polish, Hardening & Packaging
 - [x] Persistent settings & recent files (`QSettings` INI in `%APPDATA%\PrismView\PrismView.ini`).
-- [x] Portable Windows bundle via `scripts/package_windows.ps1` (`windeployqt.exe` + MSVC runtime DLLs).
+- [x] Portable Windows bundle via `scripts/PowerShell/package_windows.ps1` (`windeployqt.exe` + MSVC runtime DLLs).
 - [x] Input safety hardening (`pv_resolve_relative_path` traversal/absolute-path guard; `INT_MAX` and HDR 256 MiB guards).
 - [x] CI workflow scaffold (`.github/workflows/ci.yml`).
 - [x] Configure Git remote repository & verify CI run.

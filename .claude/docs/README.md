@@ -40,10 +40,10 @@ It is designed strictly for **viewing, inspecting, and playing** 3D models — n
 
 ```powershell
 # Build Rust core + C++/Qt6 app + run all automated tests
-.\build.ps1 -RunTests
+.\scripts\PowerShell\build.ps1 -RunTests
 
 # Run the viewer
-.\build\bin\PrismView.exe
+.\out\build\bin\PrismView.exe
 ```
 
 See [BUILD.md](BUILD.md) for full toolchain requirements and [ARCHITECTURE.md](ARCHITECTURE.md) for design details.

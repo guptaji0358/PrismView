@@ -14,26 +14,26 @@
 Check your environment:
 
 ```powershell
-.\scripts\check_env.ps1
+.\scripts\PowerShell\check_env.ps1
 ```
 
 ## Automated Build (Recommended)
 
 ```powershell
 # Release build (Rust core + C++/Qt6 app + C++ tests)
-.\build.ps1
+.\scripts\PowerShell\build.ps1
 
 # Build and run Rust, C++, and Python smoke tests
-.\build.ps1 -RunTests
+.\scripts\PowerShell\build.ps1 -RunTests
 
 # Debug build
-.\build.ps1 -Config Debug
+.\scripts\PowerShell\build.ps1 -Config Debug
 ```
 
 Output binaries:
-- `build\bin\PrismView.exe`
-- `build\bin\pv_core.dll` (copied automatically next to executable)
-- `build\bin\pv_tests.exe`
+- `out\build\bin\PrismView.exe`
+- `out\build\bin\pv_core.dll` (copied automatically next to executable)
+- `out\build\bin\pv_tests.exe`
 
 ## Running
 
@@ -41,14 +41,14 @@ If Qt is not on your global `PATH`, run from PowerShell with:
 
 ```powershell
 $env:PATH = "E:\Tools\Frameworks\Qt\6.12.1\msvc2022_64\bin;$env:PATH"
-.\build\bin\PrismView.exe
+.\out\build\bin\PrismView.exe
 ```
 
 You can also pass a model path directly:
 
 ```powershell
-.\build\bin\PrismView.exe path\to\model.glb
+.\out\build\bin\PrismView.exe path\to\model.glb
 ```
 
 ## Toolchain note
-`scripts\toolchain.ps1` sets up the Visual Studio dev shell, Qt and the MSVC Rust toolchain for the build, check and package scripts. The MSYS2 `cargo` on `PATH` is not used. MinGW Qt was removed on 2026-12-29 and is not supported.
+`scripts\PowerShell\toolchain.ps1` sets up the Visual Studio dev shell, Qt and the MSVC Rust toolchain for the build, check and package scripts. The MSYS2 `cargo` on `PATH` is not used. MinGW Qt was removed on 2026-12-29 and is not supported.
