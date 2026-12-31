@@ -1,14 +1,11 @@
 #include "MeshConverter.h"
+#include "BlenderExport.h"
 #include "MeshConverterInternal.h"
 #include "ModelLoader.h"
 
-#include <QDeadlineTimer>
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
-#include <QProcess>
 #include <QStandardPaths>
-#include <QUuid>
 
 #include <algorithm>
 #include <atomic>
@@ -27,14 +24,6 @@ namespace {
 
 std::string g_blenderOverride;
 std::atomic<bool> g_cancel{false};
-constexpr int kBlenderTimeoutMs = 10 * 60 * 1000; // a .blend export that runs longer is stuck
-
-// Runs inside Blender to export the scene to GLB. Blender is run headless with
-// --factory-startup, so the user's own preferences and add-ons do not affect it.
-const char* kBlendExportScript =
-    "import bpy, sys\n"
-    "out = sys.argv[sys.argv.index('--') + 1]\n"
-    "bpy.ops.export_scene.gltf(filepath=out, export_format='GLB')\n";
 
 // Blender Foundation installs to Program Files\Blender Foundation\Blender X.Y\blender.exe.
 std::string findInDefaultBlenderFolders() {
@@ -129,55 +118,6 @@ std::string MeshConverter::findBlender() {
     return findInDefaultBlenderFolders();
 }
 
-// Exports a .blend to a temporary GLB with headless Blender, then returns the GLB path.
-// Caller removes the returned folder.
-static bool exportBlendToGlb(const std::string& blendPath, const std::string& blenderExe,
-                             QString& outGlb, QString& outTempDir, std::string& err) {
-    outTempDir = QDir::tempPath() + QStringLiteral("/pv_blend_") + QUuid::createUuid().toString(QUuid::Id128);
-    if (!QDir().mkpath(outTempDir)) {
-        err = "Could not create a temporary folder for the Blender export.";
-        return false;
-    }
-    const QString scriptPath = outTempDir + QStringLiteral("/export_glb.py");
-    QFile script(scriptPath);
-    if (!script.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        err = "Could not write the Blender export script.";
-        return false;
-    }
-    script.write(kBlendExportScript);
-    script.close();
-
-    outGlb = outTempDir + QStringLiteral("/scene.glb");
-    const QStringList args = {
-        QStringLiteral("--background"), QStringLiteral("--factory-startup"), QStringLiteral("--disable-autoexec"),
-        QString::fromStdString(blendPath),
-        QStringLiteral("--python"), scriptPath,
-        QStringLiteral("--"), outGlb
-    };
-    QProcess blender;
-    blender.setProcessChannelMode(QProcess::ForwardedChannels);
-    blender.start(QString::fromStdString(blenderExe), args);
-    if (!blender.waitForStarted()) {
-        err = "Could not start Blender: " + blenderExe;
-        return false;
-    }
-    const QDeadlineTimer deadline(kBlenderTimeoutMs);
-    while (!blender.waitForFinished(200) && blender.state() != QProcess::NotRunning) {
-        if (g_cancel.load() || deadline.hasExpired()) {
-            err = g_cancel.load() ? "Conversion cancelled." : "Blender took too long to export " + blendPath + ".";
-            blender.kill();
-            blender.waitForFinished(5000);
-            return false;
-        }
-    }
-    const int code = blender.exitStatus() == QProcess::NormalExit ? blender.exitCode() : -1;
-    if (code != 0 || !QFileInfo::exists(outGlb)) {
-        err = "Blender could not export " + blendPath + " (exit code " + std::to_string(code) + ").";
-        return false;
-    }
-    return true;
-}
-
 static ConvertResult convertUnguarded(const std::string& inputPath, const std::string& outputPath,
                                       const MeshConverter::ProgressFn& progress);
 
@@ -231,7 +171,7 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
                 return result;
             }
             QString glb;
-            if (!exportBlendToGlb(inputPath, blender, glb, tempDir, result.error)) {
+            if (!exportToGlbWithBlender(inputPath, blender, [] { return g_cancel.load(); }, glb, tempDir, result.error)) {
                 QDir(tempDir).removeRecursively();
                 return result;
             }

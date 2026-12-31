@@ -28,6 +28,8 @@ add_library(pv_engine STATIC
     src/TriangleOrder.cpp
     src/PartSplitter.cpp
     src/FbxLoader.cpp
+    include/BlenderExport.h
+    src/BlenderExport.cpp
     src/Renderer.cpp
     include/GltfDraco.h
     src/GltfDraco.cpp
