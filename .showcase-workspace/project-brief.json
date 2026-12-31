@@ -1,7 +1,7 @@
 {
   "meta": {
     "status": "review_required",
-    "analyzed_at": "2026-12-27",
+    "analyzed_at": "2026-12-31",
     "source_root": "D:\\Apps\\MyApps\\Pendiing\\projects\\desktop-app\\PrismView"
   },
   "identity": {
@@ -12,9 +12,9 @@
       "source_ref": null
     },
     "brand": {
-      "logo_or_icon": "app/resources/icons/prismview.ico",
+      "logo_or_icon": "scripts/Resources/icons/prismview.ico",
       "evidence_status": "verified",
-      "source_ref": "app/resources/app_resources.qrc"
+      "source_ref": "scripts/Resources/app_resources.qrc"
     },
     "category": "3D model viewer and mesh format converter (desktop)",
     "status": "owner_input_required",
@@ -24,7 +24,14 @@
   "overview": {
     "summary": "PrismView is a Windows desktop application built with Qt 6 / QML and C++, with a Rust core library (pv_core). It provides a 3D model viewport with an orbit camera, a mesh converter between 3D file formats, a themed UI, and file-type associations for model files.",
     "evidence_status": "verified",
-    "source_ref": ["CMakeLists.txt", "app/main.cpp", "engine/include/ViewportItem.h", "engine/include/OrbitCamera.h", "engine/include/ConverterController.h", "app/resources/filetypes/"]
+    "source_ref": [
+      "CMakeLists.txt",
+      "scripts/Cpp/main/main.cpp",
+      "scripts/Cpp/include/ViewportItem.h",
+      "scripts/Cpp/include/OrbitCamera.h",
+      "scripts/Cpp/include/ConverterController.h",
+      "scripts/Resources/filetypes/"
+    ]
   },
   "features": [
     {
@@ -32,76 +39,168 @@
       "title": "3D model viewport",
       "factual_description": "Renders loaded 3D models in a Qt Quick viewport using an OpenGL 3.3 Core profile with 4x MSAA.",
       "evidence_status": "verified",
-      "source_ref": "app/main.cpp; engine/include/ViewportItem.h; engine/include/Renderer.h"
+      "source_ref": "scripts/Cpp/main/main.cpp; scripts/Cpp/include/ViewportItem.h; scripts/Cpp/include/Renderer.h"
     },
     {
       "id": "F-002",
       "title": "Orbit camera",
       "factual_description": "Orbit camera controller for inspecting models.",
       "evidence_status": "verified",
-      "source_ref": "engine/include/OrbitCamera.h"
+      "source_ref": "scripts/Cpp/include/OrbitCamera.h"
     },
     {
       "id": "F-003",
       "title": "Model loading",
-      "factual_description": "Loads models through a model loader and an FBX loader.",
+      "factual_description": "Opens GLB, glTF (including Draco compression), OBJ, STL, PLY and FBX. PLY is triangles only, without vertex colours.",
       "evidence_status": "verified",
-      "source_ref": "engine/include/ModelLoader.h; engine/include/FbxLoader.h"
+      "source_ref": "scripts/Cpp/src/ModelLoader.cpp; scripts/Cpp/src/FbxLoader.cpp; scripts/Cpp/src/GltfDraco.cpp"
     },
     {
       "id": "F-004",
       "title": "Mesh format converter",
-      "factual_description": "Converts meshes via a converter controller with GLB, PLY, read and write modules. Exact supported input/output pairs are not confirmed here.",
-      "evidence_status": "inferred",
-      "source_ref": "engine/src/ConverterController.cpp; engine/src/MeshConverterGlb.cpp; engine/src/MeshConverterPly.cpp; engine/src/MeshConverterRead.cpp; engine/src/MeshConverterWrite.cpp"
+      "factual_description": "Reads OBJ, STL, PLY, glTF, GLB, FBX and, with an installed Blender, .blend. Writes OBJ, STL, PLY, GLB. Geometry only.",
+      "evidence_status": "verified",
+      "source_ref": "scripts/Cpp/src/MeshConverter*.cpp; scripts/Qml/ConverterWindow.qml"
     },
     {
       "id": "F-005",
-      "title": "File-type associations",
-      "factual_description": "Registers custom document icons for FBX, GLB, glTF, OBJ and STL files.",
+      "title": "File-type icons",
+      "factual_description": "An optional per-user script registers icons for GLB, glTF, FBX, OBJ and STL files.",
       "evidence_status": "verified",
-      "source_ref": "app/resources/filetypes/"
+      "source_ref": "scripts/PowerShell/register_file_types.ps1"
     },
     {
       "id": "F-006",
       "title": "Themes",
       "factual_description": "Ships three UI themes: prism_dark, prism_light, midnight_amber.",
       "evidence_status": "verified",
-      "source_ref": "app/themes/"
+      "source_ref": "scripts/Themes/"
     },
     {
       "id": "F-007",
       "title": "Shared Rust core",
       "factual_description": "Rust library pv_core provides file validation, format detection, session state and lifecycle tokens, linked into the C++ app.",
       "evidence_status": "verified",
-      "source_ref": "core/Cargo.toml; CMakeLists.txt"
+      "source_ref": "scripts/Rust/Cargo.toml; CMakeLists.txt"
+    },
+    {
+      "id": "F-008",
+      "title": "Rendering and lighting",
+      "factual_description": "PBR shading, soft shadows, HDR environment lighting, three lighting presets, clay, wireframe and channel debug views.",
+      "evidence_status": "verified",
+      "source_ref": ".claude/memory/overview.md; scripts/Cpp/src/Renderer.cpp"
+    },
+    {
+      "id": "F-009",
+      "title": "Animation playback",
+      "factual_description": "glTF and FBX node animation, glTF skinning and morph targets, frame step, A-B loop, speed control.",
+      "evidence_status": "verified",
+      "source_ref": ".claude/memory/overview.md"
+    },
+    {
+      "id": "F-010",
+      "title": "Inspection tools",
+      "factual_description": "Point-to-point measure, X/Y/Z section plane, bounding box with units, per-part visibility, counts and warnings.",
+      "evidence_status": "verified",
+      "source_ref": ".claude/memory/overview.md; scripts/Qml/MeasureOverlay.qml"
+    },
+    {
+      "id": "F-011",
+      "title": "File handling and capture",
+      "factual_description": "Drag and drop, recent files, folder browsing, auto-reload, PNG screenshot to file or clipboard.",
+      "evidence_status": "verified",
+      "source_ref": "scripts/Qml/TitleActions.qml; .claude/memory/overview.md"
     }
   ],
   "tech_stack": [
-    {"layer": "UI", "name": "Qt Quick / QML", "version": "6.5+", "evidence_status": "verified", "source_ref": "CMakeLists.txt (find_package Qt6 6.5)"},
-    {"layer": "Language", "name": "C++", "version": "C++17", "evidence_status": "verified", "source_ref": "CMakeLists.txt"},
-    {"layer": "Graphics", "name": "OpenGL", "version": "3.3 Core", "evidence_status": "verified", "source_ref": "app/main.cpp"},
-    {"layer": "Core library", "name": "Rust (pv_core cdylib)", "version": "0.1.0 crate; Rust toolchain version not pinned", "evidence_status": "verified", "source_ref": "core/Cargo.toml"},
-    {"layer": "Build", "name": "CMake (min 3.21) + Cargo, build.ps1", "version": "3.21+", "evidence_status": "verified", "source_ref": "CMakeLists.txt; build.ps1"},
-    {"layer": "Tests", "name": "C++ unit tests (tests/), pytest cache present", "version": null, "evidence_status": "verified", "source_ref": "CMakeLists.txt (PV_BUILD_TESTS); tests/"}
+    {
+      "layer": "UI",
+      "name": "Qt Quick / QML",
+      "version": "6.5+",
+      "evidence_status": "verified",
+      "source_ref": "CMakeLists.txt (find_package Qt6 6.5)"
+    },
+    {
+      "layer": "Language",
+      "name": "C++",
+      "version": "C++17",
+      "evidence_status": "verified",
+      "source_ref": "CMakeLists.txt"
+    },
+    {
+      "layer": "Graphics",
+      "name": "OpenGL",
+      "version": "3.3 Core",
+      "evidence_status": "verified",
+      "source_ref": "scripts/Cpp/main/main.cpp"
+    },
+    {
+      "layer": "Core library",
+      "name": "Rust (pv_core cdylib)",
+      "version": "0.1.0 crate; Rust toolchain version not pinned",
+      "evidence_status": "verified",
+      "source_ref": "scripts/Rust/Cargo.toml"
+    },
+    {
+      "layer": "Build",
+      "name": "CMake (min 3.21) + Cargo, build.ps1",
+      "version": "3.21+",
+      "evidence_status": "verified",
+      "source_ref": "CMakeLists.txt; build.ps1"
+    },
+    {
+      "layer": "Tests",
+      "name": "C++ unit tests (tests/), pytest cache present",
+      "version": null,
+      "evidence_status": "verified",
+      "source_ref": "CMakeLists.txt (PV_BUILD_TESTS); tests/"
+    }
   ],
   "platforms_and_distribution": {
     "os": "Windows (build scripts, .rc resources, Windows shell integration in main.cpp)",
     "evidence_status": "verified",
-    "installer_or_download": {"value": null, "evidence_status": "owner_input_required"},
+    "installer_or_download": {
+      "value": null,
+      "evidence_status": "owner_input_required"
+    },
     "release_version": "0.1.0 (CMake project version)"
   },
   "assets_found": [
-    {"path": "app/resources/icons/prismview.ico", "type": "ico"},
-    {"path": "app/resources/icons/prismview_256.png", "type": "png"},
-    {"path": "app/resources/filetypes/prismview_fbx.ico", "type": "ico"},
-    {"path": "app/resources/filetypes/prismview_glb.ico", "type": "ico"},
-    {"path": "app/resources/filetypes/prismview_gltf.ico", "type": "ico"},
-    {"path": "app/resources/filetypes/prismview_obj.ico", "type": "ico"},
-    {"path": "app/resources/filetypes/prismview_stl.ico", "type": "ico"}
+    {
+      "path": "scripts/Resources/icons/prismview.ico",
+      "type": "ico"
+    },
+    {
+      "path": "scripts/Resources/icons/prismview_256.png",
+      "type": "png"
+    },
+    {
+      "path": "scripts/Resources/filetypes/prismview_fbx.ico",
+      "type": "ico"
+    },
+    {
+      "path": "scripts/Resources/filetypes/prismview_glb.ico",
+      "type": "ico"
+    },
+    {
+      "path": "scripts/Resources/filetypes/prismview_gltf.ico",
+      "type": "ico"
+    },
+    {
+      "path": "scripts/Resources/filetypes/prismview_obj.ico",
+      "type": "ico"
+    },
+    {
+      "path": "scripts/Resources/filetypes/prismview_stl.ico",
+      "type": "ico"
+    }
   ],
   "branding_found": {
-    "themes": ["app/themes/prism_dark.json", "app/themes/prism_light.json", "app/themes/midnight_amber.json"],
+    "themes": [
+      "scripts/Themes/prism_dark.json",
+      "scripts/Themes/prism_light.json",
+      "scripts/Themes/midnight_amber.json"
+    ],
     "website_links": [],
     "screenshots": "none found in repository",
     "evidence_status": "verified"
@@ -111,16 +210,45 @@
     "evidence_status": "owner_input_required"
   },
   "unknowns": [
-    {"item": "Tagline and short description (owner statement)", "evidence_status": "owner_input_required"},
-    {"item": "Official download or installer link and install instructions", "evidence_status": "owner_input_required"},
-    {"item": "Screenshots or demo media (none in repo)", "evidence_status": "owner_input_required"},
-    {"item": "License: core/Cargo.toml says MIT, but there is no LICENSE file at the repo root", "evidence_status": "owner_input_required"},
-    {"item": "Release status (beta, released, upcoming)", "evidence_status": "owner_input_required"},
-    {"item": "No README.md at repo root; product description relies on code only", "evidence_status": "owner_input_required"},
-    {"item": "Exact converter input/output format matrix", "evidence_status": "owner_input_required"},
-    {"item": "Privacy and offline claims", "evidence_status": "owner_input_required"}
+    {
+      "item": "Tagline and short description (owner statement)",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "Official download or installer link and install instructions",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "Screenshots or demo media (none in repo)",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "License: scripts/Rust/Cargo.toml says MIT, but there is no LICENSE file at the repo root",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "Release status (beta, released, upcoming)",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "No README.md at repo root; product description relies on code only",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "Exact converter input/output format matrix",
+      "evidence_status": "owner_input_required"
+    },
+    {
+      "item": "Privacy and offline claims",
+      "evidence_status": "owner_input_required"
+    }
   ],
   "changelog": [
-    {"note": "Initial pass. Core library license (MIT) differs from missing root LICENSE file; recorded as unknown, not resolved."}
+    {
+      "note": "Initial pass. Core library license (MIT) differs from missing root LICENSE file; recorded as unknown, not resolved."
+    },
+    {
+      "note": "2026-12-31: resynced features and source paths with the code; F-004 verified; F-005 corrected to an optional script."
+    }
   ]
 }

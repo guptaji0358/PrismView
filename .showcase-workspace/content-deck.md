@@ -88,3 +88,7 @@ Installation and distribution details are reserved for the project owner to add 
 6. Converter input and output format list, to confirm feature F-004.
 7. Screenshots or demo media (none exist in the repository).
 8. Attribution line for the index card.
+
+## sync_2026-12-31
+
+The sections above are the 2026-12-27 draft. For hero intro, overview, features and tech stack, `website/index.html` is now the current copy, grounded in project-brief.json F-001 to F-011. The F-004 owner review is resolved from source code.

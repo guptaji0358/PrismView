@@ -5,10 +5,10 @@ meta:
   status: review_required
   theme_direction: Dark-first studio look, with light and amber variants taken from the app's own themes
   brand_source_refs:
-    - app/themes/prism_dark.json (v2.0.0)
-    - app/themes/prism_light.json (v1.0.0)
-    - app/themes/midnight_amber.json (v1.0.0)
-    - app/qml/Theme.qml (not read in this pass)
+    - scripts/Themes/prism_dark.json (v2.0.0)
+    - scripts/Themes/prism_light.json (v1.0.0)
+    - scripts/Themes/midnight_amber.json (v1.0.0)
+    - scripts/Qml/Theme.qml (not read in this pass)
     - .showcase-workspace/project-brief.json (branding_found)
   open_items: owner to confirm default theme and which accent to lead with (see end)
 ```

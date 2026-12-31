@@ -63,3 +63,9 @@ meta:
 
 - `seo-optimization`: needs `<meta>` description and Open Graph tags. Those are not yet in the page beyond a description. The new page does not change this.
 - `quality-assurance`: needs mobile drawer and reduced-motion checks, an HTML/contrast/responsive audit, and a focus-style check.
+
+## sync_2026-12-31
+
+- `website/index.html`: intro, overview, feature cards (9), tech stack, meta, Open Graph and JSON-LD descriptions brought in line with the app. Converter review notice removed (formats verified in source). PLY, Draco, measure, section cut, animation, converter and reload added. File-type icons now described as an optional script.
+- `website/css/site.css`: removed the unused `.card--review` and `.placeholder` rules.
+- Footer, tagline, release status, licence, download notice and privacy statements unchanged.

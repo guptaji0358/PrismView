@@ -2,14 +2,14 @@
   "meta": {
     "status": "review_required",
     "audited_at": "2026-12-27",
-    "source_dir": "app/resources",
+    "source_dir": "scripts/Resources",
     "target_public_dir": null,
     "note": "No website public/assets directory exists yet, so no optimized copies were written. Original source assets were not modified."
   },
   "brand_assets": [
     {
       "id": "BA-001",
-      "source_path": "app/resources/icons/prismview.ico",
+      "source_path": "scripts/Resources/icons/prismview.ico",
       "format": "ico",
       "kind": "icon",
       "size_kb": 31.2,
@@ -21,7 +21,7 @@
     },
     {
       "id": "BA-002",
-      "source_path": "app/resources/icons/prismview_256.png",
+      "source_path": "scripts/Resources/icons/prismview_256.png",
       "format": "png",
       "kind": "icon",
       "size_kb": 13.4,
@@ -36,7 +36,7 @@
     {
       "id": "SM-001",
       "slot": "file-type icon: FBX",
-      "source_path": "app/resources/filetypes/prismview_fbx.ico",
+      "source_path": "scripts/Resources/filetypes/prismview_fbx.ico",
       "web_path": null,
       "format": "ico",
       "width": null,
@@ -51,7 +51,7 @@
     {
       "id": "SM-002",
       "slot": "file-type icon: GLB",
-      "source_path": "app/resources/filetypes/prismview_glb.ico",
+      "source_path": "scripts/Resources/filetypes/prismview_glb.ico",
       "web_path": null,
       "format": "ico",
       "width": null,
@@ -66,7 +66,7 @@
     {
       "id": "SM-003",
       "slot": "file-type icon: glTF",
-      "source_path": "app/resources/filetypes/prismview_gltf.ico",
+      "source_path": "scripts/Resources/filetypes/prismview_gltf.ico",
       "web_path": null,
       "format": "ico",
       "width": null,
@@ -81,7 +81,7 @@
     {
       "id": "SM-004",
       "slot": "file-type icon: OBJ",
-      "source_path": "app/resources/filetypes/prismview_obj.ico",
+      "source_path": "scripts/Resources/filetypes/prismview_obj.ico",
       "web_path": null,
       "format": "ico",
       "width": null,
@@ -96,7 +96,7 @@
     {
       "id": "SM-005",
       "slot": "file-type icon: STL",
-      "source_path": "app/resources/filetypes/prismview_stl.ico",
+      "source_path": "scripts/Resources/filetypes/prismview_stl.ico",
       "web_path": null,
       "format": "ico",
       "width": null,
