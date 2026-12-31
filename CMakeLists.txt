@@ -60,6 +60,20 @@ set_target_properties(pv_core PROPERTIES
 # Google Draco (third_party/draco, Apache-2.0): decodes compressed glTF geometry. Only the library is built.
 add_subdirectory(third_party/draco draco_build EXCLUDE_FROM_ALL)
 
+# Assimp (third_party/assimp, BSD-3-Clause): importers for the formats PrismView has no loader of its own for.
+set(BUILD_SHARED_LIBS OFF)
+foreach(option BUILD_TESTS BUILD_ASSIMP_TOOLS BUILD_SAMPLES INSTALL WARNINGS_AS_ERRORS INJECT_DEBUG_POSTFIX
+        BUILD_ALL_IMPORTERS_BY_DEFAULT BUILD_ALL_EXPORTERS_BY_DEFAULT)
+    set(ASSIMP_${option} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(ASSIMP_NO_EXPORT ON CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
+foreach(importer 3DS 3MF AC AMF ASE B3D COB COLLADA DXF HMP IFC IQM IRR IRRMESH LWO LWS MD2 MD3 MD5 MDC MDL
+        MMD MS3D NDO NFF OFF Q3D SIB SMD TERRAGEN X X3D XGL)
+    set(ASSIMP_BUILD_${importer}_IMPORTER ON CACHE BOOL "" FORCE)
+endforeach()
+add_subdirectory(third_party/assimp assimp_build EXCLUDE_FROM_ALL)
+
 add_subdirectory(scripts/Cpp engine)   # second argument: build tree folder
 add_subdirectory(scripts/Qml app)
 
