@@ -18,9 +18,9 @@ Window {
     flags: Qt.Dialog
 
     // Formats the built-in engine can read and write (see MeshConverter.h).
-    readonly property var readableExts: ["obj", "stl", "ply", "gltf", "glb", "fbx", "blend"]
-    // .blend needs a Blender install; only that case opens the ask dialog.
-    readonly property bool needsBlender: inputExt === "blend" && !converter.blenderAvailable
+    readonly property var readableExts: converter.readableExts
+    // .blend, USD and Alembic need a Blender install; only that case opens the ask dialog.
+    readonly property bool needsBlender: converter.blenderExts.indexOf(inputExt) >= 0 && !converter.blenderAvailable
     readonly property var writeFormats: [
         { label: "OBJ", ext: "obj", filter: "Wavefront OBJ (*.obj)" },
         { label: "STL", ext: "stl", filter: "Binary STL (*.stl)" },
@@ -74,7 +74,7 @@ Window {
         inputUrl = url
         if (!inputSupported) {
             outputUrl = ""
-            setStatus("Unsupported format ." + inputExt + ". Use OBJ, STL, PLY, glTF/GLB, FBX or BLEND.", true)
+            setStatus("Unsupported format ." + inputExt + ". See the file dialog for the supported formats.", true)
             return
         }
         outputUrl = outputWithFormat(url, outputIndex)
@@ -130,16 +130,7 @@ Window {
     FileDialog {
         id: inputDialog
         title: "Choose model to convert"
-        nameFilters: [
-            "Supported 3D Models (*.obj *.stl *.ply *.gltf *.glb *.fbx *.blend)",
-            "Wavefront OBJ (*.obj)",
-            "STL Mesh (*.stl)",
-            "PLY Mesh (*.ply)",
-            "glTF 2.0 (*.glb *.gltf)",
-            "Autodesk FBX (*.fbx)",
-            "Blender Scene (*.blend)",
-            "All Files (*.*)"
-        ]
+        nameFilters: converter.openNameFilters
         onAccepted: converterWindow.applyInput(selectedFile.toString())
     }
 
@@ -174,7 +165,7 @@ Window {
         parent: Overlay.overlay
         width: 400
         modal: true
-        title: "Blender is needed for .blend files"
+        title: "Blender is needed for ." + converterWindow.inputExt + " files"
         standardButtons: Dialog.Ok | Dialog.Cancel
         Component.onCompleted: standardButton(Dialog.Ok).text = "Locate blender.exe"
         onAccepted: blenderDialog.open()
@@ -184,7 +175,7 @@ Window {
             color: Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeBody
-            text: "PrismView does not need Blender for other formats. To convert this .blend file, "
+            text: "PrismView needs Blender only for .blend, USD and Alembic. To convert this file, "
                 + "point PrismView at a Blender install, or cancel and convert a different format."
         }
     }
