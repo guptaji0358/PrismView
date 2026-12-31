@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelFormatFilters.h"
+
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -17,6 +19,9 @@ namespace pv {
 class ConverterController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString formatsText READ formatsText CONSTANT)
+    Q_PROPERTY(QStringList openNameFilters READ openNameFilters CONSTANT)
+    Q_PROPERTY(QStringList readableExts READ readableExts CONSTANT)
+    Q_PROPERTY(QStringList blenderExts READ blenderExts CONSTANT)
     Q_PROPERTY(bool blenderAvailable READ blenderAvailable NOTIFY blenderChanged)
     Q_PROPERTY(QString blenderPath READ blenderPath NOTIFY blenderChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY progressChanged)
@@ -29,6 +34,17 @@ public:
     ~ConverterController() override;
 
     QString formatsText() const;
+    QStringList openNameFilters() const { return formats::nameFilters(); }
+    QStringList readableExts() const {
+        QStringList out = formats::wildcards();
+        for (QString& ext : out) ext.remove(0, 2); // "*.obj" -> "obj"
+        return out;
+    }
+    QStringList blenderExts() const {
+        QStringList out;
+        for (const char* ext : formats::kBlender) out << QLatin1String(ext);
+        return out;
+    }
     bool blenderAvailable() const;
     QString blenderPath() const;
     bool busy() const { return busy_.load(); }
