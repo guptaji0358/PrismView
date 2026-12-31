@@ -37,13 +37,8 @@ qt_add_qml_module(PrismView
         components/EdgeDrawer.qml
 )
 
-# Runtime window/taskbar icon (QIcon ":/icons/prismview.ico" and ":/icons/prismview_256.png").
-set_source_files_properties(../Resources/app_resources.qrc PROPERTIES
-    QT_RESOURCE_ALIAS resources/app_resources.qrc
-)
-qt_add_resources(PrismView prismview_icons
-    FILES ../Resources/app_resources.qrc
-)
+# App icon (":/icons/...") and file-type icons (":/filetypes/..."), compiled by AUTORCC.
+target_sources(PrismView PRIVATE ../Resources/app_resources.qrc)
 
 target_link_libraries(PrismView PRIVATE
     pv_engine
