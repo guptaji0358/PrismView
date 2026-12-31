@@ -167,15 +167,7 @@ Window {
     FileDialog {
         id: openDialog
         title: "Open 3D Model"
-        nameFilters: [
-            "Supported 3D Models (*.glb *.gltf *.fbx *.obj *.stl *.ply)",
-            "glTF 2.0 (*.glb *.gltf)",
-            "Autodesk FBX (*.fbx)",
-            "Wavefront OBJ (*.obj)",
-            "STL Mesh (*.stl)",
-            "PLY Mesh (*.ply)",
-            "All Files (*.*)"
-        ]
+        nameFilters: viewer.openNameFilters
         onAccepted: viewer.openModel(selectedFile.toString())
     }
 
