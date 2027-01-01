@@ -1,14 +1,18 @@
 """Generate PrismView app icon and per-extension file-type icons (multi-size .ico).
 
-Palette is sampled from scripts/Themes/prism_dark.json (accent #5b9bff, accentSecondary #8b7bff,
-surface #0f131c, text #edf1f7). Run from anywhere: python scripts/Python/generate_icons.py
+Icons keep a fixed palette (the original blue theme), independent of later UI theme changes.
+Run from anywhere: python scripts/Python/generate_icons.py
 """
-import json
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-THEME = json.loads((ROOT / "scripts/Themes/prism_dark.json").read_text(encoding="utf-8"))["colors"]
+# Fixed icon palette, so regenerating does not restyle already-shipped icons.
+THEME = {
+    "surface": "#0f131c", "surfaceAlt": "#171c28", "borderStrong": "#35415c",
+    "text": "#edf1f7", "textOnAccent": "#ffffff", "accent": "#5b9bff", "accentHover": "#73abff",
+    "accentSecondary": "#8b7bff", "success": "#3bd68f", "warn": "#f0b04c", "danger": "#f06074",
+}
 SIZES = [16, 24, 32, 48, 64, 128, 256]
 OUT_APP = ROOT / "scripts/Resources/icons"
 OUT_FT = ROOT / "scripts/Resources/filetypes"
@@ -71,7 +75,12 @@ def ext_icon(ext, colour):
     img.alpha_composite(logo, (252, 230))
     d = ImageDraw.Draw(img)
     label = "." + ext.upper()
-    fnt = font(150)
+    px = 150
+    fnt = font(px)
+    # Long extensions (.IRRMESH, .MD5MESH) shrink until the pill fits the page.
+    while d.textlength(label, font=fnt) > 560:
+        px -= 6
+        fnt = font(px)
     bbox = d.textbbox((0, 0), label, font=fnt)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     pad_x, pad_y = 44, 26
@@ -100,6 +109,17 @@ def main():
         "obj": WARN,
         "stl": hex_rgba(THEME["danger"]),
     }
+    # Remaining supported formats (ModelFormats.h), one colour per family.
+    # .blend is not listed: its icon is maintained by hand.
+    families = [
+        (ACCENT, "usd usda usdc usdz abc"),                                  # scene interchange, Blender
+        (ACCENT2, "3ds ase dae x x3d xgl zgl ac cob lwo lws"),               # DCC / scene files
+        (SUCCESS, "b3d iqm md2 md3 md5mesh mdc mdl ms3d pmx q3o q3s smd"),   # game and animation
+        (WARN, "ply off nff ndo sib irr irrmesh hmp ter"),                   # plain geometry and terrain
+        (hex_rgba(THEME["danger"]), "3mf amf dxf ifc"),                      # printing and CAD
+    ]
+    for colour, names in families:
+        types.update({ext: colour for ext in names.split()})
     for ext, colour in types.items():
         save_ico(ext_icon(ext, colour), OUT_FT / f"prismview_{ext}.ico")
     print("Wrote", OUT_APP, "and", OUT_FT)
