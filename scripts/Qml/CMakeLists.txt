@@ -15,6 +15,7 @@ qt_add_qml_module(PrismView
     QML_FILES
         Theme.qml
         ComboState.qml
+        FileIcons.js
         FloatingPanel.qml
         StudioButton.qml
         StudioComboBox.qml

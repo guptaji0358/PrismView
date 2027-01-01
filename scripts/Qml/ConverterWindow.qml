@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import PrismView 1.0
+import "FileIcons.js" as FileIcons
 
 // Mesh converter window, styled like the viewer: dark bento islands, lime accent, mono labels.
 // Input: drop a model or click the zone (format is auto-detected). Output: next to the input by default;
@@ -126,10 +127,8 @@ Window {
         }
     }
 
-    // Formats with a PrismView file-type icon (scripts/Resources/filetypes).
-    readonly property var iconExts: ["obj", "stl", "gltf", "glb", "fbx", "blend"]
     function hasIcon(ext) {
-        return iconExts.indexOf(ext) >= 0
+        return FileIcons.has(ext)
     }
 
     function chooseFormat(index) {

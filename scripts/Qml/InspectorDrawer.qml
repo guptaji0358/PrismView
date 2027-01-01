@@ -1,4 +1,5 @@
 import QtQuick
+import "FileIcons.js" as FileIcons
 
 // Right-edge inspector: a bento island that slides in/out with a spring.
 // Fully off-screen (and hidden) when closed so nothing leaks into the viewport.
@@ -247,7 +248,7 @@ Item {
                     text: String(modelData).split(/[\\/]/).pop()
                     // Show the PrismView file-type icon when one exists for this extension, else the generic file glyph.
                     readonly property string recentExt: String(modelData).split(".").pop().toLowerCase()
-                    readonly property bool recentHasIcon: ["obj", "stl", "gltf", "glb", "fbx", "blend"].indexOf(recentExt) >= 0
+                    readonly property bool recentHasIcon: FileIcons.has(recentExt)
                     imageSource: recentHasIcon ? "image://fileicon/" + recentExt : ""
                     iconName: recentHasIcon ? "" : "file"
                     variant: "ghost"

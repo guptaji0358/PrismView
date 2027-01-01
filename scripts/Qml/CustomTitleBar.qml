@@ -1,4 +1,5 @@
 import QtQuick
+import "FileIcons.js" as FileIcons
 
 // Obsidian title strip: heavy wordmark, mono model readout, square window keys.
 Rectangle {
@@ -101,7 +102,7 @@ Rectangle {
             readonly property string ext: viewer.hasModel
                 ? viewer.modelPath.split(".").pop().toLowerCase() : ""
             anchors.verticalCenter: parent.verticalCenter
-            visible: ["obj", "stl", "gltf", "glb", "fbx", "blend"].indexOf(ext) >= 0
+            visible: FileIcons.has(ext)
             source: visible ? "image://fileicon/" + ext : ""
             sourceSize.width: 36
             sourceSize.height: 36
