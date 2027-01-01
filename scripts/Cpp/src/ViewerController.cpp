@@ -50,6 +50,10 @@ ViewerController::ViewerController(QObject* parent)
     connect(&m_fileTimer, &QTimer::timeout, this, &ViewerController::checkModelFile);
     m_fileTimer.start();
 
+    connect(&m_envWatcher, &QFutureWatcher<pv::HdrLoadResult>::finished, this, [this]() {
+        if (m_envWatched == m_envRequest) applyEnvironment(m_envWatcher.result());
+    });
+
     connect(&m_loadWatcher, &QFutureWatcher<AsyncLoadOutcome>::finished, this, [this]() {
         const AsyncLoadOutcome out = m_loadWatcher.result();
         // Discard stale results if another load or close occurred.
@@ -80,6 +84,9 @@ ViewerController::~ViewerController() {
     pv::CoreBridge::nextGeneration(); // Invalidate any in-flight async load
     if (m_loadWatcher.isRunning()) {
         m_loadWatcher.waitForFinished();
+    }
+    if (m_envWatcher.isRunning()) {
+        m_envWatcher.waitForFinished();
     }
     m_animTimer.stop();
     m_turntableTimer.stop();
@@ -1106,7 +1113,22 @@ void ViewerController::loadEnvironmentHdr(const QString& filePathOrUrl) {
     const QString path = normalizePath(filePathOrUrl).trimmed();
     if (path.isEmpty()) return;
 
-    const pv::HdrLoadResult res = pv::ModelLoader::loadHdrEnvironment(path.toUtf8().toStdString());
+    ++m_envRequest;
+    applyEnvironment(pv::ModelLoader::loadHdrEnvironment(path.toUtf8().toStdString()));
+}
+
+void ViewerController::loadEnvironmentHdrAsync(const QString& filePathOrUrl) {
+    const QString path = normalizePath(filePathOrUrl).trimmed();
+    if (path.isEmpty()) return;
+
+    m_envWatched = ++m_envRequest;
+    m_statusMessage = QString("Loading %1...").arg(QFileInfo(path).fileName());
+    emit statusChanged();
+    const std::string utf8Path = path.toUtf8().toStdString();
+    m_envWatcher.setFuture(QtConcurrent::run([utf8Path] { return pv::ModelLoader::loadHdrEnvironment(utf8Path); }));
+}
+
+void ViewerController::applyEnvironment(const pv::HdrLoadResult& res) {
     if (!res.ok || !res.env) {
         m_errorMessage = QString::fromStdString(res.error.empty() ? "Failed to load HDR environment map." : res.error);
         emit errorChanged();
@@ -1128,6 +1150,7 @@ void ViewerController::loadEnvironmentHdr(const QString& filePathOrUrl) {
 }
 
 void ViewerController::clearEnvironmentHdr() {
+    ++m_envRequest; // a load still running must not bring the environment back
     bool hadEnv = false;
     {
         QMutexLocker lock(&m_mutex);

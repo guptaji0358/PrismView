@@ -169,7 +169,10 @@ public:
     void handleCapturedImage(const QImage& img, const QString& savePath, bool copyToClipboard);
 
     // HDR environment lighting (read-only)
+    // Blocks until loaded: for the command line, which captures a screenshot right after.
     Q_INVOKABLE void loadEnvironmentHdr(const QString& filePathOrUrl);
+    // Decodes on a worker thread so the window keeps responding.
+    Q_INVOKABLE void loadEnvironmentHdrAsync(const QString& filePathOrUrl);
     Q_INVOKABLE void clearEnvironmentHdr();
 
     // Camera controls
@@ -441,4 +444,8 @@ private:
     QTimer m_fileTimer;
 
     QFutureWatcher<AsyncLoadOutcome> m_loadWatcher;
+    void applyEnvironment(const pv::HdrLoadResult& res);
+    QFutureWatcher<pv::HdrLoadResult> m_envWatcher;
+    uint64_t m_envRequest = 0; // newest request; older results are dropped
+    uint64_t m_envWatched = 0; // request the watcher is waiting for
 };

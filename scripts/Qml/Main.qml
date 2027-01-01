@@ -184,7 +184,7 @@ Window {
         id: openHdrDialog
         title: "Load HDR Environment Map"
         nameFilters: ["Radiance HDR (*.hdr)", "All Files (*.*)"]
-        onAccepted: viewer.loadEnvironmentHdr(selectedFile.toString())
+        onAccepted: viewer.loadEnvironmentHdrAsync(selectedFile.toString())
     }
 
     Rectangle {
