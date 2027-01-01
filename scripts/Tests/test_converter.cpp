@@ -312,6 +312,14 @@ static void testMaterialsSurviveConversion() {
         CHECK(fs::exists(out) && fs::file_size(out) > 0, std::string("no output for ") + ext);
     }
     CHECK(fs::exists(dir / "out" / "model_textures" / "texture0.png"), "texture file must be written");
+    for (const char* ext : {"x", "off", "ac", "amf", "ase", "b3d", "cob", "dxf", "hmp", "ifc", "iqm", "irr", "irrmesh", "lwo", "lws", "md2", "md3", "md5mesh", "mdc", "mdl", "ms3d", "ndo", "nff", "pmx", "q3o", "q3s", "sib", "smd", "ter", "xgl", "zgl"}) {
+        const fs::path out = dir / "out" / (std::string("all.") + ext);
+        const pv::ConvertResult r = pv::MeshConverter::convert(in, out.u8string());
+        CHECK(r.ok, std::string("textured OBJ to ") + ext + " failed: " + r.error);
+        if (!r.ok) continue;
+        const pv::LoadResult loaded = pv::ModelLoader::loadFromFile(out.u8string());
+        CHECK(loaded.ok, std::string("textured ") + ext + " does not read back: " + loaded.error);
+    }
     for (const auto& entry : fs::directory_iterator(dir / "out")) {
         CHECK(entry.path().extension() != ".parts", "no staging folder may be left behind");
     }
@@ -386,7 +394,94 @@ static void testObjBadFaceIndexIsReported() {
     CHECK(!loaded.model->warnings.empty(), "the bad face should be reported");
 }
 
+// Each written format must read back with the same size, place, facing direction and colour.
+// The tetrahedron has a different extent on every axis, so a swapped or mirrored axis shows.
+static void testExtraOutputsRoundTrip() {
+    const fs::path dir = fs::u8path(tmp("extra"));
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "t.mtl") << "newmtl red\nKd 1 0 0\n";
+    std::ofstream(dir / "t.obj") << "mtllib t.mtl\nv 1 2 3\nv 3 2 3\nv 1 5 3\nv 1 2 7\nusemtl red\n"
+        "f 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n";
+    struct Shape { float lo[3], hi[3]; double volume; };
+    const auto measure = [](const std::string& path, Shape& out) {
+        const pv::LoadResult loaded = pv::ModelLoader::loadFromFile(path);
+        if (!loaded.ok || !loaded.model) return loaded.error.empty() ? std::string("not loaded") : loaded.error;
+        const auto worlds = loaded.model->evaluateNodeWorldMatrices(-1, 0.0f);
+        out = {{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}, 0.0};
+        for (const auto& mesh : loaded.model->meshes) {
+            const pv::Mat4 xf = mesh.nodeIndex >= 0 ? worlds[static_cast<size_t>(mesh.nodeIndex)] : pv::Mat4::identity();
+            for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+                pv::Vec3 p[3];
+                for (int k = 0; k < 3; ++k) {
+                    p[k] = xf.transformPoint(mesh.vertices[mesh.indices[i + k]].position);
+                    const float c[3] = {p[k].x, p[k].y, p[k].z};
+                    for (int a = 0; a < 3; ++a) {
+                        out.lo[a] = std::min(out.lo[a], c[a]);
+                        out.hi[a] = std::max(out.hi[a], c[a]);
+                    }
+                }
+                const pv::Vec3 n = pv::Vec3::cross(p[1], p[2]);
+                out.volume += (double(p[0].x) * n.x + double(p[0].y) * n.y + double(p[0].z) * n.z) / 6.0;
+            }
+        }
+        return std::string();
+    };
+    Shape want{};
+    CHECK(measure((dir / "t.obj").u8string(), want).empty(), "source tetrahedron did not load");
+    for (const char* ext : {"off", "ac", "nff", "ase", "dxf", "smd", "amf",
+                            "x", "xgl", "zgl", "irrmesh", "irr", "md5mesh", "cob", "md2", "ms3d", "md3", "mdc", "mdl", "ifc", "pmx", "ndo", "sib", "q3s", "q3o", "lws", "lwo", "b3d", "iqm"}) {
+        const std::string out = (dir / (std::string("out.") + ext)).u8string();
+        const pv::ConvertResult r = pv::MeshConverter::convert((dir / "t.obj").u8string(), out);
+        CHECK(r.ok, std::string("to ") + ext + ": " + r.error);
+        if (!r.ok) continue;
+        Shape got{};
+        const std::string problem = measure(out, got);
+        CHECK(problem.empty(), std::string(ext) + " does not read back: " + problem);
+        if (!problem.empty()) continue;
+        for (int a = 0; a < 3; ++a) {
+            CHECK(std::abs(got.lo[a] - want.lo[a]) < 0.1f && std::abs(got.hi[a] - want.hi[a]) < 0.1f,
+                  std::string(ext) + " axis " + std::to_string(a) + ": " + std::to_string(got.lo[a]) + ".." +
+                      std::to_string(got.hi[a]));
+        }
+        CHECK(std::abs(got.volume - want.volume) < 0.2, std::string(ext) + " volume " + std::to_string(got.volume) +
+                                                            " want " + std::to_string(want.volume));
+    }
+}
+
+// Terrain formats keep a height map: only check that a sloped surface reads back with relief.
+static void testTerrainOutputs() {
+    const fs::path dir = fs::u8path(tmp("terrain"));
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "hill.obj") << "v 0 0 0\nv 10 0 0\nv 10 0 10\nv 0 0 10\nv 5 3 5\n"
+        "f 1 5 2\nf 2 5 3\nf 3 5 4\nf 4 5 1\n";
+    for (const char* ext : {"ter", "hmp"}) {
+        const std::string out = (dir / (std::string("hill.") + ext)).u8string();
+        const pv::ConvertResult r = pv::MeshConverter::convert((dir / "hill.obj").u8string(), out);
+        CHECK(r.ok, std::string("to ") + ext + ": " + r.error);
+        if (!r.ok) continue;
+        const pv::LoadResult loaded = pv::ModelLoader::loadFromFile(out);
+        CHECK(loaded.ok && loaded.model, std::string(ext) + " does not read back: " + loaded.error);
+        if (!loaded.model) continue;
+        CHECK(loaded.model->stats.triangleCount > 1000, std::string(ext) + " has too few triangles");
+        float low = 1e30f, high = -1e30f;
+        for (const auto& mesh : loaded.model->meshes) {
+            const auto worlds = loaded.model->evaluateNodeWorldMatrices(-1, 0.0f);
+            const pv::Mat4 xf = mesh.nodeIndex >= 0 ? worlds[static_cast<size_t>(mesh.nodeIndex)] : pv::Mat4::identity();
+            for (const auto& v : mesh.vertices) {
+                const pv::Vec3 p = xf.transformPoint(v.position);
+                low = std::min(low, p.z);
+                high = std::max(high, p.z);
+            }
+        }
+        CHECK(high - low > 0.1f, std::string(ext) + " lost the relief: " + std::to_string(high - low));
+    }
+}
+
 int main() {
+    testTerrainOutputs();
+    testExtraOutputsRoundTrip();
     testUpperCaseAsciiStl();
     testObjBadFaceIndexIsReported();
     testExistingSideFilesAreReported();

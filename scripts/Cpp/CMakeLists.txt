@@ -20,6 +20,17 @@ add_library(pv_engine STATIC
     src/MeshConverterGlb.cpp
     include/SceneConvert.h
     src/SceneConvert.cpp
+    include/ExportModel.h
+    src/ExportInternal.h
+    src/ExportCommon.cpp
+    src/ExportText.cpp
+    src/ExportScene.cpp
+    src/ExportBytes.h
+    src/ExportQuake.cpp
+    src/ExportChunks.cpp
+    src/ExportMisc.cpp
+    src/ExportTerrain.cpp
+    src/ExportIfc.cpp
     include/ConverterController.h
     src/ConverterController.cpp
     src/CoreBridge.cpp

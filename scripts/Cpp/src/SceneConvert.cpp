@@ -1,5 +1,6 @@
 #include "SceneConvert.h"
 #include "AssimpFileSystem.h"
+#include "ExportModel.h"
 
 #include <assimp/Exporter.hpp>
 #include <assimp/GltfMaterial.h>
@@ -26,7 +27,8 @@ namespace {
 const char* formatId(const std::string& ext) {
     static const std::map<std::string, const char*> ids = {
         {".obj", "obj"}, {".gltf", "gltf2"}, {".glb", "glb2"}, {".fbx", "fbx"},
-        {".dae", "collada"}, {".3ds", "3ds"}, {".3mf", "3mf"}, {".x3d", "x3d"}};
+        {".dae", "collada"}, {".3ds", "3ds"}, {".3mf", "3mf"}, {".x3d", "x3d"},
+        {".x", "x"}};
     const auto found = ids.find(ext);
     return found == ids.end() ? nullptr : found->second;
 }
@@ -179,6 +181,42 @@ void oneNodePerMesh(aiScene& scene) {
     scene.mRootNode = root;
 }
 
+// The scene (already in world space) as plain triangle lists for PrismView's own writers.
+ExportModel toExportModel(const aiScene& scene) {
+    ExportModel model;
+    for (unsigned m = 0; m < scene.mNumMeshes; ++m) {
+        const aiMesh& mesh = *scene.mMeshes[m];
+        ExportPart part;
+        for (unsigned i = 0; i < mesh.mNumVertices; ++i) {
+            const aiVector3D& p = mesh.mVertices[i];
+            const aiVector3D n = mesh.HasNormals() ? mesh.mNormals[i] : aiVector3D(0, 1, 0);
+            const aiVector3D uv = mesh.HasTextureCoords(0) ? mesh.mTextureCoords[0][i] : aiVector3D(0, 0, 0);
+            part.positions.push_back({p.x, p.y, p.z});
+            part.normals.push_back({n.x, n.y, n.z});
+            part.uvs.push_back({uv.x, uv.y, 0});
+        }
+        for (unsigned f = 0; f < mesh.mNumFaces; ++f) {
+            const aiFace& face = mesh.mFaces[f];
+            if (face.mNumIndices == 3) part.indices.insert(part.indices.end(), face.mIndices, face.mIndices + 3);
+        }
+        if (mesh.mMaterialIndex < scene.mNumMaterials) {
+            const aiMaterial& material = *scene.mMaterials[mesh.mMaterialIndex];
+            aiColor4D color;
+            if (material.Get(AI_MATKEY_COLOR_DIFFUSE, color) == aiReturn_SUCCESS) {
+                part.r = color.r;
+                part.g = color.g;
+                part.b = color.b;
+            }
+            aiString path;
+            if (material.GetTexture(aiTextureType_DIFFUSE, 0, &path) == aiReturn_SUCCESS && path.C_Str()[0] != '*') {
+                part.texture = path.C_Str();
+            }
+        }
+        if (!part.indices.empty()) model.parts.push_back(std::move(part));
+    }
+    return model;
+}
+
 // For formats that refer to images as files: writes each embedded image into
 // "<name>_textures/" under `folder` and points the materials at it.
 bool writeTextureFiles(aiScene& scene, const fs::path& folder, const std::string& stem, std::string& err) {
@@ -260,7 +298,7 @@ bool publishStaged(const fs::path& staging, const fs::path& target, std::string&
 }
 
 bool isSceneOutput(const std::string& lowerExt) {
-    return formatId(lowerExt) != nullptr;
+    return formatId(lowerExt) != nullptr || isExtraOutput(lowerExt);
 }
 
 bool convertScene(const std::string& inputPath, const std::string& outputPath, size_t& vertexCount,
@@ -269,7 +307,7 @@ bool convertScene(const std::string& inputPath, const std::string& outputPath, s
     std::string ext = target.extension().u8string();
     for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     const char* id = formatId(ext);
-    if (!id) {
+    if (!id && !isExtraOutput(ext)) {
         err = "Unsupported output format: " + outputPath;
         return false;
     }
@@ -280,7 +318,7 @@ bool convertScene(const std::string& inputPath, const std::string& outputPath, s
     importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
     unsigned steps = aiProcess_Triangulate | aiProcess_SortByPType | aiProcess_GenSmoothNormals |
                      aiProcess_JoinIdenticalVertices | aiProcess_ValidateDataStructure;
-    if (ext == ".3mf") steps |= aiProcess_PreTransformVertices;
+    if (ext == ".3mf" || !id) steps |= aiProcess_PreTransformVertices;
     const aiScene* imported = importer.ReadFile(inputPath, steps);
     const std::string name = fs::u8path(inputPath).filename().u8string();
     if (!imported || !imported->mRootNode || imported->mNumMeshes == 0) {
@@ -316,7 +354,9 @@ bool convertScene(const std::string& inputPath, const std::string& outputPath, s
     bool ok = true;
     // GLB stores images inside the file; the other formats get image files beside them.
     if (ext != ".glb") ok = writeTextureFiles(*scene, staging, target.stem().u8string(), err);
-    if (ok) {
+    if (ok && !id) {
+        ok = writeExtra(ext, staging / target.filename(), toExportModel(*scene), err);
+    } else if (ok) {
         Assimp::Exporter exporter;
         const std::string staged = (staging / target.filename()).u8string();
         if (exporter.Export(scene.get(), id, staged) != aiReturn_SUCCESS) {
