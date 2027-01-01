@@ -506,6 +506,36 @@
         }
       ],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-205412",
+      "reviewed_at": "2027-01-01T20:54:12+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 40,
+        "completed_count": 35,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 87.5
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-039",
+          "title": "Converter writes every format the viewer can read",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Converter tests, pv_tests and pytest 4/4 passed on the tree committed as 6c4f5a9 and 05adf20; cargo 13/13 passed at 65a001d. Outputs were read back by PrismView's readers, not opened in other apps; HMP and TER only checked for relief."
+        },
+        {
+          "task_id": "TASK-040",
+          "title": "File-type icons and file association for every supported format",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Icons and registry entries were added in c619622, d7eec82 and 34ecc54; not re-checked in this update."
+        }
+      ],
+      "archive_path": null
     }
   ]
 }

@@ -1,15 +1,15 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01
-- Review ID: `rev-20270101-195242`
-- Reviewed at: 2027-01-01T19:52:42+05:30
+- Review ID: `rev-20270101-205412`
+- Reviewed at: 2027-01-01T20:54:12+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
 
 | Completed | Remaining | Needs verification | Total | Verified completion | Method |
 |---|---|---|---|---|---|
-| 34 | 1 | 3 | 38 | 89.5% | equal |
+| 35 | 1 | 4 | 40 | 87.5% | equal |
 
 ## Completed
 
@@ -47,6 +47,7 @@
 - [x] **TASK-033: Open 35 more model formats through Assimp** — Sample files of the 35 Assimp extensions opened and their renders were looked at; vertex colours and morph animation are not read. build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
 - [x] **TASK-034: Open .blend, USD and Alembic through an installed Blender** — .blend, .usda, .usdc and .abc samples rendered; .usd and .usdz loaded without error. All were made with the installed Blender 5.3.
 - [x] **TASK-036: Converter writes glTF, FBX, DAE, 3DS, 3MF, USD, Alembic and BLEND** — A textured, animated cube was converted and read back: GLB, glTF, FBX, DAE, USD, USDZ, BLEND, ABC, OBJ, 3DS and 3MF kept what each format stores. 3MF is shape only; ABC has no textures; OBJ and 3DS have no animation.
+- [x] **TASK-039: Converter writes every format the viewer can read** — Converter tests, pv_tests and pytest 4/4 passed on the tree committed as 6c4f5a9 and 05adf20; cargo 13/13 passed at 65a001d. Outputs were read back by PrismView's readers, not opened in other apps; HMP and TER only checked for relief.
 
 ## Remaining Tasks
 
@@ -59,6 +60,7 @@
 - [ ] **Needs verification: TASK-035: New formats appear in the viewer and converter file dialogs** — Open both file dialogs, pick a new format in each, and click through a conversion in the converter window, including a .usd input and output.
 - [ ] **Needs verification: TASK-037: Converter keeps skeleton animation of rigged characters** — Convert a rigged, animated character to GLB, FBX and DAE and play it in another app.
 - [ ] **Needs verification: TASK-038: Converter writes X3D** — Open a converted textured X3D file in an X3D viewer.
+- [ ] **Needs verification: TASK-040: File-type icons and file association for every supported format** — Run the registration script and look at the icons in Explorer and in the app.
 
 ## Known Bugs
 
@@ -72,15 +74,15 @@
 
 ## Known Issues
 
-- **ISSUE-001: File association script registers only older formats** (open) — PLY and the formats added later are not registered. Workaround: Open those files from inside PrismView.
+- **ISSUE-001: File association script registers only older formats** (resolved) — The script now lists the other supported formats too.
 - **ISSUE-002: Qt path rule is out of date** (open) — The rule points to E:\sdktest, which does not exist; the build uses E:\Tools\Frameworks\Qt\6.12.1.
-- **ISSUE-003: CI has not verified the current code** (open) — The last recorded run on origin/master failed, and 100 local commits are not pushed.
+- **ISSUE-003: CI has not verified the current code** (open) — The last recorded run on origin/master failed, and 120 local commits are not pushed.
 - **ISSUE-004: No project licence, and the bundle has no Qt notice** (open) — The repository has no LICENSE file; the portable bundle ships third_party licences but no Qt (LGPL) notice.
 - **ISSUE-005: Project memory says the converter overwrites without asking** (resolved) — The converter window now asks before replacing; that dialog is still unverified (TASK-032).
 
 ## Known Limitations
 
-- **LIM-001: What a converted file keeps depends on the format** (open) — STL, PLY and 3MF keep shape only (3MF also plain material colours). OBJ, 3DS and X3D drop animation. Alembic drops textures. Workaround: Use GLB, FBX or BLEND to keep the most.
+- **LIM-001: What a converted file keeps depends on the format** (open) — STL, PLY and 3MF keep shape only (3MF also plain material colours). OBJ, 3DS, X3D and the newly added writers drop animation. Alembic, Q3O and Q3S drop textures. HMP and TER keep only a height map. MD2 and MDL round positions coarsely; MD3 and MDC are limited to 511 units from the origin. Workaround: Use GLB, FBX or BLEND to keep the most.
 - **LIM-002: .blend, USD and Alembic need an installed Blender** (open) — Applies to opening these formats and to writing them. Workaround: Install Blender, or use another format.
 - **LIM-003: No vertex colours, and no morph animation for Assimp formats** (open) — PLY vertex colours are not shown either.
 - **LIM-004: Meshopt-compressed glTF is not supported** (open) — Such files are reported as unsupported.
@@ -90,4 +92,4 @@
 
 ## Branch Breakdown
 
-All local and remote branches are contained in `master` (`5eede33`).
+All local and remote branches are contained in `master` (`65a001d`).

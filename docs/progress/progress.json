@@ -6,8 +6,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01"
   },
   "review": {
-    "review_id": "rev-20270101-195242",
-    "reviewed_at": "2027-01-01T19:52:42+05:30",
+    "review_id": "rev-20270101-205412",
+    "reviewed_at": "2027-01-01T20:54:12+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -16,25 +16,26 @@
       "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Only tasks and entries touched by the 2027-01-01 bug fixes were re-reviewed.",
-      "CANCEL and the background HDR load were tried with small test files only.",
-      "The portable bundle (TASK-021) was not rebuilt after these changes."
+      "Only entries touched by the changes since 5eede33 were re-reviewed.",
+      "The converter window's new format list was not seen on screen.",
+      "The portable bundle was not rebuilt."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 89.5,
+    "verified_completion_pct": 87.5,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 7.9,
-    "remaining_pct": 2.6,
+    "needs_verification_pct": 10.0,
+    "remaining_pct": 2.5,
     "weights_source": "none",
-    "notes": "Equal weighting: each of 38 items counts 1/38. Verified completion = completed / total."
+    "notes": "Equal weighting: each of 40 items counts 1/40. Verified completion = completed / total."
   },
   "statistics": {
-    "total_tasks": 38,
-    "completed_count": 34,
+    "total_tasks": 40,
+    "completed_count": 35,
     "remaining_count": 1,
-    "needs_verification_count": 3,
+    "needs_verification_count": 4,
+    "verified_completion_pct": 87.5,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -70,11 +71,11 @@
       },
       {
         "name": "Phase 4 - Inspection Tools & Formats",
-        "total": 12,
-        "completed": 9,
+        "total": 14,
+        "completed": 10,
         "remaining": 0,
-        "needs_verification": 3,
-        "verified_completion_pct": 75.0
+        "needs_verification": 4,
+        "verified_completion_pct": 71.4
       }
     ]
   },
@@ -1122,21 +1123,71 @@
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-171049",
       "last_updated_review_id": "rev-20270101-171049"
+    },
+    {
+      "id": "TASK-039",
+      "title": "Converter writes every format the viewer can read",
+      "description": "Converter writes every format the viewer can read.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "Converter tests, pv_tests and pytest 4/4 passed on the tree committed as 6c4f5a9 and 05adf20; cargo 13/13 passed at 65a001d. Outputs were read back by PrismView's readers, not opened in other apps; HMP and TER only checked for relief."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "automated_test",
+        "detail": "Converter tests, pv_tests and pytest 4/4 passed on the tree committed as 6c4f5a9 and 05adf20; cargo 13/13 passed at 65a001d. Outputs were read back by PrismView's readers, not opened in other apps; HMP and TER only checked for relief.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-205412",
+      "last_updated_review_id": "rev-20270101-205412"
+    },
+    {
+      "id": "TASK-040",
+      "title": "File-type icons and file association for every supported format",
+      "description": "File-type icons and file association for every supported format.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/PowerShell/register_file_types.ps1",
+          "detail": "Icons and registry entries were added in c619622, d7eec82 and 34ecc54; not re-checked in this update."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Icons and registry entries were added in c619622, d7eec82 and 34ecc54; not re-checked in this update.",
+        "what_needs_checking": "Run the registration script and look at the icons in Explorer and in the app."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-205412",
+      "last_updated_review_id": "rev-20270101-205412"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "5eede33",
+      "commit_sha": "65a001d",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
-        "total_tasks": 38,
-        "completed_count": 34,
+        "total_tasks": 40,
+        "completed_count": 35,
         "remaining_count": 1,
-        "needs_verification_count": 3,
-        "verified_completion_pct": 89.5
+        "needs_verification_count": 4,
+        "verified_completion_pct": 87.5
       },
       "tasks": []
     }
@@ -1271,19 +1322,19 @@
     {
       "id": "ISSUE-001",
       "title": "File association script registers only older formats",
-      "description": "PLY and the formats added later are not registered.",
-      "state": "open",
+      "description": "The script now lists the other supported formats too.",
+      "state": "resolved",
       "category": "Desktop integration",
-      "workaround": "Open those files from inside PrismView.",
+      "workaround": null,
       "evidence": [
         {
           "type": "code",
           "location": "scripts/PowerShell/register_file_types.ps1",
-          "detail": "The extension list holds GLB, glTF, FBX, OBJ and STL."
+          "detail": "Extended in 34ecc54."
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-171516"
+      "last_updated_review_id": "rev-20270101-205412"
     },
     {
       "id": "ISSUE-002",
@@ -1305,7 +1356,7 @@
     {
       "id": "ISSUE-003",
       "title": "CI has not verified the current code",
-      "description": "The last recorded run on origin/master failed, and 100 local commits are not pushed.",
+      "description": "The last recorded run on origin/master failed, and 120 local commits are not pushed.",
       "state": "open",
       "category": "Release",
       "workaround": null,
@@ -1322,7 +1373,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-171516"
+      "last_updated_review_id": "rev-20270101-205412"
     },
     {
       "id": "ISSUE-004",
@@ -1373,7 +1424,7 @@
     {
       "id": "LIM-001",
       "title": "What a converted file keeps depends on the format",
-      "description": "STL, PLY and 3MF keep shape only (3MF also plain material colours). OBJ, 3DS and X3D drop animation. Alembic drops textures.",
+      "description": "STL, PLY and 3MF keep shape only (3MF also plain material colours). OBJ, 3DS, X3D and the newly added writers drop animation. Alembic, Q3O and Q3S drop textures. HMP and TER keep only a height map. MD2 and MDL round positions coarsely; MD3 and MDC are limited to 511 units from the origin.",
       "state": "open",
       "category": "Converter",
       "workaround": "Use GLB, FBX or BLEND to keep the most.",
@@ -1385,7 +1436,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-171516"
+      "last_updated_review_id": "rev-20270101-205412"
     },
     {
       "id": "LIM-002",
