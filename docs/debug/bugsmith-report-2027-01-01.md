@@ -10,9 +10,10 @@ Base commit: the bugsmith skill commit on `master`.
 | F1 | Low | An ASCII STL whose first `facet` lies past byte 256 (long `solid` name) was rejected as a corrupt binary STL. | `scripts/Rust/src/lib.rs` `is_ascii_stl`: a header without zero bytes counts as text. | New test `probe_ascii_stl_with_long_solid_name` failed before, passes after. |
 | F2 | Low | With several Blender versions in `Program Files`, the first folder listed (normally the oldest) was used. | `scripts/Cpp/src/MeshConverter.cpp` `findInDefaultBlenderFolders`: pick the highest version. | Builds and suites pass. Selection among several versions is **not** tested. |
 
+Fixed later the same day: the replace prompt now also covers side files (`.mtl`, `.bin`, `<name>_textures/`); regression test `testExistingSideFilesAreReported`.
+
 ## Open (found by reading, not reproduced)
 
-- Converter: side files named after the output (`.mtl`, `.bin`, `<name>_textures/`) are replaced without a prompt; only the main file is checked (`publishStaged`, `existingOutputs`).
 - Viewer OBJ loader: a face index outside the vertex list puts that corner at the origin without a warning (the converter rejects it).
 - STL readers match `facet`/`vertex` keywords case-sensitively.
 - Already known, see `.claude/memory/conventions-and-limits.md`: `.hdr` loading on the UI thread, no cancel for `.blend` conversion, file-type registration covers five formats, no repository `LICENSE`.

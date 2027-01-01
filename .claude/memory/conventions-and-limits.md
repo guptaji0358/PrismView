@@ -44,7 +44,7 @@
 - **Open:** `register_file_types.ps1` still registers only GLB, glTF, FBX, OBJ and STL.
 - The camera has no fixed distance cap: fit, zoom limit and clip planes scale with the model (millimetre-sized STL/OBJ).
 - QML passes file and folder URLs to C++ unchanged; `stripFileUrl` is for display only.
-- **Open:** the converter window asks before replacing the main output file, but side files named after it (`.mtl`, `.bin`, textures) are replaced without asking.
+- The converter window asks before replacing the main output or its side files (`sideOutputs` in `ConverterController.cpp`: `.mtl`, `.bin`, `<name>_textures`). A new side-file kind must be added there.
 - **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no cancel button; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
 
 ## Git & Documentation Notes
