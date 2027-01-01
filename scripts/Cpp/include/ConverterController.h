@@ -64,6 +64,9 @@ public:
     // Same return and finished() contract as startConvert(); finished() reports the folder.
     Q_INVOKABLE QString startConvertAll(const QString& inputPathOrUrl, const QString& parentDirOrUrl = QString());
 
+    // Stops a running conversion: at once inside a Blender step, otherwise before the next output.
+    Q_INVOKABLE void cancel();
+
     // Files the next conversion would replace, so the window can ask first. outputOrDir is the
     // output file, or for allFormats the same parent folder startConvertAll() takes.
     Q_INVOKABLE QStringList existingOutputs(const QString& inputPathOrUrl, const QString& outputOrDir,
@@ -89,6 +92,7 @@ private:
 
     std::thread worker_;
     std::atomic<bool> busy_{false};
+    std::atomic<bool> cancel_{false};
     int step_ = 0;
     int stepCount_ = 3; // MeshConverter::kProgressSteps per output file
     QString stage_;

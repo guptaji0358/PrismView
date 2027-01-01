@@ -366,7 +366,7 @@ Window {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: converterWindow.inputUrl === ""
-                        ? "or click to browse · OBJ · STL · PLY · glTF · GLB · FBX · BLEND"
+                        ? "or click to browse · OBJ · STL · PLY · glTF · GLB · FBX · DAE · 3DS · BLEND and more"
                         : "click to choose another file"
                     color: Theme.textMuted
                     font.family: Theme.fontMono
@@ -627,6 +627,15 @@ Window {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: converterWindow.runConvert()
             }
+        }
+
+        StudioButton {
+            Layout.alignment: Qt.AlignHCenter
+            visible: converter.busy
+            variant: "surface"
+            text: "CANCEL"
+            tip: "Stops a Blender step at once, otherwise before the next format"
+            onClicked: converter.cancel()
         }
     }
 }

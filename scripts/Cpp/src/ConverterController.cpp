@@ -39,6 +39,12 @@ ConverterController::~ConverterController() {
     joinWorker();
 }
 
+void ConverterController::cancel() {
+    if (!busy_.load()) return;
+    cancel_.store(true);
+    MeshConverter::setCancelRequested(true);
+}
+
 void ConverterController::joinWorker() {
     if (worker_.joinable()) worker_.join();
 }
@@ -171,6 +177,8 @@ QString ConverterController::launch(const QString& in, const std::vector<std::st
 
     // The previous worker has already finished (busy_ is false), so joining cannot block for long.
     joinWorker();
+    cancel_.store(false);
+    MeshConverter::setCancelRequested(false);
     busy_.store(true);
     step_ = 0;
     stepCount_ = static_cast<int>(outs.size()) * MeshConverter::kProgressSteps;
@@ -182,6 +190,10 @@ QString ConverterController::launch(const QString& in, const std::vector<std::st
     worker_ = std::thread([this, inPath, outs, resultPath]() {
         QString error;
         for (size_t i = 0; i < outs.size(); ++i) {
+            if (cancel_.load()) {
+                error = QStringLiteral("Conversion cancelled.");
+                break;
+            }
             const int offset = static_cast<int>(i) * MeshConverter::kProgressSteps;
             const QString fileName = QFileInfo(QString::fromStdString(outs[i])).fileName();
             const bool multi = outs.size() > 1;
