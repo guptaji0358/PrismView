@@ -398,7 +398,7 @@ Window {
                 GridLayout {
                     // Leaves room for the scroll bar if the window is made short.
                     width: chipScroll.availableWidth - Theme.spacingMd
-                    columns: 8
+                    columns: 7
                     uniformCellWidths: true
                     columnSpacing: Theme.spacingSm
                     rowSpacing: Theme.spacingSm
@@ -410,7 +410,14 @@ Window {
                             Layout.fillWidth: true
                             implicitHeight: 32
                             variant: "surface"
+                            horizontalPadding: 2
+                            iconSize: 12
+                            // No letter spacing, so IRRMESH and MD5MESH fit next to the icon.
+                            font: Qt.font({ family: Theme.fontMono, pixelSize: Theme.sizeMicro })
                             text: converterWindow.writeFormats[index].label
+                            // Same file-type icon as the input card.
+                            imageSource: converterWindow.hasIcon(converterWindow.writeFormats[index].ext)
+                                ? "image://fileicon/" + converterWindow.writeFormats[index].ext : ""
                             checked: !converterWindow.allFormats && converterWindow.outputIndex === index
                             onClicked: {
                                 converterWindow.allFormats = false
@@ -422,7 +429,7 @@ Window {
                     // All formats: writes every format into "<name>-models/".
                     StudioButton {
                         Layout.fillWidth: true
-                        Layout.columnSpan: 8
+                        Layout.columnSpan: 7
                         implicitHeight: 32
                         variant: "surface"
                         text: "All formats"
