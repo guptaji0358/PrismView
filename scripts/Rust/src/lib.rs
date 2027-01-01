@@ -332,7 +332,8 @@ fn is_ascii_stl(head: &[u8], file_size: u64) -> bool {
     let text = String::from_utf8_lossy(head);
     let trimmed = text.trim_start();
     trimmed.starts_with("solid")
-        && (trimmed.contains("facet") || trimmed.contains("endsolid") || head.len() < 84)
+        // A long solid name can push "facet" past the header; binary data there has zero bytes.
+        && (trimmed.contains("facet") || trimmed.contains("endsolid") || head.len() < 84 || !head.contains(&0))
 }
 
 #[no_mangle]
@@ -548,6 +549,18 @@ mod tests {
         let path = temp_file("empty.obj", b"");
         let mut p = probe_path_internal(path.to_str().unwrap());
         assert_eq!(p.status, PvStatus::CorruptFile);
+        let _ = fs::remove_file(path);
+        unsafe { pv_file_probe_free(&mut p) };
+    }
+
+    #[test]
+    fn probe_ascii_stl_with_long_solid_name() {
+        // The first "facet" lies past the 256 bytes the probe reads.
+        let data = format!("solid {}\nfacet normal 0 0 1\nendsolid\n", "n".repeat(300));
+        let path = temp_file("longname.stl", data.as_bytes());
+        let mut p = probe_path_internal(path.to_str().unwrap());
+        assert_eq!(p.status, PvStatus::Ok);
+        assert_eq!(p.format, PvModelFormat::StlAscii);
         let _ = fs::remove_file(path);
         unsafe { pv_file_probe_free(&mut p) };
     }
