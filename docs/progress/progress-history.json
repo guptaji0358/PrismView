@@ -483,6 +483,29 @@
       },
       "status_changes": [],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-195242",
+      "reviewed_at": "2027-01-01T19:52:42+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "completed_count": 34,
+        "remaining_count": 1,
+        "needs_verification_count": 3,
+        "total_tasks": 38,
+        "verified_completion_pct": 89.5
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-032",
+          "title": "Converter asks before replacing an existing file",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Clicked through in the running app on 2027-01-01: the prompt named part.mtl, Cancel wrote nothing, Replace wrote the output. testExistingSideFilesAreReported passes."
+        }
+      ],
+      "archive_path": null
     }
   ]
 }

@@ -1,15 +1,15 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01
-- Review ID: `rev-20270101-193859`
-- Reviewed at: 2027-01-01T19:38:59+05:30
+- Review ID: `rev-20270101-195242`
+- Reviewed at: 2027-01-01T19:52:42+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
 
 | Completed | Remaining | Needs verification | Total | Verified completion | Method |
 |---|---|---|---|---|---|
-| 33 | 1 | 4 | 38 | 86.8% | equal |
+| 34 | 1 | 3 | 38 | 89.5% | equal |
 
 ## Completed
 
@@ -43,6 +43,7 @@
 - [x] **TASK-029: Measure the distance between two surface points** — Picking test passed and a distance was shown in the running app; not tried on animated models. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
 - [x] **TASK-030: Section cut along X, Y or Z** — Cut test passed and Cut along X was seen in the app; Y, Z and flip were not clicked. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
 - [x] **TASK-031: Draco-compressed glTF loading** — Compressed sphere matches the plain export and renders in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
+- [x] **TASK-032: Converter asks before replacing an existing file** — Clicked through in the running app on 2027-01-01: the prompt named part.mtl, Cancel wrote nothing, Replace wrote the output. testExistingSideFilesAreReported passes.
 - [x] **TASK-033: Open 35 more model formats through Assimp** — Sample files of the 35 Assimp extensions opened and their renders were looked at; vertex colours and morph animation are not read. build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
 - [x] **TASK-034: Open .blend, USD and Alembic through an installed Blender** — .blend, .usda, .usdc and .abc samples rendered; .usd and .usdz loaded without error. All were made with the installed Blender 5.3.
 - [x] **TASK-036: Converter writes glTF, FBX, DAE, 3DS, 3MF, USD, Alembic and BLEND** — A textured, animated cube was converted and read back: GLB, glTF, FBX, DAE, USD, USDZ, BLEND, ABC, OBJ, 3DS and 3MF kept what each format stores. 3MF is shape only; ABC has no textures; OBJ and 3DS have no animation.
@@ -55,7 +56,6 @@
 
 ## Needs Verification
 
-- [ ] **Needs verification: TASK-032: Converter asks before replacing an existing file** — Convert to a file that already exists, then try both Cancel and Replace.
 - [ ] **Needs verification: TASK-035: New formats appear in the viewer and converter file dialogs** — Open both file dialogs, pick a new format in each, and click through a conversion in the converter window, including a .usd input and output.
 - [ ] **Needs verification: TASK-037: Converter keeps skeleton animation of rigged characters** — Convert a rigged, animated character to GLB, FBX and DAE and play it in another app.
 - [ ] **Needs verification: TASK-038: Converter writes X3D** — Open a converted textured X3D file in an X3D viewer.

@@ -6,8 +6,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01"
   },
   "review": {
-    "review_id": "rev-20270101-193859",
-    "reviewed_at": "2027-01-01T19:38:59+05:30",
+    "review_id": "rev-20270101-195242",
+    "reviewed_at": "2027-01-01T19:52:42+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -17,25 +17,24 @@
     ],
     "limitations": [
       "Only tasks and entries touched by the 2027-01-01 bug fixes were re-reviewed.",
-      "New window controls (CANCEL, background HDR load, replace prompt) were not clicked through in the app.",
-      "The portable bundle (TASK-021) was not rebuilt after these changes.",
-      "The fixes after commit 2725930 are uncommitted."
+      "CANCEL and the background HDR load were tried with small test files only.",
+      "The portable bundle (TASK-021) was not rebuilt after these changes."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 86.8,
+    "verified_completion_pct": 89.5,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 10.5,
+    "needs_verification_pct": 7.9,
     "remaining_pct": 2.6,
     "weights_source": "none",
     "notes": "Equal weighting: each of 38 items counts 1/38. Verified completion = completed / total."
   },
   "statistics": {
     "total_tasks": 38,
-    "completed_count": 33,
+    "completed_count": 34,
     "remaining_count": 1,
-    "needs_verification_count": 4,
+    "needs_verification_count": 3,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -72,10 +71,10 @@
       {
         "name": "Phase 4 - Inspection Tools & Formats",
         "total": 12,
-        "completed": 8,
+        "completed": 9,
         "remaining": 0,
-        "needs_verification": 4,
-        "verified_completion_pct": 66.7
+        "needs_verification": 3,
+        "verified_completion_pct": 75.0
       }
     ]
   },
@@ -918,7 +917,7 @@
       "id": "TASK-032",
       "title": "Converter asks before replacing an existing file",
       "description": "Converter asks before replacing an existing file.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 4 - Inspection Tools & Formats",
       "branch": "master",
       "weight": null,
@@ -926,23 +925,28 @@
         {
           "type": "code",
           "location": "scripts/Cpp/src/ConverterController.cpp",
-          "detail": "Implemented, now including side files; testExistingSideFilesAreReported passes. The dialog has not been clicked through."
+          "detail": "Clicked through in the running app on 2027-01-01: the prompt named part.mtl, Cancel wrote nothing, Replace wrote the output. testExistingSideFilesAreReported passes."
         },
         {
           "type": "code",
           "location": "scripts/Qml/ConverterWindow.qml",
-          "detail": "Implemented, now including side files; testExistingSideFilesAreReported passes. The dialog has not been clicked through."
+          "detail": "Clicked through in the running app on 2027-01-01: the prompt named part.mtl, Cancel wrote nothing, Replace wrote the output. testExistingSideFilesAreReported passes."
+        },
+        {
+          "type": "runtime",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Clicked through in the running app on 2027-01-01: the prompt named part.mtl, Cancel wrote nothing, Replace wrote the output. testExistingSideFilesAreReported passes."
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "static_inspection",
-        "detail": "Implemented, now including side files; testExistingSideFilesAreReported passes. The dialog has not been clicked through.",
-        "what_needs_checking": "Convert to a file that already exists, then try both Cancel and Replace."
+        "verified": true,
+        "method": "runtime_observation",
+        "detail": "Clicked through in the running app on 2027-01-01: the prompt named part.mtl, Cancel wrote nothing, Replace wrote the output. testExistingSideFilesAreReported passes.",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261231-223944",
-      "last_updated_review_id": "rev-20270101-193859"
+      "last_updated_review_id": "rev-20270101-195242"
     },
     {
       "id": "TASK-033",
@@ -1129,10 +1133,10 @@
       "synced_refs": [],
       "statistics": {
         "total_tasks": 38,
-        "completed_count": 33,
+        "completed_count": 34,
         "remaining_count": 1,
-        "needs_verification_count": 4,
-        "verified_completion_pct": 86.8
+        "needs_verification_count": 3,
+        "verified_completion_pct": 89.5
       },
       "tasks": []
     }
