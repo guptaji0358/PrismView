@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QVersionNumber>
 
 #include <algorithm>
 #include <atomic>
@@ -31,15 +32,25 @@ std::atomic<bool> g_cancel{false};
 // Blender Foundation installs to Program Files\Blender Foundation\Blender X.Y\blender.exe.
 std::string findInDefaultBlenderFolders() {
     const char* roots[] = {"C:/Program Files/Blender Foundation", "C:/Program Files (x86)/Blender Foundation"};
+    // Several versions can sit side by side: take the newest, not the first listed.
+    QString best;
+    QVersionNumber bestVersion;
     for (const char* root : roots) {
         std::error_code ec;
         if (!fs::is_directory(root, ec)) continue;
         for (const auto& entry : fs::directory_iterator(root, ec)) {
             const fs::path exe = entry.path() / "blender.exe";
-            if (fs::is_regular_file(exe, ec)) return exe.u8string();
+            if (!fs::is_regular_file(exe, ec)) continue;
+            // The folder is named "Blender X.Y".
+            const QString folder = QString::fromStdString(entry.path().filename().u8string());
+            const QVersionNumber version = QVersionNumber::fromString(folder.section(QLatin1Char(' '), -1));
+            if (best.isEmpty() || version > bestVersion) {
+                best = QString::fromStdString(exe.u8string());
+                bestVersion = version;
+            }
         }
     }
-    return {};
+    return best.toStdString();
 }
 
 std::string lowerExtension(const std::string& path) {
