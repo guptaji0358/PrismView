@@ -139,6 +139,13 @@ bool readObj(const std::string& path, FlatMesh& out, std::string& err) {
 
 namespace {
 
+std::string lowerAscii(std::string s) {
+    for (char& c : s) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return s;
+}
+
 uint32_t readLe32(const char* p) {
     uint32_t v = 0;
     std::memcpy(&v, p, 4);
@@ -161,7 +168,7 @@ bool readStl(const std::string& path, FlatMesh& out, std::string& err) {
     if (data.size() >= 84) {
         const uint64_t count = readLe32(data.data() + 80);
         // Some exporters append bytes after the last triangle. A text file starts with "solid".
-        const bool isText = std::memcmp(data.data(), "solid", 5) == 0;
+        const bool isText = lowerAscii(std::string(data.data(), 5)) == "solid";
         if (84 + 50 * count == data.size() || (!isText && count > 0 && 84 + 50 * count < data.size())) {
             out.hasNormals = true;
             for (uint64_t t = 0; t < count; ++t) {
@@ -184,6 +191,7 @@ bool readStl(const std::string& path, FlatMesh& out, std::string& err) {
     std::string word;
     Vec3 normal{0.0f, 0.0f, 0.0f};
     while (in >> word) {
+        word = lowerAscii(word); // keywords are written in either case
         if (word == "normal") {
             in >> normal.x >> normal.y >> normal.z;
             out.hasNormals = true;

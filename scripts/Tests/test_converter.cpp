@@ -3,6 +3,7 @@
 #include "ConverterController.h"
 #include "MeshConverter.h"
 #include "MeshConverterInternal.h"
+#include "ModelLoader.h"
 
 #include <chrono>
 #include <cstdint>
@@ -364,7 +365,30 @@ static void testExistingSideFilesAreReported() {
     fs::remove_all(dir);
 }
 
+static void testUpperCaseAsciiStl() {
+    const std::string p = tmp("upper.stl");
+    std::ofstream(fs::u8path(p)) << "SOLID A\nFACET NORMAL 0 0 1\nOUTER LOOP\nVERTEX 0 0 0\n"
+                                    "VERTEX 1 0 0\nVERTEX 0 1 0\nENDLOOP\nENDFACET\nENDSOLID A\n";
+    FlatMesh m;
+    std::string err;
+    CHECK(readStl(p, m, err) && m.indices.size() == 3, "upper-case STL not converted: " + err);
+    const pv::LoadResult loaded = pv::ModelLoader::loadFromFile(p);
+    CHECK(loaded.ok, "upper-case STL not loaded: " + loaded.error);
+}
+
+static void testObjBadFaceIndexIsReported() {
+    const std::string p = tmp("badindex.obj");
+    std::ofstream(fs::u8path(p)) << "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 2 9\n";
+    const pv::LoadResult loaded = pv::ModelLoader::loadFromFile(p);
+    CHECK(loaded.ok && loaded.model, "OBJ with one bad face should still load: " + loaded.error);
+    if (!loaded.model) return;
+    CHECK(loaded.model->stats.triangleCount == 1, "the bad face should be left out");
+    CHECK(!loaded.model->warnings.empty(), "the bad face should be reported");
+}
+
 int main() {
+    testUpperCaseAsciiStl();
+    testObjBadFaceIndexIsReported();
     testExistingSideFilesAreReported();
     testMaterialsSurviveConversion();
     testBlendExportWithInstalledBlender();

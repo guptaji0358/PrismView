@@ -329,7 +329,8 @@ fn is_ascii_stl(head: &[u8], file_size: u64) -> bool {
             return false;
         }
     }
-    let text = String::from_utf8_lossy(head);
+    // STL keywords are written in either case.
+    let text = String::from_utf8_lossy(head).to_ascii_lowercase();
     let trimmed = text.trim_start();
     trimmed.starts_with("solid")
         // A long solid name can push "facet" past the header; binary data there has zero bytes.
@@ -560,6 +561,15 @@ mod tests {
         let path = temp_file("longname.stl", data.as_bytes());
         let mut p = probe_path_internal(path.to_str().unwrap());
         assert_eq!(p.status, PvStatus::Ok);
+        assert_eq!(p.format, PvModelFormat::StlAscii);
+        let _ = fs::remove_file(path);
+        unsafe { pv_file_probe_free(&mut p) };
+    }
+
+    #[test]
+    fn probe_upper_case_ascii_stl() {
+        let path = temp_file("upper.stl", b"SOLID A\nFACET NORMAL 0 0 1\nENDSOLID A\n");
+        let mut p = probe_path_internal(path.to_str().unwrap());
         assert_eq!(p.format, PvModelFormat::StlAscii);
         let _ = fs::remove_file(path);
         unsafe { pv_file_probe_free(&mut p) };

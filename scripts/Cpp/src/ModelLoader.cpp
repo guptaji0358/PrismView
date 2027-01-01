@@ -225,7 +225,7 @@ LoadResult loadStlAscii(const std::string& path, SceneModel& model) {
     triVerts.reserve(3);
 
     while (std::getline(file, line)) {
-        const std::string t = trim(line);
+        const std::string t = toLowerAscii(trim(line)); // keywords are written in either case
         if (t.rfind("facet normal", 0) == 0) {
             std::istringstream iss(t.substr(12));
             iss >> currentNormal.x >> currentNormal.y >> currentNormal.z;
@@ -503,6 +503,7 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
     int activePart = -1; // resolved at the first face after an o/g line
 
     int activeMat = -1;
+    size_t badFaces = 0; // triangles that name a vertex the file does not have
     std::string activeObjName = fileNameUtf8(path);
 
     std::string line;
@@ -576,14 +577,19 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
             // Fan triangulation for quads & n-gons
             for (size_t i = 1; i + 1 < face.size(); ++i) {
                 const ObjIndex tri[3] = {face[0], face[i], face[i + 1]};
+                const auto missing = [&](const ObjIndex& corner) {
+                    const int pi = resolveObjIndex(corner.v, positions.size());
+                    return pi < 0 || static_cast<size_t>(pi) >= positions.size();
+                };
+                if (missing(tri[0]) || missing(tri[1]) || missing(tri[2])) {
+                    ++badFaces;
+                    continue;
+                }
                 const uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
                 bool hasNormal[3] = {false, false, false};
                 for (int k = 0; k < 3; ++k) {
                     Vertex v;
-                    const int pi = resolveObjIndex(tri[k].v, positions.size());
-                    if (pi >= 0 && static_cast<size_t>(pi) < positions.size()) {
-                        v.position = positions[pi];
-                    }
+                    v.position = positions[resolveObjIndex(tri[k].v, positions.size())];
                     const int ti = resolveObjIndex(tri[k].vt, uvs.size());
                     if (ti >= 0 && static_cast<size_t>(ti) < uvs.size()) {
                         v.uv = uvs[ti];
@@ -608,6 +614,16 @@ LoadResult loadObj(const std::string& path, SceneModel& model) {
                 }
             }
         }
+    }
+
+    if (badFaces > 0) {
+        model.warnings.push_back("Left out " + std::to_string(badFaces) +
+                                 " triangle(s) that refer to a missing vertex.");
+    }
+
+    // A group whose faces were all left out has nothing to draw.
+    for (auto it = meshByPart.begin(); it != meshByPart.end();) {
+        it = it->second.vertices.empty() ? meshByPart.erase(it) : std::next(it);
     }
 
     if (meshByPart.empty()) {
