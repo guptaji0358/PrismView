@@ -10,9 +10,9 @@ import "FileIcons.js" as FileIcons
 // format chosen from chips (all listed). Convert writes the file.
 Window {
     id: converterWindow
-    width: 760
+    width: 960
     height: 660
-    minimumWidth: 720
+    minimumWidth: 920
     minimumHeight: 640
     title: "Convert 3D Model"
     color: Theme.bg
