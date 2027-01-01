@@ -398,6 +398,7 @@ Window {
                 GridLayout {
                     // Leaves room for the scroll bar if the window is made short.
                     width: chipScroll.availableWidth - Theme.spacingMd
+                    id: chipGrid
                     columns: 7
                     uniformCellWidths: true
                     columnSpacing: Theme.spacingSm
@@ -410,7 +411,8 @@ Window {
                             Layout.fillWidth: true
                             implicitHeight: 32
                             variant: "surface"
-                            horizontalPadding: 2
+                            horizontalPadding: 8
+                            alignLeft: true
                             iconSize: 12
                             // No letter spacing, so IRRMESH and MD5MESH fit next to the icon.
                             font: Qt.font({ family: Theme.fontMono, pixelSize: Theme.sizeMicro })
@@ -429,7 +431,8 @@ Window {
                     // All formats: writes every format into "<name>-models/".
                     StudioButton {
                         Layout.fillWidth: true
-                        Layout.columnSpan: 7
+                        // Fills the rest of the last format row.
+                        Layout.columnSpan: chipGrid.columns - converterWindow.writeFormats.length % chipGrid.columns
                         implicitHeight: 32
                         variant: "surface"
                         text: "All formats"

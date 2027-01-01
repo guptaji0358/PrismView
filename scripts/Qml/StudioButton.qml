@@ -13,6 +13,8 @@ Item {
     property string imageSource: ""
     property real iconSize: 14
     property int horizontalPadding: 12
+    // Pins the icon to the left edge, so icons line up across a grid of equal-width buttons.
+    property bool alignLeft: false
     property font font: Qt.font({ family: Theme.fontMono, pixelSize: Theme.sizeMicro, letterSpacing: 0.8 })
     readonly property bool hovered: area.containsMouse
     readonly property bool pressed: area.pressed
@@ -62,7 +64,8 @@ Item {
 
     Row {
         id: row
-        anchors.centerIn: parent
+        x: control.alignLeft ? control.horizontalPadding : Math.round((control.width - width) / 2)
+        anchors.verticalCenter: parent.verticalCenter
         spacing: control.text.length > 0 && (control.iconName.length > 0 || control.imageSource.length > 0) ? 6 : 0
 
         StudioIcon {
