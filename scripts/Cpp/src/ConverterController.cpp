@@ -16,6 +16,20 @@ std::vector<const char*> allFormatExts() {
     if (!MeshConverter::findBlender().empty()) exts.insert(exts.end(), {"usd", "usdz", "abc", "blend"});
     return exts;
 }
+// Files and folders a conversion writes beside its main output and replaces without further checks.
+QStringList sideOutputs(const QString& out) {
+    const QFileInfo info(out);
+    const QString ext = info.suffix().toLower();
+    const QString base = info.path() + QLatin1Char('/') + info.completeBaseName();
+    QStringList paths;
+    if (ext == QLatin1String("obj")) paths << base + QStringLiteral(".mtl");
+    if (ext == QLatin1String("gltf")) paths << base + QStringLiteral(".bin");
+    // Formats that keep images as files of their own.
+    for (const char* textured : {"obj", "gltf", "fbx", "dae", "3ds", "3mf", "x3d"}) {
+        if (ext == QLatin1String(textured)) paths << base + QStringLiteral("_textures");
+    }
+    return paths;
+}
 } // namespace
 
 ConverterController::ConverterController(QObject* parent) : QObject(parent) {}
@@ -145,7 +159,9 @@ QStringList ConverterController::existingOutputs(const QString& inputPathOrUrl, 
     }
     QStringList existing;
     for (const QString& out : outs) {
-        if (QFileInfo::exists(out)) existing << QFileInfo(out).fileName();
+        for (const QString& path : QStringList{out} + sideOutputs(out)) {
+            if (QFileInfo::exists(path)) existing << QFileInfo(path).fileName();
+        }
     }
     return existing;
 }

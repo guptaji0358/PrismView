@@ -1,5 +1,6 @@
 // Round-trip tests for the built-in mesh converter readers and writers.
 // Uses only MeshConverterInternal functions, so it needs no Qt or Rust core.
+#include "ConverterController.h"
 #include "MeshConverter.h"
 #include "MeshConverterInternal.h"
 
@@ -341,7 +342,30 @@ static void testMaterialsSurviveConversion() {
     CHECK(viaGlb.ok, "3MF to BLEND (through GLB) failed: " + viaGlb.error);
 }
 
+// The replace prompt must name the side files a conversion writes, not only the main file.
+static void testExistingSideFilesAreReported() {
+    // Destroying a controller asks running conversions to stop: undo that for the later tests.
+    struct ResetCancel { ~ResetCancel() { pv::MeshConverter::setCancelRequested(false); } } resetCancel;
+    const fs::path dir = fs::u8path(tmp("sidefiles"));
+    fs::remove_all(dir);
+    fs::create_directories(dir / "model_textures");
+    std::ofstream(dir / "model.mtl") << "x";
+    std::ofstream(dir / "model.bin") << "x";
+
+    const pv::ConverterController controller;
+    const auto found = [&](const std::string& name) {
+        return controller.existingOutputs(QStringLiteral("in.stl"),
+                                          QString::fromStdString((dir / name).u8string()), false).join(u',');
+    };
+    CHECK(found("model.obj") == QStringLiteral("model.mtl,model_textures"), "OBJ side files not reported");
+    CHECK(found("model.gltf") == QStringLiteral("model.bin,model_textures"), "glTF side files not reported");
+    CHECK(found("model.glb").isEmpty(), "GLB writes no side files");
+    CHECK(found("model.stl").isEmpty(), "STL writes no side files");
+    fs::remove_all(dir);
+}
+
 int main() {
+    testExistingSideFilesAreReported();
     testMaterialsSurviveConversion();
     testBlendExportWithInstalledBlender();
     testBlendExportCanBeCancelled();
