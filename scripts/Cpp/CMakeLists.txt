@@ -18,6 +18,8 @@ add_library(pv_engine STATIC
     src/MeshConverterPly.cpp
     src/MeshConverterWrite.cpp
     src/MeshConverterGlb.cpp
+    include/SceneConvert.h
+    src/SceneConvert.cpp
     include/ConverterController.h
     src/ConverterController.cpp
     src/CoreBridge.cpp

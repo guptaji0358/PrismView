@@ -3,10 +3,12 @@
 #include "ModelFormats.h"
 #include "MeshConverterInternal.h"
 #include "ModelLoader.h"
+#include "SceneConvert.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 
 #include <algorithm>
 #include <atomic>
@@ -74,6 +76,57 @@ bool flattenScene(const SceneModel& model, FlatMesh& out, std::string& err) {
     return true;
 }
 
+// Outputs that only Blender can write.
+bool needsBlenderToWrite(const std::string& ext) {
+    return ext == ".usd" || ext == ".usda" || ext == ".usdc" || ext == ".usdz" || ext == ".abc" || ext == ".blend";
+}
+
+bool blenderCanRead(const std::string& ext) {
+    return ext == ".glb" || ext == ".gltf" || ext == ".fbx" || ext == ".obj" || ext == ".stl" || ext == ".ply" ||
+           (!ext.empty() && formats::isBlenderInput(ext.substr(1)));
+}
+
+// Writes the output with Blender, which keeps materials, textures, animation and all objects.
+bool writeWithBlender(const std::string& inputPath, const std::string& outputPath, const std::string& blender,
+                      std::string& err) {
+    const auto cancelled = [] { return g_cancel.load(); };
+    std::string source = inputPath;
+    // Blender cannot open the other formats: hand them over as GLB.
+    QTemporaryDir intermediate;
+    if (!blenderCanRead(lowerExtension(inputPath))) {
+        source = (intermediate.path() + QStringLiteral("/scene.glb")).toStdString();
+        size_t vertices = 0, triangles = 0;
+        if (!intermediate.isValid()) {
+            err = "Could not create a temporary folder.";
+            return false;
+        }
+        if (!convertScene(inputPath, source, vertices, triangles, err)) return false;
+    }
+
+    const fs::path target = fs::u8path(outputPath);
+    QString outFile, tempDir;
+    bool ok = convertWithBlender(source, blender, QString::fromStdString(target.filename().u8string()), cancelled,
+                                 outFile, tempDir, err);
+    if (ok) {
+        // Copy beside the target first, so a failed copy leaves an existing file alone.
+        fs::path staging = target;
+        staging += ".parts";
+        std::error_code ec;
+        fs::remove_all(staging, ec);
+        fs::copy(fs::u8path(QFileInfo(outFile).absolutePath().toStdString()), staging,
+                 fs::copy_options::recursive, ec);
+        if (ec) {
+            err = "Could not write " + outputPath;
+            ok = false;
+        } else {
+            ok = publishStaged(staging, target, err);
+        }
+        fs::remove_all(staging, ec);
+    }
+    if (!tempDir.isEmpty()) QDir(tempDir).removeRecursively();
+    return ok;
+}
+
 } // namespace
 
 bool MeshConverter::isReadableExtension(const std::string& path) {
@@ -86,7 +139,7 @@ bool MeshConverter::isReadableExtension(const std::string& path) {
 
 bool MeshConverter::isWritableExtension(const std::string& path) {
     const std::string ext = lowerExtension(path);
-    return ext == ".obj" || ext == ".stl" || ext == ".ply" || ext == ".glb";
+    return ext == ".stl" || ext == ".ply" || isSceneOutput(ext) || needsBlenderToWrite(ext);
 }
 
 bool MeshConverter::isBlendExtension(const std::string& path) {
@@ -96,7 +149,8 @@ bool MeshConverter::isBlendExtension(const std::string& path) {
 
 std::string MeshConverter::supportedFormatsText() {
     return "Read: OBJ, STL, PLY, glTF, GLB, FBX, DAE, 3DS, 3MF and more (BLEND, USD and Alembic need Blender). "
-           "Write: OBJ, STL, PLY, GLB.";
+           "Write: OBJ, glTF, GLB, FBX, DAE, 3DS, 3MF, X3D, STL, PLY; USD, Alembic and BLEND need Blender. "
+           "STL, PLY and Alembic hold shape only or little more.";
 }
 
 void MeshConverter::setBlenderOverride(const std::string& exePath) {
@@ -157,8 +211,47 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     const std::string inExt = lowerExtension(inputPath);
     const std::string outExt = lowerExtension(outputPath);
     const bool viaBlender = MeshConverter::isBlendExtension(inputPath);
-    report(1, viaBlender ? "Exporting " + fs::u8path(inputPath).filename().u8string() + " with Blender"
-                                : "Reading " + fs::u8path(inputPath).filename().u8string());
+    const std::string inName = fs::u8path(inputPath).filename().u8string();
+
+    // Blender writes its own formats, FBX when it is installed, and GLB from its own inputs.
+    const bool wantsBlender = needsBlenderToWrite(outExt) || outExt == ".fbx" || (viaBlender && outExt == ".glb");
+    const std::string blender = (viaBlender || wantsBlender) ? MeshConverter::findBlender() : std::string();
+    if (blender.empty() && (viaBlender || needsBlenderToWrite(outExt))) {
+        result.error = "Blender not found. Install Blender or choose blender.exe to convert " +
+                       (viaBlender ? inExt : outExt) + " files.";
+        result.blenderMissing = true;
+        return result;
+    }
+    if (wantsBlender && !blender.empty()) {
+        report(1, "Converting " + inName + " with Blender");
+        if (!writeWithBlender(inputPath, outputPath, blender, result.error)) return result;
+        report(3, "Writing " + outExt.substr(1) + " file");
+        result.ok = true;
+        return result;
+    }
+
+    report(1, viaBlender ? "Exporting " + inName + " with Blender" : "Reading " + inName);
+
+    // Formats with materials: STL and PLY keep the geometry-only path below.
+    if (isSceneOutput(outExt)) {
+        std::string source = inputPath;
+        QString glbDir;
+        bool ok = true;
+        if (viaBlender) {
+            QString glb;
+            ok = exportToGlbWithBlender(inputPath, blender, [] { return g_cancel.load(); }, glb, glbDir, result.error);
+            source = glb.toStdString();
+        }
+        if (ok) {
+            report(2, "Writing " + outExt.substr(1) + " file");
+            ok = convertScene(source, outputPath, result.vertexCount, result.triangleCount, result.error);
+        }
+        if (!glbDir.isEmpty()) QDir(glbDir).removeRecursively();
+        result.ok = ok;
+        if (ok) report(3, "Saved " + outExt.substr(1) + " file");
+        return result;
+    }
+
     if (inExt == ".obj") {
         if (!readObj(inputPath, mesh, result.error)) return result;
     } else if (inExt == ".stl") {
@@ -169,37 +262,9 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
         std::string loadPath = inputPath;
         QString tempDir;
         if (viaBlender) {
-            // Optional path: needs an installed Blender. The caller checks MeshConverter::findBlender() first.
-            const std::string blender = MeshConverter::findBlender();
-            if (blender.empty()) {
-                result.error = "Blender not found. Install Blender or choose blender.exe to convert " + inExt + " files.";
-                result.blenderMissing = true;
-                return result;
-            }
             QString glb;
             if (!exportToGlbWithBlender(inputPath, blender, [] { return g_cancel.load(); }, glb, tempDir, result.error)) {
                 QDir(tempDir).removeRecursively();
-                return result;
-            }
-            if (outExt == ".glb") {
-                // Blender's own GLB keeps materials, textures, animations and all objects.
-                // Flattening to geometry would drop them, so copy the file as-is.
-                // Copy beside the target first, so a failed copy leaves an existing file alone.
-                const fs::path target = fs::u8path(outputPath);
-                fs::path partial = target;
-                partial += ".part";
-                std::error_code ec;
-                fs::copy_file(fs::u8path(glb.toStdString()), partial, fs::copy_options::overwrite_existing, ec);
-                if (!ec) fs::rename(partial, target, ec);
-                const bool copied = !ec;
-                if (!copied) fs::remove(partial, ec);
-                QDir(tempDir).removeRecursively();
-                if (!copied) {
-                    result.error = "Could not write " + outputPath;
-                    return result;
-                }
-                report(3, "Writing glb file");
-                result.ok = true;
                 return result;
             }
             loadPath = glb.toStdString();
@@ -259,10 +324,8 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     // Write beside the target and rename, so a failed write leaves an existing file alone.
     const std::string partial = outputPath + ".part";
     bool wrote = false;
-    if (outExt == ".obj") wrote = writeObj(partial, mesh, result.error);
-    else if (outExt == ".stl") wrote = writeStl(partial, mesh, result.error);
+    if (outExt == ".stl") wrote = writeStl(partial, mesh, result.error);
     else if (outExt == ".ply") wrote = writePly(partial, mesh, result.error);
-    else if (outExt == ".glb") wrote = writeGlb(partial, mesh, result.error);
     std::error_code ec;
     if (wrote) fs::rename(fs::u8path(partial), fs::u8path(outputPath), ec);
     if (!wrote || ec) {

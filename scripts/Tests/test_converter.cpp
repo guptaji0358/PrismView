@@ -284,7 +284,65 @@ static void testNonFiniteVerticesAreRejected() {
     CHECK(!pv::MeshConverter::convert(ply, tmp("inf.glb")).ok, "a non-finite position must not be written to GLB");
 }
 
+// A textured quad keeps its material and texture in every format that can store them.
+static void testMaterialsSurviveConversion() {
+    const fs::path dir = fs::temp_directory_path() / "pv_conv_test_mat";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "out");
+    // 1x1 red PNG.
+    const unsigned char png[] = {
+        0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0x00,0x00,0x00,0x0D,0x49,0x48,0x44,0x52,0x00,0x00,0x00,0x01,
+        0x00,0x00,0x00,0x01,0x08,0x02,0x00,0x00,0x00,0x90,0x77,0x53,0xDE,0x00,0x00,0x00,0x0C,0x49,0x44,0x41,
+        0x54,0x08,0xD7,0x63,0xF8,0xCF,0xC0,0x00,0x00,0x03,0x01,0x01,0x00,0x18,0xDD,0x8D,0xB0,0x00,0x00,0x00,
+        0x00,0x49,0x45,0x4E,0x44,0xAE,0x42,0x60,0x82};
+    std::ofstream(dir / "red.png", std::ios::binary).write(reinterpret_cast<const char*>(png), sizeof(png));
+    std::ofstream(dir / "quad.mtl") << "newmtl red\nKd 1 0 0\nmap_Kd red.png\n";
+    std::ofstream(dir / "quad.obj") << "mtllib quad.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+        "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl red\nf 1/1 2/2 3/3 4/4\n";
+    const std::string in = (dir / "quad.obj").u8string();
+
+    for (const char* ext : {"glb", "gltf", "fbx", "dae", "obj", "3ds", "3mf", "x3d"}) {
+        const fs::path out = dir / "out" / (std::string("model.") + ext);
+        for (int run = 0; run < 2; ++run) {  // the second run replaces the first
+            const pv::ConvertResult r = pv::MeshConverter::convert(in, out.u8string());
+            CHECK(r.ok, std::string("textured OBJ to ") + ext + " failed: " + r.error);
+        }
+        CHECK(fs::exists(out) && fs::file_size(out) > 0, std::string("no output for ") + ext);
+    }
+    CHECK(fs::exists(dir / "out" / "model_textures" / "texture0.png"), "texture file must be written");
+    for (const auto& entry : fs::directory_iterator(dir / "out")) {
+        CHECK(entry.path().extension() != ".parts", "no staging folder may be left behind");
+    }
+    // A single-object model used to come out of the 3MF writer empty.
+    for (const char* ext : {"3mf", "dae", "3ds"}) {
+        const pv::ConvertResult r = pv::MeshConverter::convert(
+            (dir / "out" / (std::string("model.") + ext)).u8string(), tmp(std::string("back_") + ext + ".stl"));
+        CHECK(r.ok && r.triangleCount == 2, std::string(ext) + " output must read back: " + r.error);
+    }
+    // The GLB holds the image itself, so it converts on without the source folder.
+    const fs::path alone = dir / "alone";
+    fs::create_directories(alone);
+    fs::copy_file(dir / "out" / "model.glb", alone / "model.glb");
+    const pv::ConvertResult back = pv::MeshConverter::convert((alone / "model.glb").u8string(),
+                                                              (alone / "back.obj").u8string());
+    CHECK(back.ok && fs::exists(alone / "back_textures" / "texture0.png"), "GLB must embed the texture: " + back.error);
+
+    if (pv::MeshConverter::findBlender().empty()) {
+        std::cout << "[skip] Blender is not installed; USD, Alembic and BLEND output skipped.\n";
+        return;
+    }
+    for (const char* ext : {"usd", "usdz", "abc", "blend"}) {
+        const fs::path out = dir / "out" / (std::string("scene.") + ext);
+        const pv::ConvertResult r = pv::MeshConverter::convert(in, out.u8string());
+        CHECK(r.ok && fs::exists(out), std::string("textured OBJ to ") + ext + " failed: " + r.error);
+    }
+    const pv::ConvertResult viaGlb = pv::MeshConverter::convert((dir / "out" / "model.3mf").u8string(),
+                                                                (dir / "out" / "from3mf.blend").u8string());
+    CHECK(viaGlb.ok, "3MF to BLEND (through GLB) failed: " + viaGlb.error);
+}
+
 int main() {
+    testMaterialsSurviveConversion();
     testBlendExportWithInstalledBlender();
     testBlendExportCanBeCancelled();
     testStlZeroNormalsAreComputed();

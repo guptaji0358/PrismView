@@ -10,9 +10,9 @@ import PrismView 1.0
 Window {
     id: converterWindow
     width: 700
-    height: 560
+    height: 640
     minimumWidth: 620
-    minimumHeight: 500
+    minimumHeight: 600
     title: "Convert 3D Model"
     color: Theme.bg
     flags: Qt.Dialog
@@ -20,12 +20,23 @@ Window {
     // Formats the built-in engine can read and write (see MeshConverter.h).
     readonly property var readableExts: converter.readableExts
     // .blend, USD and Alembic need a Blender install; only that case opens the ask dialog.
-    readonly property bool needsBlender: converter.blenderExts.indexOf(inputExt) >= 0 && !converter.blenderAvailable
+    readonly property bool needsBlender: !converter.blenderAvailable && (converter.blenderExts.indexOf(inputExt) >= 0
+        || (!allFormats && writeFormats[outputIndex].blender === true))
     readonly property var writeFormats: [
         { label: "OBJ", ext: "obj", filter: "Wavefront OBJ (*.obj)" },
         { label: "STL", ext: "stl", filter: "Binary STL (*.stl)" },
         { label: "PLY", ext: "ply", filter: "Binary PLY (*.ply)" },
-        { label: "GLB", ext: "glb", filter: "glTF Binary (*.glb)" }
+        { label: "GLB", ext: "glb", filter: "glTF Binary (*.glb)" },
+        { label: "GLTF", ext: "gltf", filter: "glTF (*.gltf)" },
+        { label: "FBX", ext: "fbx", filter: "Autodesk FBX (*.fbx)" },
+        { label: "DAE", ext: "dae", filter: "Collada (*.dae)" },
+        { label: "3DS", ext: "3ds", filter: "3D Studio (*.3ds)" },
+        { label: "3MF", ext: "3mf", filter: "3D Manufacturing (*.3mf)" },
+        { label: "X3D", ext: "x3d", filter: "X3D (*.x3d)" },
+        { label: "USD", ext: "usd", filter: "USD (*.usd *.usda *.usdc)", blender: true },
+        { label: "USDZ", ext: "usdz", filter: "USDZ (*.usdz)", blender: true },
+        { label: "ABC", ext: "abc", filter: "Alembic (*.abc)", blender: true },
+        { label: "BLEND", ext: "blend", filter: "Blender Scene (*.blend)", blender: true }
     ]
 
     property string inputUrl: ""
@@ -165,7 +176,8 @@ Window {
         parent: Overlay.overlay
         width: 400
         modal: true
-        title: "Blender is needed for ." + converterWindow.inputExt + " files"
+        title: "Blender is needed for ." + (converter.blenderExts.indexOf(converterWindow.inputExt) >= 0
+            ? converterWindow.inputExt : converterWindow.writeFormats[converterWindow.outputIndex].ext) + " files"
         standardButtons: Dialog.Ok | Dialog.Cancel
         Component.onCompleted: standardButton(Dialog.Ok).text = "Locate blender.exe"
         onAccepted: blenderDialog.open()
@@ -175,7 +187,7 @@ Window {
             color: Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeBody
-            text: "PrismView needs Blender only for .blend, USD and Alembic. To convert this file, "
+            text: "PrismView needs Blender only for .blend, USD and Alembic. For this conversion, "
                 + "point PrismView at a Blender install, or cancel and convert a different format."
         }
     }
@@ -208,7 +220,14 @@ Window {
         nameFilters: converterWindow.writeFormats.map(f => f.filter)
         onAccepted: {
             const picked = selectedFile.toString()
-            const ext = converterWindow.extOf(picked)
+            let ext = converterWindow.extOf(picked)
+            // .usda and .usdc belong to the USD chip and keep the typed name.
+            if (ext === "usda" || ext === "usdc") {
+                converterWindow.outputIndex = converterWindow.writeFormats.findIndex(f => f.ext === "usd")
+                converterWindow.outputUrl = picked
+                converterWindow.setStatus("", false)
+                return
+            }
             for (let i = 0; i < converterWindow.writeFormats.length; ++i) {
                 if (converterWindow.writeFormats[i].ext === ext)
                     converterWindow.outputIndex = i
@@ -385,7 +404,7 @@ Window {
                     Label {
                         Layout.fillWidth: true
                         text: converterWindow.allFormats
-                            ? (converterWindow.allFormatsFolder === "" ? "—" : converterWindow.allFormatsFolder + "/  (OBJ · STL · PLY · GLB)")
+                            ? (converterWindow.allFormatsFolder === "" ? "—" : converterWindow.allFormatsFolder + "/  (all formats)")
                             : (converterWindow.outputUrl === "" ? "—" : converterWindow.stripFileUrl(converterWindow.outputUrl))
                         color: Theme.text
                         font.family: Theme.fontMono
@@ -418,9 +437,11 @@ Window {
                 }
 
                 // Format chips
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    columns: 5
+                    columnSpacing: 6
+                    rowSpacing: 6
                     Repeater {
                         model: converterWindow.writeFormats
                         delegate: Rectangle {
@@ -428,7 +449,7 @@ Window {
                             required property int index
                             readonly property bool selected: !converterWindow.allFormats && converterWindow.outputIndex === index
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 38
+                            Layout.preferredHeight: 34
                             radius: Theme.radiusControl
                             color: selected ? Theme.accent : (chipArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
                             border.width: 1
@@ -449,6 +470,7 @@ Window {
                                 }
                                 Label {
                                     text: modelData.label
+                                    anchors.verticalCenter: parent.verticalCenter
                                     color: selected ? Theme.textOnAccent : Theme.textMuted
                                     font.family: Theme.fontMono
                                     font.pixelSize: Theme.sizeMicro
@@ -469,10 +491,10 @@ Window {
                         }
                     }
 
-                    // All formats: writes OBJ, STL, PLY and GLB into "<name>-models/".
+                    // All formats: writes every format into "<name>-models/".
                     Rectangle {
-                        Layout.preferredWidth: 96
-                        Layout.preferredHeight: 38
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
                         radius: Theme.radiusControl
                         readonly property bool selected: converterWindow.allFormats
                         color: selected ? Theme.accent : (allArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)

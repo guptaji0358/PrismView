@@ -10,7 +10,12 @@ namespace pv {
 
 namespace {
 // Formats written by "convert to all formats", in the order they are shown.
-const char* const kAllFormatExts[] = {"obj", "stl", "ply", "glb"};
+// The ones only Blender can write are added when Blender is installed.
+std::vector<const char*> allFormatExts() {
+    std::vector<const char*> exts = {"obj", "stl", "ply", "glb", "gltf", "fbx", "dae", "3ds", "3mf", "x3d"};
+    if (!MeshConverter::findBlender().empty()) exts.insert(exts.end(), {"usd", "usdz", "abc", "blend"});
+    return exts;
+}
 } // namespace
 
 ConverterController::ConverterController(QObject* parent) : QObject(parent) {}
@@ -113,7 +118,7 @@ QString ConverterController::startConvertAll(const QString& inputPathOrUrl, cons
     }
 
     std::vector<std::string> outs;
-    for (const char* ext : kAllFormatExts) {
+    for (const char* ext : allFormatExts()) {
         const QString out = folder + QLatin1Char('/') + info.completeBaseName() + QLatin1Char('.') + QLatin1String(ext);
         const QString problem = validate(in, out);
         if (!problem.isEmpty()) return problem;
@@ -134,7 +139,7 @@ QStringList ConverterController::existingOutputs(const QString& inputPathOrUrl, 
     QStringList outs;
     if (allFormats) {
         const QString base = allFormatsFolder(in, outputOrDir) + QLatin1Char('/') + QFileInfo(in).completeBaseName();
-        for (const char* ext : kAllFormatExts) outs << base + QLatin1Char('.') + QLatin1String(ext);
+        for (const char* ext : allFormatExts()) outs << base + QLatin1Char('.') + QLatin1String(ext);
     } else {
         outs << toLocalPath(outputOrDir);
     }

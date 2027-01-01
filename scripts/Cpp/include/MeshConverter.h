@@ -13,10 +13,10 @@ namespace pv {
 //
 // Readable: .obj, .stl (ASCII and binary), .ply (ASCII and binary little-endian),
 //           .gltf, .glb, .fbx (through ModelLoader); .blend (via installed Blender).
-// Writable: .obj, .stl (binary), .ply (binary little-endian), .glb.
-//
-// Scene graph data (node transforms, materials, skins, animation) is flattened
-// to a single triangle mesh in world space at the rest pose.
+// Writable: .obj, .gltf, .glb, .fbx, .dae, .3ds, .3mf, .x3d (materials, textures and animation
+//           are kept as far as the format stores them; see SceneConvert.h), .stl and .ply
+//           (geometry only, flattened at the rest pose), and through Blender .usd .usda .usdc
+//           .usdz .abc .blend. Blender also writes .fbx when it is installed.
 struct ConvertResult {
     bool ok = false;
     std::string error;
