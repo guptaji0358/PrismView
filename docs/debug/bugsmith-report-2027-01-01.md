@@ -12,15 +12,21 @@ Base commit: the bugsmith skill commit on `master`.
 
 Fixed later the same day: the replace prompt now also covers side files (`.mtl`, `.bin`, `<name>_textures/`); regression test `testExistingSideFilesAreReported`.
 
-## Open (found by reading, not reproduced)
+## Fixed in a later pass
 
-- Viewer OBJ loader: a face index outside the vertex list puts that corner at the origin without a warning (the converter rejects it).
-- STL readers match `facet`/`vertex` keywords case-sensitively.
-- Already known, see `.claude/memory/conventions-and-limits.md`: `.hdr` loading on the UI thread, no cancel for `.blend` conversion, file-type registration covers five formats, no repository `LICENSE`.
+- Viewer OBJ loader: triangles that name a missing vertex are left out and reported (test `testObjBadFaceIndexIsReported`).
+- Upper-case ASCII STL keywords are accepted by the probe, viewer and converter (tests `testUpperCaseAsciiStl`, `probe_upper_case_ascii_stl`).
+- `.hdr` files chosen in the window are decoded on a worker thread (not tested in the GUI).
+- The converter window has a CANCEL button (not tested in the GUI).
+
+## Still open
+
+- File-type registration covers five formats (needs icons for the others).
+- No repository `LICENSE` and no Qt (LGPL) notice in the package: the owner's decision.
 
 ## Checks run
 
-`scripts/PowerShell/build.ps1 -RunTests` (MSVC, Qt 6.12.1), after the fixes: Rust 12 passed, `pv_tests` and `pv_converter_tests` passed, pytest 4 passed.
+`scripts/PowerShell/build.ps1 -RunTests` (MSVC, Qt 6.12.1), after the fixes: Rust 13 passed, `pv_tests` and `pv_converter_tests` passed, pytest 4 passed.
 
 ## Coverage
 

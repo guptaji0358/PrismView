@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project Progress Dashboard</title>
+  <title>PrismView — Project Progress Dashboard</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -295,6 +295,7 @@
     .badge-completed { background: var(--completed-bg); color: var(--completed); border-color: var(--completed-border); }
     .badge-remaining { background: var(--remaining-bg); color: var(--remaining); border-color: var(--remaining-border); }
     .badge-needs_verification { background: var(--verify-bg); color: var(--verify); border-color: var(--verify-border); }
+    .task-card.status-known { border-left: 4px solid var(--text-muted); }
     .badge-cat { background: var(--surface-muted); color: var(--text-muted); border-color: var(--border); }
 
     .task-title { font-weight: 600; font-size: 0.96rem; }
@@ -348,40 +349,39 @@
   "project": {
     "name": "PrismView",
     "root_path": ".",
-    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master)"
+    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01"
   },
   "review": {
-    "review_id": "rev-20270101-023223",
-    "reviewed_at": "2027-01-01T02:32:23+05:30",
+    "review_id": "rev-20270101-193859",
+    "reviewed_at": "2027-01-01T19:38:59+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
     "interaction_mode": "skipped_defaults",
     "assumptions": [
-      "Kept the previous settings: equal weighting, standard dashboard, preserved history.",
-      "The additional model formats requested on 2027-01-01 are in scope although ROADMAP.md does not list them."
+      "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Apart from TASK-008 and TASK-021, TASK-001 to TASK-032 keep their earlier status and evidence notes, some with old file paths.",
-      "origin/master is behind, so CI has not built these commits, including Assimp.",
-      "register_file_types.ps1 still registers only the older formats.",
-      "The website folder is outside this scope."
+      "Only tasks and entries touched by the 2027-01-01 bug fixes were re-reviewed.",
+      "New window controls (CANCEL, background HDR load, replace prompt) were not clicked through in the app.",
+      "The portable bundle (TASK-021) was not rebuilt after these changes.",
+      "The fixes after commit 2725930 are uncommitted."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 91.4,
+    "verified_completion_pct": 86.8,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 5.7,
-    "remaining_pct": 2.9,
+    "needs_verification_pct": 10.5,
+    "remaining_pct": 2.6,
     "weights_source": "none",
-    "notes": "Equal weighting: each of 35 items counts 1/35. Verified completion = completed / total."
+    "notes": "Equal weighting: each of 38 items counts 1/38. Verified completion = completed / total."
   },
   "statistics": {
-    "total_tasks": 35,
-    "completed_count": 32,
+    "total_tasks": 38,
+    "completed_count": 33,
     "remaining_count": 1,
-    "needs_verification_count": 2,
+    "needs_verification_count": 4,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -417,11 +417,11 @@
       },
       {
         "name": "Phase 4 - Inspection Tools & Formats",
-        "total": 9,
-        "completed": 7,
+        "total": 12,
+        "completed": 8,
         "remaining": 0,
-        "needs_verification": 2,
-        "verified_completion_pct": 77.8
+        "needs_verification": 4,
+        "verified_completion_pct": 66.7
       }
     ]
   },
@@ -623,18 +623,18 @@
         {
           "type": "test",
           "location": "scripts/PowerShell/build.ps1",
-          "detail": "build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+          "detail": "build.ps1 -RunTests passed on 2027-01-01 on the working tree after 2725930 (cargo 13/13, pv_tests, pv_converter_tests, pytest 4/4)."
         }
       ],
       "verification": {
         "verified": true,
         "method": "test_run",
-        "detail": "build.ps1 -RunTests passed at cb65b44 on 2027-01-01 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).",
+        "detail": "build.ps1 -RunTests passed on 2027-01-01 on the working tree after 2725930 (cargo 13/13, pv_tests, pv_converter_tests, pytest 4/4).",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20270101-023223"
+      "last_updated_review_id": "rev-20270101-193859"
     },
     {
       "id": "TASK-009",
@@ -1272,23 +1272,23 @@
         {
           "type": "code",
           "location": "scripts/Cpp/src/ConverterController.cpp",
-          "detail": "Implemented and builds; the dialog has never been clicked through and has no test."
+          "detail": "Implemented, now including side files; testExistingSideFilesAreReported passes. The dialog has not been clicked through."
         },
         {
           "type": "code",
           "location": "scripts/Qml/ConverterWindow.qml",
-          "detail": "Implemented and builds; the dialog has never been clicked through and has no test."
+          "detail": "Implemented, now including side files; testExistingSideFilesAreReported passes. The dialog has not been clicked through."
         }
       ],
       "verification": {
         "verified": false,
         "method": "static_inspection",
-        "detail": "Implemented and builds; the dialog has never been clicked through and has no test.",
+        "detail": "Implemented, now including side files; testExistingSideFilesAreReported passes. The dialog has not been clicked through.",
         "what_needs_checking": "Convert to a file that already exists, then try both Cancel and Replace."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261231-223944",
-      "last_updated_review_id": "rev-20261231-223944"
+      "last_updated_review_id": "rev-20270101-193859"
     },
     {
       "id": "TASK-033",
@@ -1379,32 +1379,466 @@
         "verified": false,
         "method": "static_inspection",
         "detail": "Code is wired and builds; the new dialog filters have not been opened by hand.",
-        "what_needs_checking": "Open both file dialogs, pick a new format in each, and convert a .usd file with the converter."
+        "what_needs_checking": "Open both file dialogs, pick a new format in each, and click through a conversion in the converter window, including a .usd input and output."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-023223",
-      "last_updated_review_id": "rev-20270101-023223"
+      "last_updated_review_id": "rev-20270101-171049"
+    },
+    {
+      "id": "TASK-036",
+      "title": "Converter writes glTF, FBX, DAE, 3DS, 3MF, USD, Alembic and BLEND",
+      "description": "Converter writes glTF, FBX, DAE, 3DS, 3MF, USD, Alembic and BLEND.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/SceneConvert.cpp",
+          "detail": "Assimp conversion with texture handling and the 3MF and DAE fixes."
+        },
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "testMaterialsSurviveConversion. build.ps1 -RunTests passed on 2027-01-01 on the tree committed as 5eede33 (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4)."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "runtime_observation",
+        "detail": "A textured, animated cube was converted and read back: GLB, glTF, FBX, DAE, USD, USDZ, BLEND, ABC, OBJ, 3DS and 3MF kept what each format stores. 3MF is shape only; ABC has no textures; OBJ and 3DS have no animation.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-171049",
+      "last_updated_review_id": "rev-20270101-171049"
+    },
+    {
+      "id": "TASK-037",
+      "title": "Converter keeps skeleton animation of rigged characters",
+      "description": "Converter keeps skeleton animation of rigged characters.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/SceneConvert.cpp",
+          "detail": "Bones and animation are passed on; only a cube that moves was tried."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Only node animation was checked.",
+        "what_needs_checking": "Convert a rigged, animated character to GLB, FBX and DAE and play it in another app."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-171049",
+      "last_updated_review_id": "rev-20270101-171049"
+    },
+    {
+      "id": "TASK-038",
+      "title": "Converter writes X3D",
+      "description": "Converter writes X3D.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/SceneConvert.cpp",
+          "detail": "A file is written, with texture references."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "The file was not opened in any app; Assimp cannot read back a textured X3D file.",
+        "what_needs_checking": "Open a converted textured X3D file in an X3D viewer."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270101-171049",
+      "last_updated_review_id": "rev-20270101-171049"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "cb65b44",
+      "commit_sha": "5eede33",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
-        "total_tasks": 35,
-        "completed_count": 32,
+        "total_tasks": 38,
+        "completed_count": 33,
         "remaining_count": 1,
-        "needs_verification_count": 2,
-        "verified_completion_pct": 91.4
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
       },
       "tasks": []
     }
+  ],
+  "known_bugs": [
+    {
+      "id": "BUG-001",
+      "title": "PrismView cannot reopen a textured X3D file it wrote",
+      "description": "The Assimp X3D reader fails on the ImageTexture url attribute.",
+      "state": "open",
+      "category": "Converter",
+      "workaround": "Convert to GLB instead.",
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Cpp/src/SceneConvert.cpp",
+          "detail": "Reading back a textured X3D output failed on 2027-01-01."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "BUG-002",
+      "title": "Converter drop area lists only the older formats",
+      "description": "The hint under \"Drop a 3D model here\" names OBJ, STL, PLY, glTF, GLB, FBX and BLEND only.",
+      "state": "resolved",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Fixed hint text; also seen in a screenshot of the window on 2027-01-01."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Hint now ends \"DAE, 3DS, BLEND and more\"."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "BUG-003",
+      "title": "Side files were replaced without asking",
+      "description": ".mtl, .bin and texture folders were overwritten.",
+      "state": "resolved",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "testExistingSideFilesAreReported passes."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-193859",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "BUG-004",
+      "title": "Long-named ASCII STL was rejected",
+      "description": "A first facet past byte 256 made the probe report a corrupt binary STL.",
+      "state": "resolved",
+      "category": "Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Rust/src/lib.rs",
+          "detail": "probe_ascii_stl_with_long_solid_name passes."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-193859",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "BUG-005",
+      "title": "Upper-case ASCII STL was rejected",
+      "description": "Keywords were matched in lower case only.",
+      "state": "resolved",
+      "category": "Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "testUpperCaseAsciiStl passes."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-193859",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "BUG-006",
+      "title": "OBJ faces with a missing vertex were drawn at the origin",
+      "description": "No warning was shown.",
+      "state": "resolved",
+      "category": "Viewer",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "testObjBadFaceIndexIsReported passes."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-193859",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "BUG-007",
+      "title": "The oldest installed Blender was picked",
+      "description": "The first folder listed in Program Files won.",
+      "state": "resolved",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/MeshConverter.cpp",
+          "detail": "Highest version is chosen; not tested with several versions."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-193859",
+      "last_updated_review_id": "rev-20270101-193859"
+    }
+  ],
+  "known_issues": [
+    {
+      "id": "ISSUE-001",
+      "title": "File association script registers only older formats",
+      "description": "PLY and the formats added later are not registered.",
+      "state": "open",
+      "category": "Desktop integration",
+      "workaround": "Open those files from inside PrismView.",
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/PowerShell/register_file_types.ps1",
+          "detail": "The extension list holds GLB, glTF, FBX, OBJ and STL."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "ISSUE-002",
+      "title": "Qt path rule is out of date",
+      "description": "The rule points to E:\\sdktest, which does not exist; the build uses E:\\Tools\\Frameworks\\Qt\\6.12.1.",
+      "state": "open",
+      "category": "Documentation",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/rules/qt-path.md",
+          "detail": "Compared with scripts/PowerShell/toolchain.ps1 and the drive on 2027-01-01."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "ISSUE-003",
+      "title": "CI has not verified the current code",
+      "description": "The last recorded run on origin/master failed, and 100 local commits are not pushed.",
+      "state": "open",
+      "category": "Release",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "CI failed at f9c98d6; the fix is not yet verified by a run."
+        },
+        {
+          "type": "build",
+          "location": "origin/master..HEAD",
+          "detail": "100 commits ahead on 2027-01-01."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "ISSUE-004",
+      "title": "No project licence, and the bundle has no Qt notice",
+      "description": "The repository has no LICENSE file; the portable bundle ships third_party licences but no Qt (LGPL) notice.",
+      "state": "open",
+      "category": "Release",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/PowerShell/package_windows.ps1",
+          "detail": "Copies only third_party licence files; no LICENSE file at the root."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "ISSUE-005",
+      "title": "Project memory says the converter overwrites without asking",
+      "description": "The converter window now asks before replacing; that dialog is still unverified (TASK-032).",
+      "state": "resolved",
+      "category": "Documentation",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "The note is marked Open."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "A Replace dialog is present."
+        },
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "The memory note now describes the replace prompt."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-193859"
+    }
+  ],
+  "known_limitations": [
+    {
+      "id": "LIM-001",
+      "title": "What a converted file keeps depends on the format",
+      "description": "STL, PLY and 3MF keep shape only (3MF also plain material colours). OBJ, 3DS and X3D drop animation. Alembic drops textures.",
+      "state": "open",
+      "category": "Converter",
+      "workaround": "Use GLB, FBX or BLEND to keep the most.",
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "Conversions checked on 2027-01-01 with a textured, animated cube."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "LIM-002",
+      "title": ".blend, USD and Alembic need an installed Blender",
+      "description": "Applies to opening these formats and to writing them.",
+      "state": "open",
+      "category": "Formats",
+      "workaround": "Install Blender, or use another format.",
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/BlenderExport.cpp",
+          "detail": "Runs headless Blender."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "LIM-003",
+      "title": "No vertex colours, and no morph animation for Assimp formats",
+      "description": "PLY vertex colours are not shown either.",
+      "state": "open",
+      "category": "Viewer",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/overview.md",
+          "detail": "Listed under model loading."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "LIM-004",
+      "title": "Meshopt-compressed glTF is not supported",
+      "description": "Such files are reported as unsupported.",
+      "state": "open",
+      "category": "Viewer",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/ModelLoader.cpp",
+          "detail": "EXT and KHR meshopt compression are rejected."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "LIM-005",
+      "title": "The command-line --hdr load blocks start-up",
+      "description": "Files chosen in the window are decoded on a worker thread; GPU filtering still runs on the render thread.",
+      "state": "open",
+      "category": "Viewer",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/ViewerController.cpp",
+          "detail": "loadEnvironmentHdr calls the loader directly."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "LIM-006",
+      "title": "A running conversion has no cancel button",
+      "description": "A Blender conversion stops when the app quits or after 10 minutes.",
+      "state": "resolved",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "No cancel control while converting."
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "CANCEL button added; not clicked through."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "LIM-007",
+      "title": "Files a model refers to must be inside its own folder",
+      "description": "This protects against model files that name other paths.",
+      "state": "open",
+      "category": "Formats",
+      "workaround": "Keep textures next to the model.",
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/include/AssimpFileSystem.h",
+          "detail": "Access is limited to the model folder."
+        }
+      ],
+      "first_seen_review_id": "rev-20270101-171516",
+      "last_updated_review_id": "rev-20270101-171516"
+    }
   ]
 }
-  </script>
+</script>
   <script id="history-data" type="application/json">
 {
   "schema_version": "2.0.0",
@@ -1824,10 +2258,77 @@
         }
       ],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-171049",
+      "reviewed_at": "2027-01-01T17:10:49+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 38,
+        "completed_count": 33,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-036",
+          "title": "Converter writes glTF, FBX, DAE, 3DS, 3MF, USD, Alembic and BLEND",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Added with the converter format work."
+        },
+        {
+          "task_id": "TASK-037",
+          "title": "Converter keeps skeleton animation of rigged characters",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Added with the converter format work."
+        },
+        {
+          "task_id": "TASK-038",
+          "title": "Converter writes X3D",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Added with the converter format work."
+        }
+      ],
+      "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-171516",
+      "reviewed_at": "2027-01-01T17:15:16+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 38,
+        "completed_count": 33,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
+      },
+      "status_changes": [],
+      "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-193859",
+      "reviewed_at": "2027-01-01T19:38:59+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 38,
+        "completed_count": 33,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
+      },
+      "status_changes": [],
+      "archive_path": null
     }
   ]
 }
-  </script>
+</script>
 
   <script>
     (function () {
@@ -1893,13 +2394,45 @@
         `;
       }
 
+      // Known bugs, issues and limitations. Informational: never counted in progress.
+      const knownSections = [
+        { key: "known_bugs", tab: "known_bugs", title: "Known Bugs", empty: "No known bugs recorded." },
+        { key: "known_issues", tab: "known_issues", title: "Known Issues", empty: "No known issues recorded." },
+        { key: "known_limitations", tab: "known_limitations", title: "Known Limitations", empty: "No known limitations recorded." }
+      ];
+      const tabLabel = {
+        all: "All Sections", remaining: "Remaining", needs_verification: "Needs Verification",
+        completed: "Completed", branches: "Branches", dependencies: "Dependencies",
+        known_bugs: "Known Bugs", known_issues: "Known Issues", known_limitations: "Known Limitations"
+      };
+
+      function renderKnownCard(k) {
+        const evItems = (k.evidence || []).map((e) =>
+          `<li><strong>${esc(e.type)}</strong> <code>${esc(e.location)}</code> — ${esc(e.detail)}</li>`
+        ).join("");
+        return `
+          <article class="task-card status-known">
+            <div class="task-head">
+              <span class="task-id">${esc(k.id)}</span>
+              <span class="badge badge-cat">${esc(k.state === "resolved" ? "Resolved" : "Open")}</span>
+              <span class="badge badge-cat">${esc(k.category || "General")}</span>
+              <span class="task-title">${esc(k.title)}</span>
+            </div>
+            <div class="task-desc">${esc(k.description)}</div>
+            ${k.workaround ? `<div class="task-desc"><strong>Workaround:</strong> ${esc(k.workaround)}</div>` : ""}
+            ${evItems ? `<details class="evidence-box"><summary>Evidence</summary><ul class="evidence-list">${evItems}</ul></details>` : ""}
+          </article>
+        `;
+      }
+
       function render() {
         const stats = data.statistics || {};
         const calc = data.calculation || {};
         const tasks = data.tasks || [];
         const branches = data.branches || [];
         if (branches.length && !activeBranch) activeBranch = branches[0].name;
-        const categories = Array.from(new Set(tasks.map((t) => t.category || "General")));
+        const known = knownSections.map((s) => ({ ...s, items: data[s.key] || [] }));
+        const categories = Array.from(new Set(tasks.concat(...known.map((k) => k.items)).map((t) => t.category || "General")));
 
         const filterTask = (t) => {
           if (categoryFilter !== "all" && (t.category || "General") !== categoryFilter) return false;
@@ -1927,6 +2460,7 @@
             <a class="nav-link" href="#sec-verify">Needs Verification <span>${stats.needs_verification_count ?? needsVerify.length}</span></a>
             <a class="nav-link" href="#sec-completed">Completed <span>${stats.completed_count ?? completed.length}</span></a>
             ${depTasks.length ? `<a class="nav-link" href="#sec-deps">Dependencies <span>${depTasks.length}</span></a>` : ""}
+            ${known.map((k) => `<a class="nav-link" href="#sec-${k.key}">${k.title} <span>${k.items.filter((i) => i.state !== "resolved").length}</span></a>`).join("")}
             <a class="nav-link" href="#sec-review">Review Info</a>
             <h2>Categories</h2>
             ${(stats.categories || []).map((c) => `
@@ -2004,9 +2538,9 @@
           </section>
 
           <div class="tabs">
-            ${["all", "remaining", "needs_verification", "completed", ...(branches.length ? ["branches"] : []), "dependencies"].map((tab) => `
+            ${["all", "remaining", "needs_verification", "completed", ...(branches.length ? ["branches"] : []), "dependencies", ...known.map((k) => k.tab)].map((tab) => `
               <button type="button" class="tab-btn ${activeTab === tab ? "active" : ""}" data-tab="${tab}">
-                ${tab === "all" ? "All Sections" : tab === "needs_verification" ? "Needs Verification" : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                ${tabLabel[tab]}
               </button>
             `).join("")}
           </div>
@@ -2109,6 +2643,18 @@
               </div>
             </section>
           ` : ""}
+
+          ${known.filter((k) => showSection(k.tab)).map((k) => {
+            const items = k.items.filter(filterTask);
+            return `
+              <section class="section" id="sec-${k.key}">
+                <h2>${k.title} <span>${items.length}</span></h2>
+                <div class="task-list">
+                  ${items.length ? items.map(renderKnownCard).join("") : `<div class="empty-note">${k.items.length ? "Nothing matches the current filter." : k.empty}</div>`}
+                </div>
+              </section>
+            `;
+          }).join("")}
 
           <section class="section" id="sec-review">
             <h2>Review Information</h2>

@@ -416,6 +416,73 @@
         }
       ],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-171049",
+      "reviewed_at": "2027-01-01T17:10:49+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 38,
+        "completed_count": 33,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-036",
+          "title": "Converter writes glTF, FBX, DAE, 3DS, 3MF, USD, Alembic and BLEND",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Added with the converter format work."
+        },
+        {
+          "task_id": "TASK-037",
+          "title": "Converter keeps skeleton animation of rigged characters",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Added with the converter format work."
+        },
+        {
+          "task_id": "TASK-038",
+          "title": "Converter writes X3D",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Added with the converter format work."
+        }
+      ],
+      "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-171516",
+      "reviewed_at": "2027-01-01T17:15:16+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 38,
+        "completed_count": 33,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
+      },
+      "status_changes": [],
+      "archive_path": null
+    },
+    {
+      "review_id": "rev-20270101-193859",
+      "reviewed_at": "2027-01-01T19:38:59+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 38,
+        "completed_count": 33,
+        "remaining_count": 1,
+        "needs_verification_count": 4,
+        "verified_completion_pct": 86.8
+      },
+      "status_changes": [],
+      "archive_path": null
     }
   ]
 }

@@ -45,7 +45,7 @@
 - The camera has no fixed distance cap: fit, zoom limit and clip planes scale with the model (millimetre-sized STL/OBJ).
 - QML passes file and folder URLs to C++ unchanged; `stripFileUrl` is for display only.
 - The converter window asks before replacing the main output or its side files (`sideOutputs` in `ConverterController.cpp`: `.mtl`, `.bin`, `<name>_textures`). A new side-file kind must be added there.
-- **Open:** `.hdr` loading and filtering run on the UI thread; a `.blend` conversion has no cancel button; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
+- **Open:** the command-line `--hdr` load blocks (the window decodes on a worker; GPU filtering runs on the render thread); CANCEL cannot interrupt an Assimp step, only Blender or the next output; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
 
 ## Git & Documentation Notes
 
