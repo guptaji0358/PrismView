@@ -55,3 +55,5 @@
 
 Authoritative docs: [../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md), [../docs/DEPENDENCIES.md](../docs/DEPENDENCIES.md), [../docs/ROADMAP.md](../docs/ROADMAP.md).
 - Converter limits (2027-01-01): STL/PLY keep shape only; 3MF loses textures and animation; 3DS and OBJ lose animation; X3D with textures cannot be reopened by Assimp (importer bug); X3D content was not verified in another app.
+- Writers in `Export*.cpp` (2027-01-01) keep shape, colour and diffuse texture only, no animation. `.hmp`/`.ter` are top-surface height maps (HMP flattens tall models). `.md2`/`.mdl` round positions to 256 steps per axis, `.md3`/`.mdc` to 1/64 unit within ±511, Quick3D writes no texture. Verified only against Assimp's readers, not the original applications.
+- The converter window with the scrolling format grid has not been checked on screen.
