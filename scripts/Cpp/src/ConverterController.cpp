@@ -12,7 +12,10 @@ namespace {
 // Formats written by "convert to all formats", in the order they are shown.
 // The ones only Blender can write are added when Blender is installed.
 std::vector<const char*> allFormatExts() {
-    std::vector<const char*> exts = {"obj", "stl", "ply", "glb", "gltf", "fbx", "dae", "3ds", "3mf", "x3d"};
+    std::vector<const char*> exts = {"obj", "stl", "ply", "glb", "gltf", "fbx", "dae", "3ds", "3mf", "x3d",
+                                     "x", "off", "ac", "amf", "ase", "b3d", "cob", "dxf", "hmp", "ifc", "iqm",
+                                     "irr", "irrmesh", "lwo", "lws", "md2", "md3", "md5mesh", "mdc", "mdl", "ms3d", "ndo",
+                                     "nff", "pmx", "q3o", "q3s", "sib", "smd", "ter", "xgl", "zgl"};
     if (!MeshConverter::findBlender().empty()) exts.insert(exts.end(), {"usd", "usdz", "abc", "blend"});
     return exts;
 }
@@ -25,9 +28,13 @@ QStringList sideOutputs(const QString& out) {
     if (ext == QLatin1String("obj")) paths << base + QStringLiteral(".mtl");
     if (ext == QLatin1String("gltf")) paths << base + QStringLiteral(".bin");
     // Formats that keep images as files of their own.
-    for (const char* textured : {"obj", "gltf", "fbx", "dae", "3ds", "3mf", "x3d"}) {
-        if (ext == QLatin1String(textured)) paths << base + QStringLiteral("_textures");
-    }
+    if (ext == QLatin1String("irr")) paths << base + QStringLiteral(".irrmesh");
+    if (ext == QLatin1String("lws")) paths << base + QStringLiteral(".lwo");
+    // Every format but these keeps images as files of their own.
+    static const QStringList untextured = {QStringLiteral("glb"), QStringLiteral("stl"), QStringLiteral("ply"),
+        QStringLiteral("usd"), QStringLiteral("usda"), QStringLiteral("usdc"), QStringLiteral("usdz"),
+        QStringLiteral("abc"), QStringLiteral("blend")};
+    if (!untextured.contains(ext)) paths << base + QStringLiteral("_textures");
     return paths;
 }
 } // namespace
@@ -189,6 +196,7 @@ QString ConverterController::launch(const QString& in, const std::vector<std::st
     const QString resultPath = result;
     worker_ = std::thread([this, inPath, outs, resultPath]() {
         QString error;
+        QStringList failed;
         for (size_t i = 0; i < outs.size(); ++i) {
             if (cancel_.load()) {
                 error = QStringLiteral("Conversion cancelled.");
@@ -208,9 +216,17 @@ QString ConverterController::launch(const QString& in, const std::vector<std::st
             };
             const ConvertResult r = MeshConverter::convert(inPath, outs[i], progress);
             if (!r.ok) {
-                error = QString::fromStdString(r.error.empty() ? std::string("Conversion failed.") : r.error);
-                break;
+                const QString reason = QString::fromStdString(r.error.empty() ? std::string("Conversion failed.") : r.error);
+                if (!multi) {
+                    error = reason;
+                    break;
+                }
+                failed << QFileInfo(QString::fromStdString(outs[i])).suffix().toUpper() + QStringLiteral(": ") + reason;
             }
+        }
+        if (error.isEmpty() && !failed.isEmpty()) {
+            error = QStringLiteral("%1 of %2 formats were not written. ").arg(failed.size()).arg(outs.size()) +
+                    failed.first();
         }
         QMetaObject::invokeMethod(this, [this, error, resultPath]() {
             busy_.store(false);

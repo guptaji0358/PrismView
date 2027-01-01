@@ -160,8 +160,8 @@ bool MeshConverter::isBlendExtension(const std::string& path) {
 
 std::string MeshConverter::supportedFormatsText() {
     return "Read: OBJ, STL, PLY, glTF, GLB, FBX, DAE, 3DS, 3MF and more (BLEND, USD and Alembic need Blender). "
-           "Write: OBJ, glTF, GLB, FBX, DAE, 3DS, 3MF, X3D, STL, PLY; USD, Alembic and BLEND need Blender. "
-           "STL, PLY and Alembic hold shape only or little more.";
+           "Write: every format that can be read; USD, Alembic and BLEND need Blender. "
+           "Older formats keep shape, colour and texture only; HMP and TER keep a height map.";
 }
 
 void MeshConverter::setBlenderOverride(const std::string& exePath) {

@@ -34,6 +34,37 @@ Window {
         { label: "3DS", ext: "3ds", filter: "3D Studio (*.3ds)" },
         { label: "3MF", ext: "3mf", filter: "3D Manufacturing (*.3mf)" },
         { label: "X3D", ext: "x3d", filter: "X3D (*.x3d)" },
+        { label: "X", ext: "x", filter: "X (*.x)" },
+        { label: "OFF", ext: "off", filter: "OFF (*.off)" },
+        { label: "AC", ext: "ac", filter: "AC (*.ac)" },
+        { label: "AMF", ext: "amf", filter: "AMF (*.amf)" },
+        { label: "ASE", ext: "ase", filter: "ASE (*.ase)" },
+        { label: "B3D", ext: "b3d", filter: "B3D (*.b3d)" },
+        { label: "COB", ext: "cob", filter: "COB (*.cob)" },
+        { label: "DXF", ext: "dxf", filter: "DXF (*.dxf)" },
+        { label: "HMP", ext: "hmp", filter: "HMP (*.hmp)" },
+        { label: "IFC", ext: "ifc", filter: "IFC (*.ifc)" },
+        { label: "IQM", ext: "iqm", filter: "IQM (*.iqm)" },
+        { label: "IRR", ext: "irr", filter: "IRR (*.irr)" },
+        { label: "IRRMESH", ext: "irrmesh", filter: "IRRMESH (*.irrmesh)" },
+        { label: "LWO", ext: "lwo", filter: "LWO (*.lwo)" },
+        { label: "LWS", ext: "lws", filter: "LWS (*.lws)" },
+        { label: "MD2", ext: "md2", filter: "MD2 (*.md2)" },
+        { label: "MD3", ext: "md3", filter: "MD3 (*.md3)" },
+        { label: "MD5MESH", ext: "md5mesh", filter: "MD5MESH (*.md5mesh)" },
+        { label: "MDC", ext: "mdc", filter: "MDC (*.mdc)" },
+        { label: "MDL", ext: "mdl", filter: "MDL (*.mdl)" },
+        { label: "MS3D", ext: "ms3d", filter: "MS3D (*.ms3d)" },
+        { label: "NDO", ext: "ndo", filter: "NDO (*.ndo)" },
+        { label: "NFF", ext: "nff", filter: "NFF (*.nff)" },
+        { label: "PMX", ext: "pmx", filter: "PMX (*.pmx)" },
+        { label: "Q3O", ext: "q3o", filter: "Q3O (*.q3o)" },
+        { label: "Q3S", ext: "q3s", filter: "Q3S (*.q3s)" },
+        { label: "SIB", ext: "sib", filter: "SIB (*.sib)" },
+        { label: "SMD", ext: "smd", filter: "SMD (*.smd)" },
+        { label: "TER", ext: "ter", filter: "TER (*.ter)" },
+        { label: "XGL", ext: "xgl", filter: "XGL (*.xgl)" },
+        { label: "ZGL", ext: "zgl", filter: "ZGL (*.zgl)" },
         { label: "USD", ext: "usd", filter: "USD (*.usd *.usda *.usdc)", blender: true },
         { label: "USDZ", ext: "usdz", filter: "USDZ (*.usdz)", blender: true },
         { label: "ABC", ext: "abc", filter: "Alembic (*.abc)", blender: true },
@@ -435,9 +466,16 @@ Window {
                     }
                 }
 
-                // Format chips
-                GridLayout {
+                // Format chips; there are more than fit, so the grid scrolls.
+                ScrollView {
+                    id: chipScroll
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 154
+                    clip: true
+                    contentWidth: availableWidth
+                    ScrollBar.vertical.policy: ScrollBar.AlwaysOn
+                GridLayout {
+                    width: chipScroll.availableWidth
                     columns: 5
                     columnSpacing: 6
                     rowSpacing: 6
@@ -517,6 +555,7 @@ Window {
                             onClicked: converterWindow.allFormats = true
                         }
                     }
+                }
                 }
             }
         }

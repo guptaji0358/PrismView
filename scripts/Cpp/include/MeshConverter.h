@@ -17,6 +17,8 @@ namespace pv {
 //           are kept as far as the format stores them; see SceneConvert.h), .stl and .ply
 //           (geometry only, flattened at the rest pose), and through Blender .usd .usda .usdc
 //           .usdz .abc .blend. Blender also writes .fbx when it is installed.
+//           Every other readable format is written too (ExportModel.h): shape, colour and diffuse
+//           texture only; .hmp and .ter keep the top surface as a height map.
 struct ConvertResult {
     bool ok = false;
     std::string error;
