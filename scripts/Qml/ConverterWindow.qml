@@ -399,7 +399,7 @@ Window {
                     // Leaves room for the scroll bar if the window is made short.
                     width: chipScroll.availableWidth - Theme.spacingMd
                     id: chipGrid
-                    columns: 7
+                    columns: 6
                     uniformCellWidths: true
                     columnSpacing: Theme.spacingSm
                     rowSpacing: Theme.spacingSm
