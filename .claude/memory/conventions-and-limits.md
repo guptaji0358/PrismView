@@ -54,3 +54,4 @@
 - Root `CLAUDE.md` is the memory linker created by the `project-memory` skill.
 
 Authoritative docs: [../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md), [../docs/DEPENDENCIES.md](../docs/DEPENDENCIES.md), [../docs/ROADMAP.md](../docs/ROADMAP.md).
+- Converter limits (2027-01-01): STL/PLY keep shape only; 3MF loses textures and animation; 3DS and OBJ lose animation; X3D with textures cannot be reopened by Assimp (importer bug); X3D content was not verified in another app.

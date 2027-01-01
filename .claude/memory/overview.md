@@ -40,4 +40,4 @@ Authoritative docs: [../docs/README.md](../docs/README.md), [../docs/ROADMAP.md]
 
 ## Converter
 
-The app also has a mesh converter window that writes new files. The viewer itself stays read-only. See [modules.md](modules.md).
+The app also has a mesh converter window that writes new files (OBJ, glTF, GLB, FBX, DAE, 3DS, 3MF, X3D, STL, PLY; USD, Alembic, BLEND through Blender). The viewer itself stays read-only. See [modules.md](modules.md).

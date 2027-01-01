@@ -58,7 +58,7 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 
 - `scripts/Cpp/src/GltfDraco.cpp` — decodes Draco primitives and repoints their accessors at the decoded data, so `loadGltf` reads them unchanged.
 - `third_party/draco/` — vendored Draco 1.5.9 source (Apache-2.0), built as a static library by the root `CMakeLists.txt`.
-- `third_party/assimp/` — Assimp 6.0.6 source (BSD-3-Clause; tests, tools, samples and docs left out), static, importers chosen in the root `CMakeLists.txt`, no exporters.
+- `third_party/assimp/` — Assimp 6.0.6 source (BSD-3-Clause; tests, tools, samples and docs left out), static, importers chosen in the root `CMakeLists.txt`, exporters only for the converter.
 - `third_party/` — `cgltf.h` v1.14 (`LICENSE.cgltf`), `stb_image.h` (`LICENSE.stb_image`), `ufbx.h`/`ufbx.c` (`LICENSE.ufbx`), `blender/` (partial Blender source, mostly GPL; not built).
 - `scripts/Tests/test_engine.cpp` — C++ test executable `pv_tests.exe` (bridge, camera/Bottom/rotateYaw, OBJ/MTL, STL, GLB alpha/skin/emissive/morph, HDR loader, lighting rig, settings INI round-trip, units, A-B loop, `FbxLoader` stub).
 - `scripts/Tests/python/generate_test_assets.py` — Generates `animated_cube.glb` (`TurntableSpin`) and `triangle.stl` into a temp directory.
@@ -66,5 +66,6 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 
 ## Mesh converter
 
-- `scripts/Cpp/src/MeshConverter*.cpp` — reads OBJ, STL, PLY, glTF, GLB, FBX (and `.blend` through an installed Blender); writes OBJ, STL, PLY, GLB, geometry only.
+- `scripts/Cpp/src/MeshConverter*.cpp` — routes by format. STL/PLY output: own readers and writers, geometry only. OBJ, glTF, GLB, FBX, DAE, 3DS, 3MF, X3D: `SceneConvert.cpp` (Assimp import and export; materials, textures, animation as far as the format allows; texture files go to `<name>_textures/`). USD, USDZ, Alembic, BLEND, and FBX when Blender is found: headless Blender.
+- `SceneConvert.cpp` works around Assimp exporter bugs: Collada needs equal key counts; 3MF reads only root children.
 - `scripts/Cpp/src/ConverterController.cpp` (QML bridge, one worker thread), `scripts/Qml/ConverterWindow.qml`, tests in `scripts/Tests/test_converter.cpp`.
