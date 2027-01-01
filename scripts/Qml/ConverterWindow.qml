@@ -5,15 +5,15 @@ import QtQuick.Layouts
 import PrismView 1.0
 import "FileIcons.js" as FileIcons
 
-// Mesh converter window, styled like the viewer: dark bento islands, lime accent, mono labels.
-// Input: drop a model or click the zone (format is auto-detected). Output: next to the input by default;
-// format chosen from chips. Convert writes the file.
+// Mesh converter window, styled like the viewer.
+// Input: drop a model or click the card (format is auto-detected). Output: next to the input by default;
+// format chosen from chips (common ones first). Convert writes the file.
 Window {
     id: converterWindow
-    width: 700
-    height: 640
-    minimumWidth: 620
-    minimumHeight: 600
+    width: 560
+    height: 480
+    minimumWidth: 500
+    minimumHeight: 460
     title: "Convert 3D Model"
     color: Theme.bg
     flags: Qt.Dialog
@@ -76,6 +76,11 @@ Window {
     property int outputIndex: 0
     property string statusText: ""
     property bool statusIsError: false
+    property bool showAllFormats: false
+    // Indexes into writeFormats shown as chips. The selected one always stays visible.
+    readonly property var commonExts: ["obj", "stl", "ply", "glb", "gltf", "fbx", "dae", "3mf", "usd", "blend"]
+    readonly property var visibleFormats: writeFormats.map((f, i) => i).filter(i => showAllFormats
+        || commonExts.indexOf(writeFormats[i].ext) >= 0 || i === outputIndex)
 
     readonly property string inputExt: extOf(inputUrl)
     readonly property bool inputSupported: inputUrl !== "" && readableExts.indexOf(inputExt) >= 0
@@ -204,6 +209,7 @@ Window {
     Dialog {
         id: blenderAsk
         parent: Overlay.overlay
+        anchors.centerIn: parent
         width: 400
         modal: true
         title: "Blender is needed for ." + (converter.blenderExts.indexOf(converterWindow.inputExt) >= 0
@@ -269,20 +275,21 @@ Window {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.spacingLg
-        spacing: Theme.spacingMd
+        anchors.margins: Theme.spacingXl
+        spacing: Theme.spacingLg
 
         // Header
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spacingSm
             Rectangle {
-                width: 6
-                height: 22
-                radius: 3
+                implicitWidth: 4
+                implicitHeight: 18
+                radius: 2
                 color: Theme.accent
             }
             Label {
+                Layout.fillWidth: true
                 text: "CONVERT"
                 color: Theme.text
                 font.family: Theme.fontMono
@@ -290,29 +297,21 @@ Window {
                 font.bold: true
                 font.letterSpacing: 2
             }
-            Label {
-                Layout.fillWidth: true
-                text: "3D model formats"
-                color: Theme.textMuted
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.sizeMicro
-                elide: Text.ElideRight
-            }
         }
 
-        // Input drop zone: the main, most prominent element.
+        // Input: one compact card that is both the drop target and the browse button.
         Rectangle {
             id: dropZone
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 130
+            Layout.preferredHeight: 84
+            enabled: !converter.busy
             radius: Theme.radiusPanel
-            color: dropArea.containsDrag ? Theme.accentSoft : Theme.surfaceGlass
+            color: dropArea.containsDrag ? Theme.accentSoft
+                : (inputArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
             border.width: 1
-            border.color: dropArea.containsDrag || converterWindow.inputSupported ? Theme.accent : Theme.border
-
-            Behavior on border.color { ColorAnimation { duration: Theme.normalMs } }
-            Behavior on color { ColorAnimation { duration: Theme.normalMs } }
+            border.color: dropArea.containsDrag ? Theme.accent
+                : (converterWindow.inputUrl !== "" && !converterWindow.inputSupported ? Theme.danger : Theme.border)
+            Behavior on color { ColorAnimation { duration: Theme.fastMs } }
 
             DropArea {
                 id: dropArea
@@ -324,356 +323,245 @@ Window {
             }
 
             MouseArea {
+                id: inputArea
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: inputDialog.open()
             }
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: parent.width - 40
-                spacing: Theme.spacingSm
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.spacingLg
+                anchors.rightMargin: Theme.spacingLg
+                spacing: Theme.spacingMd
 
                 // File-type icon: the same .ico registered for file associations.
                 Image {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: converterWindow.inputSupported && converterWindow.hasIcon(converterWindow.inputExt)
-                    source: visible ? "image://fileicon/" + converterWindow.inputExt : ""
-                    sourceSize.width: 72
-                    sourceSize.height: 72
-                    width: 72
-                    height: 72
+                    readonly property bool shown: converterWindow.inputSupported && converterWindow.hasIcon(converterWindow.inputExt)
+                    visible: shown
+                    source: shown ? "image://fileicon/" + converterWindow.inputExt : ""
+                    sourceSize.width: 48
+                    sourceSize.height: 48
+                    Layout.preferredWidth: 48
+                    Layout.preferredHeight: 48
                     fillMode: Image.PreserveAspectFit
-                    smooth: true
                     asynchronous: true
                 }
 
-                // Format badge: shows the detected format once a file is chosen.
-                Rectangle {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: converterWindow.inputExt !== ""
-                    width: badgeRow.implicitWidth + 20
-                    height: 30
-                    radius: Theme.radiusPill
-                    color: converterWindow.inputSupported ? Theme.accent : Theme.dangerBg
-                    Row {
-                        id: badgeRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Image {
-                            visible: converterWindow.inputSupported && converterWindow.hasIcon(converterWindow.inputExt)
-                            source: visible ? "image://fileicon/" + converterWindow.inputExt : ""
-                            sourceSize.width: 24
-                            sourceSize.height: 24
-                            width: 24
-                            height: 24
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Label {
-                            id: badgeText
-                            text: converterWindow.inputExt.toUpperCase()
-                            color: converterWindow.inputSupported ? Theme.textOnAccent : Theme.dangerText
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.sizeMicro
-                            font.bold: true
-                        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacingXs
+                    Label {
+                        Layout.fillWidth: true
+                        text: converterWindow.inputUrl === ""
+                            ? "Drop a 3D model here"
+                            : converterWindow.fileName(converterWindow.inputUrl)
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sizeBody
+                        elide: Text.ElideMiddle
                     }
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: converterWindow.inputUrl === ""
-                        ? "Drop a 3D model here"
-                        : converterWindow.fileName(converterWindow.inputUrl)
-                    color: converterWindow.inputUrl === "" ? Theme.text : Theme.text
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.sizeBody
-                    elide: Text.ElideMiddle
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: converterWindow.inputUrl === ""
-                        ? "or click to browse · OBJ · STL · glTF · FBX · BLEND and more"
-                        : "click to choose another file"
-                    color: Theme.textMuted
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.sizeMicro
-                    elide: Text.ElideRight
+                    Label {
+                        Layout.fillWidth: true
+                        text: converterWindow.inputUrl === ""
+                            ? "or click to browse"
+                            : (converterWindow.inputSupported
+                                ? converterWindow.inputExt.toUpperCase() + " · click to change"
+                                : "Not a supported format · click to change")
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sizeMicro
+                        elide: Text.ElideRight
+                    }
                 }
             }
         }
 
-        // Output island: folder/name plus format chips.
-        Rectangle {
+        // Format: common chips by default, every writable format on demand.
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: outputCol.implicitHeight + 2 * Theme.spacingMd
-            radius: Theme.radiusPanel
-            color: Theme.surfaceGlass
-            border.width: 1
-            border.color: Theme.border
+            Layout.fillHeight: true
+            enabled: !converter.busy
+            spacing: Theme.spacingSm
 
-            ColumnLayout {
-                id: outputCol
-                anchors.fill: parent
-                anchors.margins: Theme.spacingMd
-                spacing: Theme.spacingSm
-
-                RowLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingSm
-                    Label {
-                        text: "OUTPUT"
-                        color: Theme.textDim
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.sizeMicro
-                        font.letterSpacing: 1
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: converterWindow.allFormats
-                            ? (converterWindow.allFormatsFolder === "" ? "—" : converterWindow.allFormatsFolder + "/  (all formats)")
-                            : (converterWindow.outputUrl === "" ? "—" : converterWindow.stripFileUrl(converterWindow.outputUrl))
-                        color: Theme.text
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.sizeMicro
-                        elide: Text.ElideMiddle
-                    }
-                    Rectangle {
-                        width: browseLabel.implicitWidth + 18
-                        height: 24
-                        radius: Theme.radiusControl
-                        color: browseArea.containsMouse ? Theme.surfaceHover : "transparent"
-                        border.width: 1
-                        border.color: browseArea.containsMouse ? Theme.borderStrong : Theme.border
-                        Label {
-                            id: browseLabel
-                            anchors.centerIn: parent
-                            text: "CHANGE"
-                            color: Theme.textMuted
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.sizeMicro
-                        }
-                        MouseArea {
-                            id: browseArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: converterWindow.allFormats ? allFolderDialog.open() : outputDialog.open()
-                        }
-                    }
+                    text: "CONVERT TO"
+                    color: Theme.textMuted
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.sizeMicro
+                    font.letterSpacing: 1
                 }
+                StudioButton {
+                    text: converterWindow.showAllFormats ? "Fewer formats" : "More formats"
+                    onClicked: converterWindow.showAllFormats = !converterWindow.showAllFormats
+                }
+            }
 
-                // Format chips; there are more than fit, so the grid scrolls.
-                ScrollView {
-                    id: chipScroll
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 154
-                    clip: true
-                    contentWidth: availableWidth
-                    ScrollBar.vertical.policy: ScrollBar.AlwaysOn
+            ScrollView {
+                id: chipScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: availableWidth
+
                 GridLayout {
-                    width: chipScroll.availableWidth
+                    // Leaves room for the scroll bar when the full list is open.
+                    width: chipScroll.availableWidth - (converterWindow.showAllFormats ? Theme.spacingMd : 0)
                     columns: 5
-                    columnSpacing: 6
-                    rowSpacing: 6
-                    Repeater {
-                        model: converterWindow.writeFormats
-                        delegate: Rectangle {
-                            required property var modelData
-                            required property int index
-                            readonly property bool selected: !converterWindow.allFormats && converterWindow.outputIndex === index
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            radius: Theme.radiusControl
-                            color: selected ? Theme.accent : (chipArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
-                            border.width: 1
-                            border.color: selected ? Theme.accent : Theme.border
-                            Behavior on color { ColorAnimation { duration: Theme.fastMs } }
+                    uniformCellWidths: true
+                    columnSpacing: Theme.spacingSm
+                    rowSpacing: Theme.spacingSm
 
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Image {
-                                    visible: converterWindow.hasIcon(modelData.ext)
-                                    source: visible ? "image://fileicon/" + modelData.ext : ""
-                                    sourceSize.width: 32
-                                    sourceSize.height: 32
-                                    width: 32
-                                    height: 32
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                                Label {
-                                    text: modelData.label
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: selected ? Theme.textOnAccent : Theme.textMuted
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: Theme.sizeMicro
-                                    font.bold: selected
-                                    font.letterSpacing: 1
-                                }
-                            }
-                            MouseArea {
-                                id: chipArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    converterWindow.allFormats = false
-                                    converterWindow.chooseFormat(index)
-                                }
+                    Repeater {
+                        model: converterWindow.visibleFormats
+                        delegate: StudioButton {
+                            required property int modelData
+                            Layout.fillWidth: true
+                            implicitHeight: 32
+                            variant: "surface"
+                            text: converterWindow.writeFormats[modelData].label
+                            checked: !converterWindow.allFormats && converterWindow.outputIndex === modelData
+                            onClicked: {
+                                converterWindow.allFormats = false
+                                converterWindow.chooseFormat(modelData)
                             }
                         }
                     }
 
                     // All formats: writes every format into "<name>-models/".
-                    Rectangle {
+                    StudioButton {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                        radius: Theme.radiusControl
-                        readonly property bool selected: converterWindow.allFormats
-                        color: selected ? Theme.accent : (allArea.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
-                        border.width: 1
-                        border.color: selected ? Theme.accent : Theme.border
-                        Behavior on color { ColorAnimation { duration: Theme.fastMs } }
-                        Label {
-                            anchors.centerIn: parent
-                            text: "ALL"
-                            color: parent.selected ? Theme.textOnAccent : Theme.textMuted
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.sizeMicro
-                            font.bold: parent.selected
-                            font.letterSpacing: 1
-                        }
-                        MouseArea {
-                            id: allArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: converterWindow.allFormats = true
-                        }
+                        Layout.columnSpan: 5
+                        implicitHeight: 32
+                        variant: "surface"
+                        text: "All formats"
+                        checked: converterWindow.allFormats
+                        onClicked: converterWindow.allFormats = true
                     }
-                }
                 }
             }
         }
 
-        // Status line
+        // Output path
+        RowLayout {
+            Layout.fillWidth: true
+            enabled: !converter.busy
+            spacing: Theme.spacingSm
+            Label {
+                text: "SAVE TO"
+                color: Theme.textMuted
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.sizeMicro
+                font.letterSpacing: 1
+            }
+            Label {
+                Layout.fillWidth: true
+                text: converterWindow.allFormats
+                    ? (converterWindow.allFormatsFolder === "" ? "—" : converterWindow.allFormatsFolder + "/")
+                    : (converterWindow.outputUrl === "" ? "—" : converterWindow.stripFileUrl(converterWindow.outputUrl))
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sizeMicro
+                elide: Text.ElideMiddle
+            }
+            StudioButton {
+                text: "Change"
+                variant: "surface"
+                enabled: converterWindow.inputSupported
+                onClicked: converterWindow.allFormats ? allFolderDialog.open() : outputDialog.open()
+            }
+        }
+
+        // Result or error of the last run
         Label {
             Layout.fillWidth: true
-            text: converterWindow.statusText !== "" ? converterWindow.statusText : converter.formatsText
-            color: converterWindow.statusText === "" ? Theme.textDim : (converterWindow.statusIsError ? Theme.danger : Theme.accent)
-            font.family: Theme.fontMono
+            visible: !converter.busy && converterWindow.statusText !== ""
+            text: converterWindow.statusText
+            color: converterWindow.statusIsError ? Theme.danger : Theme.accentText
+            font.family: Theme.fontFamily
             font.pixelSize: Theme.sizeMicro
-            wrapMode: Text.WordWrap
-        }
-
-        // Convert action
-        Rectangle {
-            id: convertBtn
-            Layout.fillWidth: true
-            Layout.preferredHeight: 40
-            radius: Theme.radiusControl
-            color: !converterWindow.canConvert ? Theme.surfaceAlt
-                : (convertArea.pressed ? Theme.accentPressed : (convertArea.containsMouse ? Theme.accentHover : Theme.accent))
-            opacity: converterWindow.canConvert ? 1 : 0.4
-            Behavior on color { ColorAnimation { duration: Theme.fastMs } }
-
-            Label {
-                anchors.centerIn: parent
-                visible: !converter.busy
-                text: converterWindow.allFormats
-                    ? "CONVERT TO ALL FORMATS"
-                    : "CONVERT TO " + converterWindow.writeFormats[converterWindow.outputIndex].label
-                color: converterWindow.canConvert ? Theme.textOnAccent : Theme.textMuted
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.sizeSmall
-                font.bold: true
-                font.letterSpacing: 1.5
-            }
-
-            // Progress while converting: stage text and a bar over the step count.
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                anchors.topMargin: 6
-                anchors.bottomMargin: 6
-                visible: converter.busy
-                spacing: 4
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "STEP " + converter.step + " OF " + converter.stepCount + " · " + converter.stage
-                    color: Theme.textOnAccent
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.sizeMicro
-                    font.bold: true
-                    elide: Text.ElideMiddle
-                }
-                ProgressBar {
-                    id: convertProgress
-                    Layout.fillWidth: true
-                    from: 0
-                    to: converter.stepCount
-                    value: converter.step - 0.5
-                    Behavior on value { NumberAnimation { duration: Theme.normalMs; easing.type: Easing.OutCubic } }
-                    background: Rectangle {
-                        implicitHeight: 6
-                        radius: 3
-                        color: Theme.textOnAccent
-                        opacity: 0.25
-                    }
-                    contentItem: Item {
-                        implicitHeight: 6
-                        clip: true
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            radius: 3
-                            color: Theme.textOnAccent
-                            width: convertProgress.visualPosition * parent.width
-                        }
-                        // Moving highlight: shows work is still running inside a long step.
-                        Rectangle {
-                            id: sheen
-                            width: parent.width * 0.25
-                            height: parent.height
-                            radius: 3
-                            color: Theme.surfaceGlass
-                            opacity: 0.45
-                            y: 0
-                            x: -width
-                            SequentialAnimation on x {
-                                running: converter.busy
-                                loops: Animation.Infinite
-                                NumberAnimation { from: -sheen.width; to: convertProgress.width; duration: 1300; easing.type: Easing.InOutQuad }
-                            }
-                        }
-                    }
-                }
-            }
-
-            MouseArea {
-                id: convertArea
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: converterWindow.canConvert && !converter.busy
-                cursorShape: Qt.PointingHandCursor
-                onClicked: converterWindow.runConvert()
-            }
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
         }
 
         StudioButton {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            implicitHeight: 40
+            visible: !converter.busy
+            enabled: converterWindow.canConvert
+            variant: "accent"
+            text: converterWindow.allFormats
+                ? "Convert to all formats"
+                : "Convert to " + converterWindow.writeFormats[converterWindow.outputIndex].label
+            onClicked: converterWindow.runConvert()
+        }
+
+        // Progress: takes the button's place while a conversion runs.
+        ColumnLayout {
+            Layout.fillWidth: true
             visible: converter.busy
-            variant: "surface"
-            text: "CANCEL"
-            tip: "Stops a Blender step at once, otherwise before the next format"
-            onClicked: converter.cancel()
+            spacing: Theme.spacingSm
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacingSm
+                Label {
+                    Layout.fillWidth: true
+                    text: converter.stage
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sizeMicro
+                    elide: Text.ElideMiddle
+                }
+                Label {
+                    text: converter.step + " / " + converter.stepCount
+                    color: Theme.textMuted
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.sizeMicro
+                }
+                StudioButton {
+                    text: "Cancel"
+                    variant: "surface"
+                    tip: "Stops a Blender step at once, otherwise before the next format"
+                    onClicked: converter.cancel()
+                }
+            }
+
+            ProgressBar {
+                id: convertProgress
+                Layout.fillWidth: true
+                padding: 0
+                from: 0
+                to: converter.stepCount
+                value: Math.max(0, converter.step - 0.5)
+                Behavior on value { NumberAnimation { duration: Theme.normalMs; easing.type: Easing.OutCubic } }
+                background: Rectangle {
+                    implicitHeight: 4
+                    radius: 2
+                    color: Theme.surfaceHover
+                }
+                contentItem: Item {
+                    implicitHeight: 4
+                    Rectangle {
+                        width: convertProgress.visualPosition * parent.width
+                        height: parent.height
+                        radius: 2
+                        color: Theme.accent
+                        // Slow pulse: shows work is still running inside a long step.
+                        SequentialAnimation on opacity {
+                            running: converter.busy
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1; to: 0.55; duration: 700; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: 0.55; to: 1; duration: 700; easing.type: Easing.InOutSine }
+                        }
+                    }
+                }
+            }
         }
     }
 }
