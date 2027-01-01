@@ -366,7 +366,7 @@ Window {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: converterWindow.inputUrl === ""
-                        ? "or click to browse · OBJ · STL · PLY · glTF · GLB · FBX · DAE · 3DS · BLEND and more"
+                        ? "or click to browse · OBJ · STL · glTF · FBX · BLEND and more"
                         : "click to choose another file"
                     color: Theme.textMuted
                     font.family: Theme.fontMono
