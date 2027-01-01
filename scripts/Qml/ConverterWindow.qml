@@ -7,13 +7,13 @@ import "FileIcons.js" as FileIcons
 
 // Mesh converter window, styled like the viewer.
 // Input: drop a model or click the card (format is auto-detected). Output: next to the input by default;
-// format chosen from chips (common ones first). Convert writes the file.
+// format chosen from chips (all listed). Convert writes the file.
 Window {
     id: converterWindow
-    width: 560
-    height: 480
-    minimumWidth: 500
-    minimumHeight: 460
+    width: 760
+    height: 660
+    minimumWidth: 720
+    minimumHeight: 640
     title: "Convert 3D Model"
     color: Theme.bg
     flags: Qt.Dialog
@@ -76,11 +76,6 @@ Window {
     property int outputIndex: 0
     property string statusText: ""
     property bool statusIsError: false
-    property bool showAllFormats: false
-    // Indexes into writeFormats shown as chips. The selected one always stays visible.
-    readonly property var commonExts: ["obj", "stl", "ply", "glb", "gltf", "fbx", "dae", "3mf", "usd", "blend"]
-    readonly property var visibleFormats: writeFormats.map((f, i) => i).filter(i => showAllFormats
-        || commonExts.indexOf(writeFormats[i].ext) >= 0 || i === outputIndex)
 
     readonly property string inputExt: extOf(inputUrl)
     readonly property bool inputSupported: inputUrl !== "" && readableExts.indexOf(inputExt) >= 0
@@ -378,27 +373,19 @@ Window {
             }
         }
 
-        // Format: common chips by default, every writable format on demand.
+        // Format: one chip per writable format.
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             enabled: !converter.busy
             spacing: Theme.spacingSm
 
-            RowLayout {
-                Layout.fillWidth: true
-                Label {
-                    Layout.fillWidth: true
-                    text: "CONVERT TO"
-                    color: Theme.textMuted
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.sizeMicro
-                    font.letterSpacing: 1
-                }
-                StudioButton {
-                    text: converterWindow.showAllFormats ? "Fewer formats" : "More formats"
-                    onClicked: converterWindow.showAllFormats = !converterWindow.showAllFormats
-                }
+            Label {
+                text: "CONVERT TO"
+                color: Theme.textMuted
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.sizeMicro
+                font.letterSpacing: 1
             }
 
             ScrollView {
@@ -409,25 +396,25 @@ Window {
                 contentWidth: availableWidth
 
                 GridLayout {
-                    // Leaves room for the scroll bar when the full list is open.
-                    width: chipScroll.availableWidth - (converterWindow.showAllFormats ? Theme.spacingMd : 0)
-                    columns: 5
+                    // Leaves room for the scroll bar if the window is made short.
+                    width: chipScroll.availableWidth - Theme.spacingMd
+                    columns: 8
                     uniformCellWidths: true
                     columnSpacing: Theme.spacingSm
                     rowSpacing: Theme.spacingSm
 
                     Repeater {
-                        model: converterWindow.visibleFormats
+                        model: converterWindow.writeFormats.length
                         delegate: StudioButton {
-                            required property int modelData
+                            required property int index
                             Layout.fillWidth: true
                             implicitHeight: 32
                             variant: "surface"
-                            text: converterWindow.writeFormats[modelData].label
-                            checked: !converterWindow.allFormats && converterWindow.outputIndex === modelData
+                            text: converterWindow.writeFormats[index].label
+                            checked: !converterWindow.allFormats && converterWindow.outputIndex === index
                             onClicked: {
                                 converterWindow.allFormats = false
-                                converterWindow.chooseFormat(modelData)
+                                converterWindow.chooseFormat(index)
                             }
                         }
                     }
@@ -435,7 +422,7 @@ Window {
                     // All formats: writes every format into "<name>-models/".
                     StudioButton {
                         Layout.fillWidth: true
-                        Layout.columnSpan: 5
+                        Layout.columnSpan: 8
                         implicitHeight: 32
                         variant: "surface"
                         text: "All formats"
