@@ -19,6 +19,8 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 - `scripts/Rust/include/pv_core.h` — Public C ABI (`PvStatus`, `PvModelFormat`, `PvFileProbe`, `pv_probe_file`, `pv_generation_*`, `pv_recent_*`, `pv_format_bytes`, `pv_resolve_relative_path`, free helpers).
 - `scripts/Rust/src/lib.rs` — Implementation + 9 unit tests (magic-byte/ext detection, 2 GiB cap, GLB/binary STL header checks, FBX planned-format status, recent files ring capped at 10).
 
+- `scripts/Rust/src/mesh/` (2027-01-02) — OBJ (multi-threaded), STL and PLY readers behind `pv_mesh_read` / `pv_mesh_free`; `MeshConverterRead.cpp` copies the arrays into `FlatMesh`. Used by the converter's STL/PLY output and the viewer's PLY load.
+
 ## `scripts/Cpp/` (C++17 Rendering & Asset Library; `main/` is the executable entry point)
 
 - `scripts/Cpp/CMakeLists.txt` — Static library `pv_engine` linking Qt6 modules and `pv_core`.
@@ -66,6 +68,8 @@ All source lives under `scripts/` (same shape as the sibling projects Dockly and
 - `scripts/Tests/python/test_smoke.py` — Pytest suite checking artifacts, running `pv_tests.exe`, and smoke-launching `PrismView.exe --smoke-quit-ms 1200`.
 
 ## Mesh converter
+
+- `scripts/Cpp/src/ConvertBatch.cpp` — runs "convert to all formats" in parallel (worker count limited by free memory), keeps LWO/LWS and IRR/IRRMESH pairs on one thread, and writes all Blender formats in one Blender run (`convertTogetherWithBlender`). `publishStaged` is mutex-guarded because formats share `<name>_textures/`.
 
 - `scripts/Cpp/src/MeshConverter*.cpp` — routes by format. STL/PLY output: own readers and writers, geometry only. OBJ, glTF, GLB, FBX, DAE, 3DS, 3MF, X3D: `SceneConvert.cpp` (Assimp import and export; materials, textures, animation as far as the format allows; texture files go to `<name>_textures/`). USD, USDZ, Alembic, BLEND, and FBX when Blender is found: headless Blender.
 - `scripts/Cpp/src/Export*.cpp` (`ExportModel.h`) — own writers for every readable format Assimp cannot export, fed by `toExportModel` in `SceneConvert.cpp`; each matches the Assimp reader's axes and winding. `testExtraOutputsRoundTrip` reads every output back.

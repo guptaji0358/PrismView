@@ -13,7 +13,7 @@
 ### Rust `cdylib` + C ABI (`scripts/Rust/include/pv_core.h`)
 - **Why not `staticlib`:** A `cdylib` (`pv_core.dll`) with a C ABI keeps the Rust and C++ runtimes separate. It was chosen under the earlier mixed MinGW setup and is kept under MSVC.
 - **Memory ownership:** Strings allocated by Rust are freed exclusively via `pv_string_free` / `pv_file_probe_free`. `CoreBridge` wraps this with RAII in C++.
-- **Call granularity:** Coarse-grained (file probing, path helpers, generation counters); never called per-vertex or per-frame inside the render loop.
+- **Call granularity:** Coarse-grained (file probing, path helpers, generation counters); never called per-vertex or per-frame inside the render loop. Mesh parsing passes whole arrays (`pv_mesh_read`).
 
 ### OpenGL 3.3 Core via `QQuickFramebufferObject`
 - Configured in `scripts/Cpp/main/main.cpp` via `QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL)` and `QSurfaceFormat` (3.3 Core, 24-bit depth, 8-bit stencil, 4× MSAA).
