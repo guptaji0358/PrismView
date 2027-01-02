@@ -15,7 +15,6 @@
 //   EdgeHandle { side: "left"; onDragStarted: drawer.beginDrag()
 //       onDragged: (d) => drawer.dragBy(d); onDragFinished: drawer.endDrag() }
 import QtQuick
-import PrismViewApp
 
 Item {
     id: root

@@ -6,7 +6,6 @@
 //
 // Children are placed inside the panel (default property `content`).
 import QtQuick
-import PrismViewApp
 
 Rectangle {
     id: root

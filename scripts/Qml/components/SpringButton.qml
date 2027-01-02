@@ -6,7 +6,6 @@
 //   SpringButton { text: "Open"; onClicked: ... }
 //   SpringButton { accentStyle: true; text: "Run" }
 import QtQuick
-import PrismViewApp
 
 Item {
     id: root

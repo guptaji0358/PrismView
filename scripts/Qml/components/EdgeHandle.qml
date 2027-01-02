@@ -7,7 +7,6 @@
 // Usage:
 //   EdgeHandle { side: "right"; onDragged: (d) => drawer.width -= d }
 import QtQuick
-import PrismViewApp
 
 Item {
     id: root
