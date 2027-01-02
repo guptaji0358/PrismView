@@ -150,6 +150,45 @@ void scaleRoot(aiNode& root, ai_real factor) {
     root.mTransformation = scale * root.mTransformation;
 }
 
+// Assimp's FBX writer does not store the root node's transform: move it one level down.
+void keepRootTransform(aiScene& scene) {
+    aiNode* old = scene.mRootNode;
+    if (old->mTransformation.IsIdentity()) return;
+    auto* root = new aiNode("PrismViewScene");
+    root->mNumChildren = 1;
+    root->mChildren = new aiNode*[1]{old};
+    old->mParent = root;
+    scene.mRootNode = root;
+}
+
+// glTF bind matrices skip the skinned mesh's own node transform, but Assimp's FBX writer
+// expects them relative to that node: move the vertices into node space to match.
+void rebaseSkins(aiScene& scene, const aiNode& node, const aiMatrix4x4& parent, std::vector<bool>& done) {
+    const aiMatrix4x4 world = parent * node.mTransformation;
+    for (unsigned i = 0; i < node.mNumMeshes; ++i) {
+        const unsigned index = node.mMeshes[i];
+        aiMesh& mesh = *scene.mMeshes[index];
+        if (done[index] || mesh.mNumBones == 0 || world.IsIdentity() || world.Determinant() == 0) continue;
+        done[index] = true;
+        aiMatrix4x4 toNode = world;
+        toNode.Inverse();
+        aiMatrix3x3 normals(world);
+        normals.Transpose();
+        const auto move = [&](aiVector3D* positions, aiVector3D* directions, unsigned count) {
+            for (unsigned v = 0; v < count; ++v) {
+                if (positions) positions[v] = toNode * positions[v];
+                if (directions) directions[v] = (normals * directions[v]).NormalizeSafe();
+            }
+        };
+        move(mesh.mVertices, mesh.mNormals, mesh.mNumVertices);
+        for (unsigned a = 0; a < mesh.mNumAnimMeshes; ++a) {
+            move(mesh.mAnimMeshes[a]->mVertices, mesh.mAnimMeshes[a]->mNormals, mesh.mAnimMeshes[a]->mNumVertices);
+        }
+        for (unsigned b = 0; b < mesh.mNumBones; ++b) mesh.mBones[b]->mOffsetMatrix = mesh.mBones[b]->mOffsetMatrix * world;
+    }
+    for (unsigned c = 0; c < node.mNumChildren; ++c) rebaseSkins(scene, *node.mChildren[c], world, done);
+}
+
 // Assimp's Collada writer needs position, rotation and scale keys at the same times;
 // otherwise it writes references to data it left out.
 void equalizeKeys(aiScene& scene) {
@@ -372,7 +411,14 @@ bool convertScene(const std::string& inputPath, const std::string& outputPath, s
         timesToSeconds(*scene);
     }
     // Assimp's FBX writer declares centimetres.
-    if (ext == ".fbx") scaleRoot(*scene->mRootNode, static_cast<ai_real>(100));
+    if (ext == ".fbx") {
+        if (inputExt == ".glb" || inputExt == ".gltf") {
+            std::vector<bool> done(scene->mNumMeshes, false);
+            rebaseSkins(*scene, *scene->mRootNode, aiMatrix4x4(), done);
+        }
+        scaleRoot(*scene->mRootNode, static_cast<ai_real>(100));
+        keepRootTransform(*scene);
+    }
     if (ext == ".3mf") oneNodePerMesh(*scene);
 
     vertexCount = 0;

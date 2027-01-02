@@ -1354,6 +1354,9 @@ void ColladaExporter::WriteAnimationLibrary(size_t pIndex) {
     mOutput << startstr << "<animation id=\"" + idstrEscaped + "\" name=\"" + animationNameEscaped + "\">" << endstr;
     PushTag();
 
+    // PrismView patch: with several clips the same node needs a different id in each.
+    const std::string prefix = mScene->mNumAnimations > 1 ? idstrEscaped + "_" : std::string();
+
     std::string cur_node_idstr;
     for (size_t a = 0; a < anim->mNumChannels; ++a) {
         const aiNodeAnim *nodeAnim = anim->mChannels[a];
@@ -1368,7 +1371,7 @@ void ColladaExporter::WriteAnimationLibrary(size_t pIndex) {
 
         {
             cur_node_idstr.clear();
-            cur_node_idstr += nodeAnim->mNodeName.data;
+            cur_node_idstr += prefix + nodeAnim->mNodeName.data;
             cur_node_idstr += std::string("_matrix-input");
 
             std::vector<ai_real> frames;
@@ -1383,7 +1386,7 @@ void ColladaExporter::WriteAnimationLibrary(size_t pIndex) {
         {
             cur_node_idstr.clear();
 
-            cur_node_idstr += nodeAnim->mNodeName.data;
+            cur_node_idstr += prefix + nodeAnim->mNodeName.data;
             cur_node_idstr += std::string("_matrix-output");
 
             std::vector<ai_real> keyframes;
@@ -1426,7 +1429,7 @@ void ColladaExporter::WriteAnimationLibrary(size_t pIndex) {
                 }
             }
 
-            const std::string cur_node_idstr2 = nodeAnim->mNodeName.data + std::string("_matrix-interpolation");
+            const std::string cur_node_idstr2 = prefix + nodeAnim->mNodeName.data + std::string("_matrix-interpolation");
             std::string arrayId = XMLIDEncode(cur_node_idstr2) + "-array";
 
             mOutput << startstr << "<source id=\"" << XMLIDEncode(cur_node_idstr2) << "\">" << endstr;
@@ -1466,13 +1469,13 @@ void ColladaExporter::WriteAnimationLibrary(size_t pIndex) {
 
         {
             // samplers
-            const std::string node_idstr = nodeAnim->mNodeName.data + std::string("_matrix-sampler");
+            const std::string node_idstr = prefix + nodeAnim->mNodeName.data + std::string("_matrix-sampler");
             mOutput << startstr << "<sampler id=\"" << XMLIDEncode(node_idstr) << "\">" << endstr;
             PushTag();
 
-            mOutput << startstr << "<input semantic=\"INPUT\" source=\"#" << XMLIDEncode(nodeAnim->mNodeName.data + std::string("_matrix-input")) << "\"/>" << endstr;
-            mOutput << startstr << "<input semantic=\"OUTPUT\" source=\"#" << XMLIDEncode(nodeAnim->mNodeName.data + std::string("_matrix-output")) << "\"/>" << endstr;
-            mOutput << startstr << "<input semantic=\"INTERPOLATION\" source=\"#" << XMLIDEncode(nodeAnim->mNodeName.data + std::string("_matrix-interpolation")) << "\"/>" << endstr;
+            mOutput << startstr << "<input semantic=\"INPUT\" source=\"#" << XMLIDEncode(prefix + nodeAnim->mNodeName.data + std::string("_matrix-input")) << "\"/>" << endstr;
+            mOutput << startstr << "<input semantic=\"OUTPUT\" source=\"#" << XMLIDEncode(prefix + nodeAnim->mNodeName.data + std::string("_matrix-output")) << "\"/>" << endstr;
+            mOutput << startstr << "<input semantic=\"INTERPOLATION\" source=\"#" << XMLIDEncode(prefix + nodeAnim->mNodeName.data + std::string("_matrix-interpolation")) << "\"/>" << endstr;
 
             PopTag();
             mOutput << startstr << "</sampler>" << endstr;
@@ -1489,7 +1492,7 @@ void ColladaExporter::WriteAnimationLibrary(size_t pIndex) {
             // channels
             mOutput << startstr
                     << "<channel source=\"#"
-                    << XMLIDEncode(nodeAnim->mNodeName.data + std::string("_matrix-sampler"))
+                    << XMLIDEncode(prefix + nodeAnim->mNodeName.data + std::string("_matrix-sampler"))
                     << "\" target=\""
                     << XMLIDEncode(nodeAnim->mNodeName.data)
                     << "/matrix\"/>"
