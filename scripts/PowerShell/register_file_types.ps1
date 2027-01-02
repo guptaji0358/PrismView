@@ -9,6 +9,9 @@
 #   <ProgID>                friendly type name
 #   <ProgID>\DefaultIcon    <IconDir>\prismview_<ext>.ico
 #   <ProgID>\shell\open\command  "<AppExe>" "%1"
+# and, for extensions another packaged app also claims ($IconOnExt):
+#   <ext>\DefaultIcon       the same icon. Microsoft Photos declares .mdc, so until the user
+#                           picks a default, Explorer ignores the ProgID and shows a blank icon.
 param(
     [string]$AppExe = (Join-Path $PSScriptRoot "..\..\out\dist\PrismView\PrismView.exe"),
     [string]$IconDir = (Join-Path $PSScriptRoot "..\..\out\dist\PrismView\icons"),
@@ -69,6 +72,8 @@ $Types = @(
     @{ Ext = "ifc"; Desc = "IFC Building Model" }
 )
 
+$IconOnExt = @("mdc")
+
 $AppExe = [System.IO.Path]::GetFullPath($AppExe)
 $IconDir = [System.IO.Path]::GetFullPath($IconDir)
 
@@ -99,6 +104,11 @@ if ($ExportReg -ne "") {
         $lines += "[HKEY_CURRENT_USER\Software\Classes\.$ext\OpenWithProgids]"
         $lines += "`"$pid_`"=hex(0):"
         $lines += ""
+        if ($IconOnExt -contains $ext) {
+            $lines += "[HKEY_CURRENT_USER\Software\Classes\.$ext\DefaultIcon]"
+            $lines += "@=`"$(& $esc (Join-Path $IconDir "prismview_$ext.ico"))`""
+            $lines += ""
+        }
         $lines += "[HKEY_CURRENT_USER\Software\Classes\$pid_]"
         $lines += "@=`"$($t.Desc)`""
         $lines += ""
@@ -125,6 +135,10 @@ if ($Uninstall) {
                 Remove-ItemProperty -Path $extKey -Name "(default)" -ErrorAction SilentlyContinue
             }
             Remove-ItemProperty -Path "$extKey\OpenWithProgids" -Name $pid_ -ErrorAction SilentlyContinue
+            $extIcon = (Get-ItemProperty -Path "$extKey\DefaultIcon" -ErrorAction SilentlyContinue).'(default)'
+            if ($IconOnExt -contains $ext -and $extIcon -like "*\prismview_$ext.ico") {
+                Remove-Item -Path "$extKey\DefaultIcon" -Recurse
+            }
             $remaining = (Get-Item $extKey).Property.Count + (Get-ChildItem $extKey -ErrorAction SilentlyContinue).Count
             if ($remaining -eq 0) { Remove-Item -Path $extKey -Recurse -Force }
         }
@@ -154,6 +168,10 @@ foreach ($t in $Types) {
     Set-Item -Path $extKey -Value $pid_
     New-Item -Path "$extKey\OpenWithProgids" -Force | Out-Null
     New-ItemProperty -Path "$extKey\OpenWithProgids" -Name $pid_ -PropertyType None -Value ([byte[]]@()) -Force | Out-Null
+    if ($IconOnExt -contains $ext) {
+        New-Item -Path "$extKey\DefaultIcon" -Force | Out-Null
+        Set-Item -Path "$extKey\DefaultIcon" -Value $icon
+    }
 }
 
 Invoke-AssocRefresh
