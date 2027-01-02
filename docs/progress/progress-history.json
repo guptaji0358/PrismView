@@ -536,6 +536,36 @@
         }
       ],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270102-155306",
+      "reviewed_at": "2027-01-02T15:53:06+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 41,
+        "completed_count": 37,
+        "remaining_count": 1,
+        "needs_verification_count": 3,
+        "verified_completion_pct": 90.2
+      },
+      "archive_path": null,
+      "status_changes": [
+        {
+          "task_id": "TASK-038",
+          "title": "Converter writes X3D",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Project memory records that a textured X3D output reopens (parser fixed in b388770) and was checked in X_ITE on 2027-01-02."
+        },
+        {
+          "task_id": "TASK-041",
+          "title": "Faster conversion: parallel formats, one Blender start, Rust readers",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30."
+        }
+      ]
     }
   ]
 }

@@ -349,11 +349,11 @@
   "project": {
     "name": "PrismView",
     "root_path": ".",
-    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01"
+    "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)"
   },
   "review": {
-    "review_id": "rev-20270101-205412",
-    "reviewed_at": "2027-01-01T20:54:12+05:30",
+    "review_id": "rev-20270102-155306",
+    "reviewed_at": "2027-01-02T15:53:06+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -362,26 +362,26 @@
       "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Only entries touched by the changes since 5eede33 were re-reviewed.",
-      "The converter window's new format list was not seen on screen.",
-      "The portable bundle was not rebuilt."
+      "Only entries touched by the changes since 35374ed were re-reviewed.",
+      "PrismView.exe was running, so the app was not relinked; pytest used the 15:30 build.",
+      "No GUI, Explorer or third-party app checks were done in this update; such results come from project memory."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 87.5,
+    "verified_completion_pct": 90.2,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 10.0,
-    "remaining_pct": 2.5,
+    "needs_verification_pct": 7.3,
+    "remaining_pct": 2.4,
     "weights_source": "none",
-    "notes": "Equal weighting: each of 40 items counts 1/40. Verified completion = completed / total."
+    "notes": "Equal weighting: each of 41 items counts 1/41. Verified completion = completed / total."
   },
   "statistics": {
-    "total_tasks": 40,
-    "completed_count": 35,
+    "total_tasks": 41,
+    "completed_count": 37,
     "remaining_count": 1,
-    "needs_verification_count": 4,
-    "verified_completion_pct": 87.5,
+    "needs_verification_count": 3,
+    "verified_completion_pct": 90.2,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -417,11 +417,11 @@
       },
       {
         "name": "Phase 4 - Inspection Tools & Formats",
-        "total": 14,
-        "completed": 10,
+        "total": 15,
+        "completed": 12,
         "remaining": 0,
-        "needs_verification": 4,
-        "verified_completion_pct": 71.4
+        "needs_verification": 3,
+        "verified_completion_pct": 80.0
       }
     ]
   },
@@ -622,19 +622,19 @@
       "evidence": [
         {
           "type": "test",
-          "location": "scripts/PowerShell/build.ps1",
-          "detail": "build.ps1 -RunTests passed on 2027-01-01 on the working tree after 2725930 (cargo 13/13, pv_tests, pv_converter_tests, pytest 4/4)."
+          "location": "scripts/Tests",
+          "detail": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30."
         }
       ],
       "verification": {
         "verified": true,
         "method": "test_run",
-        "detail": "build.ps1 -RunTests passed on 2027-01-01 on the working tree after 2725930 (cargo 13/13, pv_tests, pv_converter_tests, pytest 4/4).",
+        "detail": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30.",
         "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20270101-193859"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "TASK-009",
@@ -1384,11 +1384,11 @@
         "verified": false,
         "method": "static_inspection",
         "detail": "Code is wired and builds; the new dialog filters have not been opened by hand.",
-        "what_needs_checking": "Open both file dialogs, pick a new format in each, and click through a conversion in the converter window, including a .usd input and output."
+        "what_needs_checking": "Open both file dialogs, pick a new format in each, and run a conversion, including a .usd input and output. The format grid itself was seen on screen on 2027-01-02."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-023223",
-      "last_updated_review_id": "rev-20270101-171049"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "TASK-036",
@@ -1433,42 +1433,52 @@
           "type": "code",
           "location": "scripts/Cpp/src/SceneConvert.cpp",
           "detail": "Bones and animation are passed on; only a cube that moves was tried."
+        },
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Project memory records that GLB, FBX and DAE skinned animation from GLB and FBX input matched the source when read back."
         }
       ],
       "verification": {
         "verified": false,
         "method": "static_inspection",
-        "detail": "Only node animation was checked.",
-        "what_needs_checking": "Convert a rigged, animated character to GLB, FBX and DAE and play it in another app."
+        "detail": "Project memory records that GLB, FBX and DAE skinned animation from GLB and FBX input matched the source when read back.",
+        "what_needs_checking": "Play a converted rigged character (GLB, FBX, DAE) in another app."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-171049",
-      "last_updated_review_id": "rev-20270101-171049"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "TASK-038",
       "title": "Converter writes X3D",
       "description": "Converter writes X3D.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 4 - Inspection Tools & Formats",
       "branch": "master",
       "weight": null,
       "evidence": [
         {
           "type": "code",
-          "location": "scripts/Cpp/src/SceneConvert.cpp",
-          "detail": "A file is written, with texture references."
+          "location": "third_party/assimp/code/AssetLib/X3D",
+          "detail": "Texture wrap mode and URL handling fixed in b388770."
+        },
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Project memory records that a textured X3D output reopens (parser fixed in b388770) and was checked in X_ITE on 2027-01-02."
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "static_inspection",
-        "detail": "The file was not opened in any app; Assimp cannot read back a textured X3D file.",
-        "what_needs_checking": "Open a converted textured X3D file in an X3D viewer."
+        "verified": true,
+        "method": "runtime_observation",
+        "detail": "Project memory records that a textured X3D output reopens (parser fixed in b388770) and was checked in X_ITE on 2027-01-02.",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-171049",
-      "last_updated_review_id": "rev-20270101-171049"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "TASK-039",
@@ -1513,27 +1523,57 @@
       "verification": {
         "verified": false,
         "method": "static_inspection",
-        "detail": "Icons and registry entries were added in c619622, d7eec82 and 34ecc54; not re-checked in this update.",
-        "what_needs_checking": "Run the registration script and look at the icons in Explorer and in the app."
+        "detail": "Project memory records a blank .mdc icon in Explorer and Blender keeping the .blend icon.",
+        "what_needs_checking": "Fix or accept the .mdc icon (BUG-011), then check the remaining icons in Explorer."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-205412",
-      "last_updated_review_id": "rev-20270101-205412"
+      "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "TASK-041",
+      "title": "Faster conversion: parallel formats, one Blender start, Rust readers",
+      "description": "Convert formats in parallel, start Blender once, read OBJ, STL and PLY in Rust and write text formats faster.",
+      "status": "completed",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests",
+          "detail": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30."
+        },
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Recorded timing on a 1 M triangle OBJ: to STL 8.2 s to 0.37 s, all 40 non-Blender formats about 200 s to 53 s. Not re-timed here."
+        }
+      ],
+      "verification": {
+        "verified": true,
+        "method": "test_run",
+        "detail": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "65a001d",
+      "commit_sha": "eeeae11",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
-        "total_tasks": 40,
-        "completed_count": 35,
+        "total_tasks": 41,
+        "completed_count": 37,
         "remaining_count": 1,
-        "needs_verification_count": 4,
-        "verified_completion_pct": 87.5
+        "needs_verification_count": 3,
+        "verified_completion_pct": 90.2
       },
       "tasks": []
     }
@@ -1543,18 +1583,23 @@
       "id": "BUG-001",
       "title": "PrismView cannot reopen a textured X3D file it wrote",
       "description": "The Assimp X3D reader fails on the ImageTexture url attribute.",
-      "state": "open",
+      "state": "resolved",
       "category": "Converter",
-      "workaround": "Convert to GLB instead.",
+      "workaround": null,
       "evidence": [
         {
           "type": "runtime",
           "location": "scripts/Cpp/src/SceneConvert.cpp",
           "detail": "Reading back a textured X3D output failed on 2027-01-01."
+        },
+        {
+          "type": "code",
+          "location": "third_party/assimp/code/AssetLib/X3D",
+          "detail": "Fixed in b388770; reopening recorded in project memory."
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-171516"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "BUG-002",
@@ -1662,6 +1707,108 @@
       ],
       "first_seen_review_id": "rev-20270101-193859",
       "last_updated_review_id": "rev-20270101-193859"
+    },
+    {
+      "id": "BUG-008",
+      "title": "3DS output is rotated 90 degrees",
+      "description": "Converted 3DS files come out turned on their side.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Listed as open on 2027-01-02."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "BUG-009",
+      "title": "COB, XGL, ZGL and MDL output drops the texture",
+      "description": "The converted file has no texture.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Listed as open on 2027-01-02."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "BUG-010",
+      "title": "HMP and TER output reads back standing on edge",
+      "description": "The height map is oriented wrongly when reopened.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Listed as open on 2027-01-02."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "BUG-011",
+      "title": ".mdc shows a blank Explorer icon",
+      "description": "The file type has no visible icon.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Listed as open on 2027-01-02."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "BUG-012",
+      "title": "FBX files opened empty",
+      "description": "The loaded FBX model was discarded.",
+      "state": "resolved",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Cpp/src/ModelLoader.cpp",
+          "detail": "Fixed in 080be7c with a test in test_engine.cpp; pv_tests passed."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "BUG-013",
+      "title": "Converted DAE animation and FBX size were wrong",
+      "description": "DAE played far too slowly; FBX input came out 100 times too large.",
+      "state": "resolved",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/SceneConvert.cpp",
+          "detail": "Fixed in a91b5da."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
     }
   ],
   "known_issues": [
@@ -1697,12 +1844,12 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-171516"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "ISSUE-003",
       "title": "CI has not verified the current code",
-      "description": "The last recorded run on origin/master failed, and 120 local commits are not pushed.",
+      "description": "The last recorded run on origin/master failed, and 140 local commits are not pushed.",
       "state": "open",
       "category": "Release",
       "workaround": null,
@@ -1719,7 +1866,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-205412"
+      "last_updated_review_id": "rev-20270102-155306"
     },
     {
       "id": "ISSUE-004",
@@ -1890,10 +2037,27 @@
       ],
       "first_seen_review_id": "rev-20270101-171516",
       "last_updated_review_id": "rev-20270101-171516"
+    },
+    {
+      "id": "LIM-008",
+      "title": "The \"Drop a model\" card lists only the native formats",
+      "description": "Other openable formats are not named on the card.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/conventions-and-limits.md",
+          "detail": "Listed as open on 2027-01-02."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-155306",
+      "last_updated_review_id": "rev-20270102-155306"
     }
   ]
 }
-</script>
+  </script>
   <script id="history-data" type="application/json">
 {
   "schema_version": "2.0.0",
@@ -2433,10 +2597,40 @@
         }
       ],
       "archive_path": null
+    },
+    {
+      "review_id": "rev-20270102-155306",
+      "reviewed_at": "2027-01-02T15:53:06+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 41,
+        "completed_count": 37,
+        "remaining_count": 1,
+        "needs_verification_count": 3,
+        "verified_completion_pct": 90.2
+      },
+      "archive_path": null,
+      "status_changes": [
+        {
+          "task_id": "TASK-038",
+          "title": "Converter writes X3D",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Project memory records that a textured X3D output reopens (parser fixed in b388770) and was checked in X_ITE on 2027-01-02."
+        },
+        {
+          "task_id": "TASK-041",
+          "title": "Faster conversion: parallel formats, one Blender start, Rust readers",
+          "from_status": null,
+          "to_status": "completed",
+          "reason": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30."
+        }
+      ]
     }
   ]
 }
-</script>
+  </script>
 
   <script>
     (function () {
