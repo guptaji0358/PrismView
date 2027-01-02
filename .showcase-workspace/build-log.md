@@ -83,3 +83,4 @@ meta:
 ## sync_2027-01-02
 
 - `website/index.html`: converter card and "Converts to" row now mention converting to all formats at once. Format lists unchanged (`ModelFormats.h` not changed since the last sync). Screenshots not retaken.
+- Format tags restyled as icon tiles (`.format-list`); icons in `website/assets/filetypes/` are 96px PNGs exported from `scripts/Resources/filetypes/`.

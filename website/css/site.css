@@ -271,13 +271,20 @@ main, .site-footer { max-width: var(--max-width); margin: 0 auto; padding: 0 var
   align-content: start;
 }
 .format-list li {
-  padding: var(--space-xs) var(--space-sm);
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-xs);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
   font-family: var(--font-mono);
   font-size: var(--size-small);
+  overflow-wrap: anywhere;
+  transition: border-color 150ms ease, transform 150ms ease;
 }
+.format-list li:hover { border-color: var(--accent-text); transform: translateY(-2px); }
+.format-list img { width: 48px; height: 48px; }
 @media (max-width: 640px) {
   .format-row { grid-template-columns: 1fr; gap: var(--space-md); padding: var(--space-lg); }
   .format-list { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
