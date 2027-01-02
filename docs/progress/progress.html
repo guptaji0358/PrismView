@@ -352,8 +352,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)"
   },
   "review": {
-    "review_id": "rev-20270102-220512",
-    "reviewed_at": "2027-01-02T22:05:12+05:30",
+    "review_id": "rev-20270102-224210",
+    "reviewed_at": "2027-01-02T22:42:10+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -362,7 +362,7 @@
       "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Verification of TASK-024, 035, 037, 040 and 042; converter fixes are not committed."
+      "Recorded the push of c8e5632, 04f1a5e and 0f53bd2 and their CI result; nothing else was re-checked."
     ]
   },
   "calculation": {
@@ -1047,7 +1047,7 @@
       "verification": {
         "verified": true,
         "method": "test_run",
-        "detail": "GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes.",
+        "detail": "GitHub Actions run 53329269652 on master (0f53bd2) succeeded on 2027-01-02, including the converter and .mdc fixes.",
         "what_needs_checking": null
       },
       "dependencies": [
@@ -1057,7 +1057,7 @@
         }
       ],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20270102-220512"
+      "last_updated_review_id": "rev-20270102-224210"
     },
     {
       "id": "TASK-025",
@@ -1617,7 +1617,7 @@
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "02bbc92",
+      "commit_sha": "0f53bd2",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
@@ -2003,7 +2003,7 @@
     {
       "id": "ISSUE-003",
       "title": "CI has not verified the current code",
-      "description": "GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes.",
+      "description": "GitHub Actions run 53329269652 on master (0f53bd2) succeeded on 2027-01-02, including the converter and .mdc fixes.",
       "state": "resolved",
       "category": "Release",
       "workaround": null,
@@ -2020,7 +2020,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270102-220512"
+      "last_updated_review_id": "rev-20270102-224210"
     },
     {
       "id": "ISSUE-004",
@@ -2919,6 +2919,21 @@
           "reason": "Window, dialogs, progress and cancel states viewed in the running app on 2027-01-02. The Blender-missing pop-up was not seen (Blender is installed)."
         }
       ]
+    },
+    {
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "archive_path": null,
+      "review_id": "rev-20270102-224210",
+      "reviewed_at": "2027-01-02T22:42:10+05:30",
+      "statistics": {
+        "total_tasks": 43,
+        "completed_count": 41,
+        "remaining_count": 1,
+        "needs_verification_count": 1,
+        "verified_completion_pct": 95.3
+      },
+      "status_changes": []
     }
   ]
 }

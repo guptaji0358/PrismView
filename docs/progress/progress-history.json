@@ -670,6 +670,21 @@
           "reason": "Window, dialogs, progress and cancel states viewed in the running app on 2027-01-02. The Blender-missing pop-up was not seen (Blender is installed)."
         }
       ]
+    },
+    {
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "archive_path": null,
+      "review_id": "rev-20270102-224210",
+      "reviewed_at": "2027-01-02T22:42:10+05:30",
+      "statistics": {
+        "total_tasks": 43,
+        "completed_count": 41,
+        "remaining_count": 1,
+        "needs_verification_count": 1,
+        "verified_completion_pct": 95.3
+      },
+      "status_changes": []
     }
   ]
 }

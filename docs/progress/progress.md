@@ -1,8 +1,8 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)
-- Review ID: `rev-20270102-220512`
-- Reviewed at: 2027-01-02T22:05:12+05:30
+- Review ID: `rev-20270102-224210`
+- Reviewed at: 2027-01-02T22:42:10+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
@@ -59,7 +59,7 @@
 
 ### Verified on 2027-01-02
 
-- [x] **TASK-024: Configure Git remote and verify CI run** — GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes.
+- [x] **TASK-024: Configure Git remote and verify CI run** — GitHub Actions run 53329269652 on master (0f53bd2) succeeded on 2027-01-02, including the converter and .mdc fixes.
 - [x] **TASK-035: New formats appear in the viewer and converter file dialogs** — Run in the app on 2027-01-02: both dialogs list the new formats, .usd to X3D and .usd to .usd converted and reopened.
 - [x] **TASK-037: Converter keeps skeleton animation of rigged characters** — Blender 5.3 playback check on generated rigs: GLB and FBX input to GLB and FBX matched the source (worst 0.13% of model size). DAE was checked with a script, as Blender 5.3 cannot import it (error 0).
 - [x] **TASK-042: Redesigned converter window: format grid, progress bar, wider window, styled title bars** — Window, dialogs, progress and cancel states viewed in the running app on 2027-01-02. The Blender-missing pop-up was not seen (Blender is installed).
@@ -94,7 +94,7 @@
 
 - **ISSUE-001: File association script registers only older formats** (resolved) — The script now lists the other supported formats too.
 - **ISSUE-002: Qt path rule is out of date** (open) — The rule points to E:\sdktest, which does not exist; the build uses E:\Tools\Frameworks\Qt\6.12.1.
-- **ISSUE-003: CI has not verified the current code** (resolved) — GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes.
+- **ISSUE-003: CI has not verified the current code** (resolved) — GitHub Actions run 53329269652 on master (0f53bd2) succeeded on 2027-01-02, including the converter and .mdc fixes.
 - **ISSUE-004: No project licence, and the bundle has no Qt notice** (open) — The repository has no LICENSE file; the portable bundle ships third_party licences but no Qt (LGPL) notice.
 - **ISSUE-005: Project memory says the converter overwrites without asking** (resolved) — The note was updated: the converter window asks before replacing, and that dialog was clicked through (TASK-032).
 - **ISSUE-006: The converter window can freeze when free memory is low** (open) — Converting a 1M-triangle model to all formats has frozen the window for 1 to 91 seconds. Not reliably reproducible; cause unconfirmed, and fewer workers did not clearly help. Workaround: Close other large programs before converting very large models.
