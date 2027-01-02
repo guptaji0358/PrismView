@@ -83,6 +83,31 @@ PV_CORE_API char *pv_format_bytes(uint64_t bytes);
  * Prevents empty output and normalizes separators. Free with pv_string_free. */
 PV_CORE_API char *pv_resolve_relative_path(const char *base_dir_utf8, const char *rel_utf8);
 
+typedef enum PvMeshFormat {
+    PV_MESH_OBJ = 0,
+    PV_MESH_STL = 1,
+    PV_MESH_PLY = 2
+} PvMeshFormat;
+
+/* A parsed triangle mesh. The arrays belong to pv_core until pv_mesh_free.
+ * UVs follow glTF (v = 0 at the top). */
+typedef struct PvMesh {
+    const float *positions;  /* 3 per vertex */
+    const float *normals;    /* 3 per vertex */
+    const float *uvs;        /* 2 per vertex */
+    const uint32_t *indices; /* 3 per triangle */
+    size_t vertex_count;
+    size_t index_count;
+    uint8_t has_normals;
+    uint8_t has_uvs;
+    char *error;             /* UTF-8, NULL on success */
+    void *owner;
+} PvMesh;
+
+/* Reads an OBJ, STL or PLY file given as a UTF-8 path. */
+PV_CORE_API PvMesh pv_mesh_read(const char *utf8_path, int format);
+PV_CORE_API void pv_mesh_free(PvMesh *mesh);
+
 #ifdef __cplusplus
 }
 #endif

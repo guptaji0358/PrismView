@@ -19,8 +19,6 @@ struct FlatMesh {
     bool hasUVs = false;
 };
 
-bool readFileBytes(const std::string& path, std::vector<char>& out, std::string& err);
-
 bool readObj(const std::string& path, FlatMesh& out, std::string& err);
 bool readStl(const std::string& path, FlatMesh& out, std::string& err);
 bool readPly(const std::string& path, FlatMesh& out, std::string& err);

@@ -22,16 +22,13 @@ bool openOut(const std::string& path, std::ofstream& f, std::string& err) {
     return true;
 }
 
-void putLe32(std::ostream& o, uint32_t v) {
-    char b[4];
-    std::memcpy(b, &v, 4);
-    o.write(b, 4);
+// Binary output is built in memory and written once: many small stream writes are slow.
+void putLe32(std::string& o, uint32_t v) {
+    o.append(reinterpret_cast<const char*>(&v), 4);
 }
 
-void putLeFloat(std::ostream& o, float v) {
-    char b[4];
-    std::memcpy(b, &v, 4);
-    o.write(b, 4);
+void putLeFloat(std::string& o, float v) {
+    o.append(reinterpret_cast<const char*>(&v), 4);
 }
 
 Vec3 faceNormal(const Vec3& a, const Vec3& b, const Vec3& c) {
@@ -85,25 +82,26 @@ bool writeStl(const std::string& path, const FlatMesh& mesh, std::string& err) {
     if (!openOut(path, f, err)) return false;
     char header[80] = {};
     std::strncpy(header, "Written by PrismView (binary STL)", sizeof(header) - 1);
-    f.write(header, 80);
     const size_t triCount = mesh.indices.size() / 3;
-    putLe32(f, static_cast<uint32_t>(triCount));
+    std::string out(header, 80);
+    out.reserve(84 + 50 * triCount);
+    putLe32(out, static_cast<uint32_t>(triCount));
     for (size_t t = 0; t < triCount; ++t) {
         const Vec3& a = mesh.positions[mesh.indices[3 * t]];
         const Vec3& b = mesh.positions[mesh.indices[3 * t + 1]];
         const Vec3& c = mesh.positions[mesh.indices[3 * t + 2]];
         const Vec3 n = faceNormal(a, b, c);
-        putLeFloat(f, n.x);
-        putLeFloat(f, n.y);
-        putLeFloat(f, n.z);
+        putLeFloat(out, n.x);
+        putLeFloat(out, n.y);
+        putLeFloat(out, n.z);
         for (const Vec3* p : {&a, &b, &c}) {
-            putLeFloat(f, p->x);
-            putLeFloat(f, p->y);
-            putLeFloat(f, p->z);
+            putLeFloat(out, p->x);
+            putLeFloat(out, p->y);
+            putLeFloat(out, p->z);
         }
-        const char attr[2] = {0, 0};
-        f.write(attr, 2);
+        out.append(2, '\0'); // attribute byte count
     }
+    f.write(out.data(), static_cast<std::streamsize>(out.size()));
     f.flush();
     if (!f) {
         err = "Failed writing " + path;
@@ -125,27 +123,30 @@ bool writePly(const std::string& path, const FlatMesh& mesh, std::string& err) {
       << "property list uchar uint vertex_indices\n"
       << "end_header\n";
 
+    std::string out;
+    out.reserve(mesh.positions.size() * 32 + mesh.indices.size() / 3 * 13);
     for (size_t i = 0; i < mesh.positions.size(); ++i) {
         const Vec3& p = mesh.positions[i];
-        putLeFloat(f, p.x);
-        putLeFloat(f, p.y);
-        putLeFloat(f, p.z);
+        putLeFloat(out, p.x);
+        putLeFloat(out, p.y);
+        putLeFloat(out, p.z);
         if (mesh.hasNormals) {
-            putLeFloat(f, mesh.normals[i].x);
-            putLeFloat(f, mesh.normals[i].y);
-            putLeFloat(f, mesh.normals[i].z);
+            putLeFloat(out, mesh.normals[i].x);
+            putLeFloat(out, mesh.normals[i].y);
+            putLeFloat(out, mesh.normals[i].z);
         }
         if (mesh.hasUVs) {
-            putLeFloat(f, mesh.uvs[i].x);
-            putLeFloat(f, 1.0f - mesh.uvs[i].y);
+            putLeFloat(out, mesh.uvs[i].x);
+            putLeFloat(out, 1.0f - mesh.uvs[i].y);
         }
     }
     for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        f.put(3);
-        putLe32(f, mesh.indices[i]);
-        putLe32(f, mesh.indices[i + 1]);
-        putLe32(f, mesh.indices[i + 2]);
+        out.push_back(3);
+        putLe32(out, mesh.indices[i]);
+        putLe32(out, mesh.indices[i + 1]);
+        putLe32(out, mesh.indices[i + 2]);
     }
+    f.write(out.data(), static_cast<std::streamsize>(out.size()));
     f.flush();
     if (!f) {
         err = "Failed writing " + path;

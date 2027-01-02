@@ -1,3 +1,5 @@
+pub mod mesh;
+
 use std::ffi::{CStr, CString};
 use std::fs::{self, File};
 use std::io::Read;

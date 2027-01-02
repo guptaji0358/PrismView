@@ -15,7 +15,6 @@ add_library(pv_engine STATIC
     include/MeshConverterInternal.h
     src/MeshConverter.cpp
     src/MeshConverterRead.cpp
-    src/MeshConverterPly.cpp
     src/MeshConverterWrite.cpp
     src/MeshConverterGlb.cpp
     include/SceneConvert.h
