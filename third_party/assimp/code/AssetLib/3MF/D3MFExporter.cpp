@@ -59,6 +59,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <contrib/zip/src/zip.h>
 #endif
 
+#include "AssetLib/PvFastNumbers.h"
+
 namespace Assimp {
 
 void ExportScene3MF(const char *pFile, IOSystem *pIOSystem, const aiScene *pScene, const ExportProperties * /*pProperties*/) {
@@ -169,6 +171,7 @@ bool D3MFExporter::exportRelations() {
 
 bool D3MFExporter::export3DModel() {
     mModelOutput.clear();
+    mModelOutput.imbue(pvFastLocale()); // PrismView patch
 
     writeHeader();
     mModelOutput << "<" << XmlTag::model << " " << XmlTag::model_unit << "=\"millimeter\""

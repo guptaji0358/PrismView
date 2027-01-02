@@ -48,6 +48,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <assimp/version.h>
 #include <assimp/IOSystem.hpp>
 #include <assimp/Exporter.hpp>
+
+#include <charconv>
+#include <type_traits>
 #include <assimp/material.h>
 #include <assimp/scene.h>
 #include <memory>
@@ -260,6 +263,29 @@ void ObjExporter::WriteMaterialFile() {
     }
 }
 
+namespace {
+
+struct FastText {
+    std::string out;
+    FastText &operator<<(const char *v) { out += v; return *this; }
+    FastText &operator<<(const std::string &v) { out += v; return *this; }
+    FastText &operator<<(char v) { out += v; return *this; }
+    template <class T, std::enable_if_t<std::is_arithmetic_v<T>, int> = 0>
+    FastText &operator<<(T v) {
+        char buffer[48];
+        std::to_chars_result r;
+        if constexpr (std::is_floating_point_v<T>) {
+            r = std::to_chars(buffer, buffer + sizeof(buffer), v, std::chars_format::general, ASSIMP_AI_REAL_TEXT_PRECISION);
+        } else {
+            r = std::to_chars(buffer, buffer + sizeof(buffer), v);
+        }
+        out.append(buffer, r.ptr);
+        return *this;
+    }
+};
+
+} // namespace
+
 void ObjExporter::WriteGeometryFile(bool noMtl, bool merge_identical_vertices) {
     WriteHeader(mOutput);
     if (!noMtl)
@@ -269,69 +295,74 @@ void ObjExporter::WriteGeometryFile(bool noMtl, bool merge_identical_vertices) {
     aiMatrix4x4 mBase;
     AddNode(pScene->mRootNode, mBase, merge_identical_vertices);
 
+    // PrismView patch: the geometry is built with std::to_chars, which is several times faster
+    // than the stream. The text is the same.
+    FastText text;
+
     // write vertex positions with colors, if any
     mVpMap.getKeys( vp );
     if ( !useVc ) {
-        mOutput << "# " << vp.size() << " vertex positions" << endl;
+        text << "# " << vp.size() << " vertex positions" << endl;
         for ( const vertexData& v : vp ) {
-            mOutput << "v " << v.vp.x << " " << v.vp.y << " " << v.vp.z << endl;
+            text << "v " << v.vp.x << " " << v.vp.y << " " << v.vp.z << endl;
         }
     } else {
-        mOutput << "# " << vp.size() << " vertex positions and colors" << endl;
+        text << "# " << vp.size() << " vertex positions and colors" << endl;
         for ( const vertexData& v : vp ) {
-            mOutput << "v " << v.vp.x << " " << v.vp.y << " " << v.vp.z << " " << v.vc.r << " " << v.vc.g << " " << v.vc.b << endl;
+            text << "v " << v.vp.x << " " << v.vp.y << " " << v.vp.z << " " << v.vc.r << " " << v.vc.g << " " << v.vc.b << endl;
         }
     }
-    mOutput << endl;
+    text << endl;
 
     // write uv coordinates
     mVtMap.getKeys(vt);
-    mOutput << "# " << vt.size() << " UV coordinates" << endl;
+    text << "# " << vt.size() << " UV coordinates" << endl;
     for(const aiVector3D& v : vt) {
-        mOutput << "vt " << v.x << " " << v.y << " " << v.z << endl;
+        text << "vt " << v.x << " " << v.y << " " << v.z << endl;
     }
-    mOutput << endl;
+    text << endl;
 
     // write vertex normals
     mVnMap.getKeys(vn);
-    mOutput << "# " << vn.size() << " vertex normals" << endl;
+    text << "# " << vn.size() << " vertex normals" << endl;
     for(const aiVector3D& v : vn) {
-        mOutput << "vn " << v.x << " " << v.y << " " << v.z << endl;
+        text << "vn " << v.x << " " << v.y << " " << v.z << endl;
     }
-    mOutput << endl;
+    text << endl;
 
     // now write all mesh instances
     for(const MeshInstance& m : mMeshes) {
-        mOutput << "# Mesh \'" << m.name << "\' with " << m.faces.size() << " faces" << endl;
+        text << "# Mesh \'" << m.name << "\' with " << m.faces.size() << " faces" << endl;
         if (!m.name.empty()) {
-            mOutput << "g " << m.name << endl;
+            text << "g " << m.name << endl;
         }
         if ( !noMtl ) {
-            mOutput << "usemtl " << m.matname << endl;
+            text << "usemtl " << m.matname << endl;
         }
 
         for(const Face& f : m.faces) {
-            mOutput << f.kind << ' ';
+            text << f.kind << ' ';
             for(const FaceVertex& fv : f.indices) {
-                mOutput << ' ' << fv.vp;
+                text << ' ' << fv.vp;
 
                 if (f.kind != 'p') {
                     if (fv.vt || f.kind == 'f') {
-                        mOutput << '/';
+                        text << '/';
                     }
                     if (fv.vt) {
-                        mOutput << fv.vt;
+                        text << fv.vt;
                     }
                     if (f.kind == 'f' && fv.vn) {
-                        mOutput << '/' << fv.vn;
+                        text << '/' << fv.vn;
                     }
                 }
             }
 
-            mOutput << endl;
+            text << endl;
         }
-        mOutput << endl;
+        text << endl;
     }
+    mOutput << text.out;
 }
 
 // ------------------------------------------------------------------------------------------------

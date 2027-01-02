@@ -59,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <ctime>
 #include <memory>
+#include "AssetLib/PvFastNumbers.h"
 
 namespace Assimp {
 
@@ -174,7 +175,7 @@ ColladaExporter::ColladaExporter(const aiScene *pScene, IOSystem *pIOSystem, con
         mScene(pScene),
         endstr("\n") {
     // make sure that all formatting happens using the standard, C locale and not the user's current locale
-    mOutput.imbue(std::locale("C"));
+    mOutput.imbue(pvFastLocale()); // PrismView patch
     mOutput.precision(ASSIMP_AI_REAL_TEXT_PRECISION);
 
     // start writing the file
