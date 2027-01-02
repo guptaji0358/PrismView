@@ -79,3 +79,7 @@ meta:
 - Formats section reworked from uneven cards into aligned rows (`.format-table`).
 - Hero rebuilt (centred, full-width app capture) and a Screenshots section added. Captures in `website/assets/screenshots/` are real PrismView windows showing demo models generated in Blender.
 - Hero is side by side on landscape screens 900px and wider; page max width is 1600px.
+
+## sync_2027-01-02
+
+- `website/index.html`: converter card and "Converts to" row now mention converting to all formats at once. Format lists unchanged (`ModelFormats.h` not changed since the last sync). Screenshots not retaken.
