@@ -44,7 +44,7 @@
 - The camera has no fixed distance cap: fit, zoom limit and clip planes scale with the model (millimetre-sized STL/OBJ).
 - QML passes file and folder URLs to C++ unchanged; `stripFileUrl` is for display only.
 - The converter window asks before replacing the main output or its side files (`sideOutputs` in `ConverterController.cpp`: `.mtl`, `.bin`, `<name>_textures`). A new side-file kind must be added there.
-- **Open:** the command-line `--hdr` load blocks (the window decodes on a worker; GPU filtering runs on the render thread); CANCEL cannot interrupt an Assimp step, only Blender or the next output; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
+- **Open:** the command-line `--hdr` load blocks (the window decodes on a worker; GPU filtering runs on the render thread); CANCEL cannot interrupt an Assimp step, only Blender or the next output (the window shows "Cancelling…" until the run ends); a 1M-triangle convert-all has stalled the window (1-90 s) at times when little memory was free; not reliably reproducible, cause unconfirmed, and fewer workers did not clearly help; the bundle carries `third_party` licences but no Qt (LGPL) notice; the repository has no `LICENSE`.
 
 ## Git & Documentation Notes
 
