@@ -41,7 +41,6 @@
 - `--screenshot` exits with code 1 when the model load or the PNG write fails.
 - Assimp formats: files a model names are read only from its own folder (`FolderIOSystem`; textures fall back to the same file name there). Instanced meshes are capped at 40 M vertices.
 - Verified 2027-01-01 by screenshot with Assimp test models and Blender-made USD/Alembic/blend; `usd` and `usdz` were not tried separately. The first Blender import or first run of a new build can take over 90 s.
-- **Open:** `register_file_types.ps1` still registers only GLB, glTF, FBX, OBJ and STL.
 - The camera has no fixed distance cap: fit, zoom limit and clip planes scale with the model (millimetre-sized STL/OBJ).
 - QML passes file and folder URLs to C++ unchanged; `stripFileUrl` is for display only.
 - The converter window asks before replacing the main output or its side files (`sideOutputs` in `ConverterController.cpp`: `.mtl`, `.bin`, `<name>_textures`). A new side-file kind must be added there.
@@ -54,6 +53,9 @@
 - Root `CLAUDE.md` is the memory linker created by the `project-memory` skill.
 
 Authoritative docs: [../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md), [../docs/DEPENDENCIES.md](../docs/DEPENDENCIES.md), [../docs/ROADMAP.md](../docs/ROADMAP.md).
-- Converter limits (2027-01-01): STL/PLY keep shape only; 3MF loses textures and animation; 3DS and OBJ lose animation; X3D with textures cannot be reopened by Assimp (importer bug); X3D content was not verified in another app.
+- Converter limits (2027-01-01): STL/PLY keep shape only; 3MF loses textures and animation; 3DS and OBJ lose animation; textured X3D reopens (parser fixed 2027-01-02) and was checked in X_ITE.
 - Writers in `Export*.cpp` (2027-01-01) keep shape, colour and diffuse texture only, no animation. `.hmp`/`.ter` are top-surface height maps (HMP flattens tall models). `.md2`/`.mdl` round positions to 256 steps per axis, `.md3`/`.mdc` to 1/64 unit within ±511, Quick3D writes no texture. Verified only against Assimp's readers, not the original applications.
-- The converter window with the scrolling format grid has not been checked on screen.
+- The converter format grid was checked on screen on 2027-01-02.
+- Verification 2027-01-02: `ModelLoader` must take `FbxLoader`'s model (it once discarded it, so every FBX opened empty). The Assimp path reads FBX as centimetres and writes DAE key times in seconds; GLB/FBX/DAE skinned animation from GLB and FBX input matched the source.
+- Local Assimp patches in `third_party/assimp/code/AssetLib/X3D/` (wrap mode, `#`/`%` in URLs, quoted URL parsing): keep them when updating Assimp.
+- **Open (2027-01-02):** 3DS output is rotated 90 degrees; COB, XGL, ZGL and MDL drop the texture; HMP/TER read back standing on edge; `.mdc` showed a blank Explorer icon; `.blend` keeps Blender's icon; the "Drop a model" card lists only the native formats.
