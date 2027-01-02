@@ -1,15 +1,15 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)
-- Review ID: `rev-20270102-155306`
-- Reviewed at: 2027-01-02T15:53:06+05:30
+- Review ID: `rev-20270102-correction`
+- Reviewed at: 2027-01-02T17:00:00+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
 
 | Completed | Remaining | Needs verification | Total | Verified completion | Method |
 |---|---|---|---|---|---|
-| 37 | 1 | 3 | 41 | 90.2% | equal |
+| 36 | 1 | 6 | 43 | 83.7% | equal |
 
 ## Completed
 
@@ -36,7 +36,6 @@
 - [x] **TASK-021: Portable Windows bundle via package_windows.ps1** — package_windows.ps1 run on 2027-01-01: bundle built with the Assimp licence and opened a Collada file with only the Windows system folders on PATH.
 - [x] **TASK-022: Input safety hardening (path traversal, INT_MAX and HDR size guards)** — Confirmed 256 MiB HDR cap and INT_MAX guards in ModelLoader.cpp/FbxLoader.cpp, and verified path traversal blocking in both Rust (cargo test) and C++ (pv_tests.exe testCoreBridge).
 - [x] **TASK-023: CI workflow scaffold** — ci.yml defines build and test steps.
-- [x] **TASK-024: Configure Git remote and verify CI run** — Confirmed origin remote and verified latest GitHub Actions CI runs for ci.yml completed with success.
 - [x] **TASK-026: Large-asset visual QA and progressive texture upload with telemetry** — Verified progressive texture upload, PV_TELEMETRY=1 metrics, and visual screenshots across 6/7 assets (4 Khronos glTF-Sample-Assets + 2 synthetic shadow/progressive GLBs). User-local file Claude Starburst Face-20261217-190343.glb was not present on disk.
 - [x] **TASK-027: PLY model viewing** — Loader test for PLY passed; not opened by hand in the app. build.ps1 -RunTests passed on 2026-12-31 on the tree committed as bfc360b (cargo 11/11, pv_tests, pv_converter_tests, pytest 4/4).
 - [x] **TASK-028: Reload the open model when its file changes** — Seen in the running app on 2026-12-31: a rewritten STL reloaded and kept the view. No automated test.
@@ -59,9 +58,12 @@
 
 ## Needs Verification
 
+- [ ] **Needs verification: TASK-024: Configure Git remote and verify CI run** — Push master and confirm the CI run succeeds. The latest master run failed.
 - [ ] **Needs verification: TASK-035: New formats appear in the viewer and converter file dialogs** — Open both file dialogs, pick a new format in each, and run a conversion, including a .usd input and output. The format grid itself was seen on screen on 2027-01-02.
 - [ ] **Needs verification: TASK-037: Converter keeps skeleton animation of rigged characters** — Play a converted rigged character (GLB, FBX, DAE) in another app.
 - [ ] **Needs verification: TASK-040: File-type icons and file association for every supported format** — Fix or accept the .mdc icon (BUG-011), then check the remaining icons in Explorer.
+- [ ] **Needs verification: TASK-042: Redesigned converter window: format grid, progress bar, wider window, styled title bars** — Look at the window and its dialogs in the running app; only the format grid is recorded as seen.
+- [ ] **Needs verification: TASK-043: Cancel button for a running conversion** — Start a long conversion and press Cancel. It cannot interrupt an Assimp step.
 
 ## Known Bugs
 
@@ -83,9 +85,9 @@
 
 - **ISSUE-001: File association script registers only older formats** (resolved) — The script now lists the other supported formats too.
 - **ISSUE-002: Qt path rule is out of date** (open) — The rule points to E:\sdktest, which does not exist; the build uses E:\Tools\Frameworks\Qt\6.12.1.
-- **ISSUE-003: CI has not verified the current code** (open) — The last recorded run on origin/master failed, and 140 local commits are not pushed.
+- **ISSUE-003: CI has not verified the current code** (open) — The latest run on origin/master failed, and 141 local commits are not pushed.
 - **ISSUE-004: No project licence, and the bundle has no Qt notice** (open) — The repository has no LICENSE file; the portable bundle ships third_party licences but no Qt (LGPL) notice.
-- **ISSUE-005: Project memory says the converter overwrites without asking** (resolved) — The converter window now asks before replacing; that dialog is still unverified (TASK-032).
+- **ISSUE-005: Project memory says the converter overwrites without asking** (resolved) — The note was updated: the converter window asks before replacing, and that dialog was clicked through (TASK-032).
 
 ## Known Limitations
 
@@ -100,4 +102,4 @@
 
 ## Branch Breakdown
 
-All local and remote branches are contained in `master` (`eeeae11`).
+All local and remote branches are contained in `master` (`1a4f007`).

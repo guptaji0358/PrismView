@@ -566,6 +566,43 @@
           "reason": "Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30."
         }
       ]
+    },
+    {
+      "review_id": "rev-20270102-correction",
+      "reviewed_at": "2027-01-02T17:00:00+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 43,
+        "completed_count": 36,
+        "remaining_count": 1,
+        "needs_verification_count": 6,
+        "verified_completion_pct": 83.7
+      },
+      "archive_path": null,
+      "status_changes": [
+        {
+          "task_id": "TASK-024",
+          "title": "Configure Git remote and verify CI run",
+          "from_status": "completed",
+          "to_status": "needs_verification",
+          "reason": "Latest master run (2026-12-29T16:39Z) failed; the earlier runs that day passed. 141 local commits are not pushed."
+        },
+        {
+          "task_id": "TASK-042",
+          "title": "Redesigned converter window: format grid, progress bar, wider window, styled title bars",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Commits 41342ff to ad95b45."
+        },
+        {
+          "task_id": "TASK-043",
+          "title": "Cancel button for a running conversion",
+          "from_status": null,
+          "to_status": "needs_verification",
+          "reason": "Commit 3459804; no recorded click-through."
+        }
+      ]
     }
   ]
 }

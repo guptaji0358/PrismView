@@ -6,8 +6,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)"
   },
   "review": {
-    "review_id": "rev-20270102-155306",
-    "reviewed_at": "2027-01-02T15:53:06+05:30",
+    "review_id": "rev-20270102-correction",
+    "reviewed_at": "2027-01-02T17:00:00+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -16,26 +16,25 @@
       "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Only entries touched by the changes since 35374ed were re-reviewed.",
-      "PrismView.exe was running, so the app was not relinked; pytest used the 15:30 build.",
-      "No GUI, Explorer or third-party app checks were done in this update; such results come from project memory."
+      "Correction of rev-20270102-155306: TASK-024, ISSUE-003, ISSUE-005, and two missing converter features. Other entries were not re-reviewed.",
+      "No tests or GUI checks were run."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 90.2,
+    "verified_completion_pct": 83.7,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 7.3,
-    "remaining_pct": 2.4,
+    "needs_verification_pct": 14.0,
+    "remaining_pct": 2.3,
     "weights_source": "none",
-    "notes": "Equal weighting: each of 41 items counts 1/41. Verified completion = completed / total."
+    "notes": "Equal weighting: each of 43 items counts 1/43. Verified completion = completed / total."
   },
   "statistics": {
-    "total_tasks": 41,
-    "completed_count": 37,
+    "total_tasks": 43,
+    "completed_count": 36,
     "remaining_count": 1,
-    "needs_verification_count": 3,
-    "verified_completion_pct": 90.2,
+    "needs_verification_count": 6,
+    "verified_completion_pct": 83.7,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -64,18 +63,18 @@
       {
         "name": "Phase 3 - Desktop Polish, Hardening & Packaging",
         "total": 7,
-        "completed": 6,
+        "completed": 5,
         "remaining": 1,
-        "needs_verification": 0,
-        "verified_completion_pct": 85.7
+        "needs_verification": 1,
+        "verified_completion_pct": 71.4
       },
       {
         "name": "Phase 4 - Inspection Tools & Formats",
-        "total": 15,
+        "total": 17,
         "completed": 12,
         "remaining": 0,
-        "needs_verification": 3,
-        "verified_completion_pct": 80.0
+        "needs_verification": 5,
+        "verified_completion_pct": 70.6
       }
     ]
   },
@@ -689,27 +688,21 @@
       "id": "TASK-024",
       "title": "Configure Git remote and verify CI run",
       "description": "Configure Git remote and verify CI run.",
-      "status": "completed",
+      "status": "needs_verification",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
       "branch": "master",
       "weight": null,
       "evidence": [
         {
-          "type": "git",
-          "location": ".git/config",
-          "detail": "git remote -v shows origin https://github.com/guptaji0358/PrismView.git."
-        },
-        {
           "type": "ci",
-          "location": ".github/workflows/ci.yml",
-          "detail": "gh run list --workflow=ci.yml shows latest runs succeeded: #51982132504 (master push, 2026-12-26T17:24:09Z, success) and #51981530680 (feat/qml-redesign-icons-dropdown-overlay PR, 2026-12-26T17:19:13Z, success)."
+          "location": "gh run list",
+          "detail": "Latest master run (2026-12-29T16:39Z) failed; the earlier runs that day passed. 141 local commits are not pushed."
         }
       ],
       "verification": {
-        "verified": true,
-        "method": "ci_check",
-        "detail": "Confirmed origin remote and verified latest GitHub Actions CI runs for ci.yml completed with success.",
-        "what_needs_checking": null
+        "verified": false,
+        "method": "none",
+        "detail": "Push master and confirm the CI run succeeds."
       },
       "dependencies": [
         {
@@ -718,7 +711,7 @@
         }
       ],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20261227-170500"
+      "last_updated_review_id": "rev-20270102-correction"
     },
     {
       "id": "TASK-025",
@@ -1213,21 +1206,69 @@
       "dependencies": [],
       "first_seen_review_id": "rev-20270102-155306",
       "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "TASK-042",
+      "title": "Redesigned converter window: format grid, progress bar, wider window, styled title bars",
+      "description": "Converter window layout and styling changes of 2027-01-01 and 2027-01-02.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Commits 41342ff to ad95b45."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "none",
+        "detail": "Look at the window and its dialogs in the running app; only the format grid is recorded as seen."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270102-correction",
+      "last_updated_review_id": "rev-20270102-correction"
+    },
+    {
+      "id": "TASK-043",
+      "title": "Cancel button for a running conversion",
+      "description": "Stop a conversion from the converter window.",
+      "status": "needs_verification",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "branch": "master",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/ConverterController.cpp",
+          "detail": "Commit 3459804; no recorded click-through."
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "none",
+        "detail": "Start a long conversion and press Cancel. It cannot interrupt an Assimp step."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20270102-correction",
+      "last_updated_review_id": "rev-20270102-correction"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "eeeae11",
+      "commit_sha": "1a4f007",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
-        "total_tasks": 41,
-        "completed_count": 37,
+        "total_tasks": 43,
+        "completed_count": 36,
         "remaining_count": 1,
-        "needs_verification_count": 3,
-        "verified_completion_pct": 90.2
+        "needs_verification_count": 6,
+        "verified_completion_pct": 83.7
       },
       "tasks": []
     }
@@ -1503,7 +1544,7 @@
     {
       "id": "ISSUE-003",
       "title": "CI has not verified the current code",
-      "description": "The last recorded run on origin/master failed, and 140 local commits are not pushed.",
+      "description": "The latest run on origin/master failed, and 141 local commits are not pushed.",
       "state": "open",
       "category": "Release",
       "workaround": null,
@@ -1520,7 +1561,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270102-155306"
+      "last_updated_review_id": "rev-20270102-correction"
     },
     {
       "id": "ISSUE-004",
@@ -1542,7 +1583,7 @@
     {
       "id": "ISSUE-005",
       "title": "Project memory says the converter overwrites without asking",
-      "description": "The converter window now asks before replacing; that dialog is still unverified (TASK-032).",
+      "description": "The note was updated: the converter window asks before replacing, and that dialog was clicked through (TASK-032).",
       "state": "resolved",
       "category": "Documentation",
       "workaround": null,
@@ -1564,7 +1605,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270101-193859"
+      "last_updated_review_id": "rev-20270102-correction"
     }
   ],
   "known_limitations": [
