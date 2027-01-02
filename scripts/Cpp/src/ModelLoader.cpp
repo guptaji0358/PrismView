@@ -1323,6 +1323,10 @@ LoadResult ModelLoader::loadUnguarded(const std::string& utf8Path) {
             break;
         case PV_FORMAT_FBX:
             res = FbxLoader::loadFromFile(model->filePath);
+            // This loader builds its own model: keep it.
+            if (res.ok) {
+                model = std::move(res.model);
+            }
             break;
         case PV_FORMAT_PLY:
             res = loadPly(model->filePath, *model);

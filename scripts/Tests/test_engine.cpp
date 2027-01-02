@@ -976,6 +976,10 @@ static void testPhase3UnitsAnimationMorphAndFbx() {
         "}\n";
     const fs::path fbxTriPath = makeTempFile("tri.fbx", asciiFbx);
     const auto fbxTriRes = pv::FbxLoader::loadFromFile(fbxTriPath.u8string());
+    // The viewer loads through ModelLoader, which once dropped the FBX model.
+    const auto viaModelLoader = pv::ModelLoader::loadFromFile(fbxTriPath.u8string());
+    CHECK(viaModelLoader.ok && viaModelLoader.model && viaModelLoader.model->stats.triangleCount == 1,
+          "ModelLoader keeps the FBX model");
     fs::remove(fbxTriPath);
     CHECK(fbxTriRes.ok && fbxTriRes.model != nullptr, "Minimal ASCII FBX triangle loads via ufbx");
     if (fbxTriRes.model) {
