@@ -25,6 +25,7 @@ class ConverterController : public QObject {
     Q_PROPERTY(bool blenderAvailable READ blenderAvailable NOTIFY blenderChanged)
     Q_PROPERTY(QString blenderPath READ blenderPath NOTIFY blenderChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY progressChanged)
+    Q_PROPERTY(bool cancelling READ cancelling NOTIFY progressChanged)
     Q_PROPERTY(int step READ step NOTIFY progressChanged)
     Q_PROPERTY(int stepCount READ stepCount NOTIFY progressChanged)
     Q_PROPERTY(QString stage READ stage NOTIFY progressChanged)
@@ -48,9 +49,11 @@ public:
     bool blenderAvailable() const;
     QString blenderPath() const;
     bool busy() const { return busy_.load(); }
+    // True from cancel() until the run ends: outputs already being written still finish.
+    bool cancelling() const { return busy_.load() && cancel_.load(); }
     int step() const { return step_; }
     int stepCount() const;
-    QString stage() const { return stage_; }
+    QString stage() const;
 
     // Synchronous conversion (used by tests and scripts). Returns "" on success or the error text.
     Q_INVOKABLE QString convert(const QString& inputPathOrUrl, const QString& outputPathOrUrl);

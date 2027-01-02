@@ -53,6 +53,7 @@ void ConverterController::cancel() {
     if (!busy_.load()) return;
     cancel_.store(true);
     MeshConverter::setCancelRequested(true);
+    emit progressChanged();
 }
 
 void ConverterController::joinWorker() {
@@ -61,6 +62,11 @@ void ConverterController::joinWorker() {
 
 QString ConverterController::formatsText() const {
     return QString::fromStdString(MeshConverter::supportedFormatsText());
+}
+
+QString ConverterController::stage() const {
+    // Progress still arrives from outputs that cannot be stopped: keep saying what is happening.
+    return cancelling() ? QStringLiteral("Cancelling: waiting for files already being written") : stage_;
 }
 
 int ConverterController::stepCount() const {
@@ -221,21 +227,19 @@ QString ConverterController::launch(const QString& in, const std::vector<std::st
             }
             failed << QFileInfo(QString::fromStdString(outs[i])).suffix().toUpper() + QStringLiteral(": ") + reason;
         }
-        if (cancel_.load()) {
-            error = QStringLiteral("Conversion cancelled.");
-            failed.clear();
-        }
         if (error.isEmpty() && !failed.isEmpty()) {
             error = QStringLiteral("%1 of %2 formats were not written. ").arg(failed.size()).arg(outs.size()) +
                     failed.first();
         }
         QMetaObject::invokeMethod(this, [this, error, resultPath]() {
+            // Checked on the GUI thread, so that a Cancel pressed while this call was queued still counts.
+            const QString outcome = cancel_.load() ? QStringLiteral("Conversion cancelled.") : error;
             busy_.store(false);
             step_ = 0;
             stepCount_ = MeshConverter::kProgressSteps;
             stage_.clear();
             emit progressChanged();
-            emit finished(error, resultPath);
+            emit finished(outcome, resultPath);
         }, Qt::QueuedConnection);
     });
     return QString();

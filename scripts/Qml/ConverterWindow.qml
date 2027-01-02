@@ -543,7 +543,8 @@ Window {
                     font.pixelSize: Theme.sizeMicro
                 }
                 StudioButton {
-                    text: "Cancel"
+                    text: converter.cancelling ? "Cancelling…" : "Cancel"
+                    enabled: !converter.cancelling
                     variant: "surface"
                     tip: "Stops a Blender step at once, otherwise before the next format"
                     onClicked: converter.cancel()

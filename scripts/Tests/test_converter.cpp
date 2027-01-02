@@ -5,6 +5,9 @@
 #include "MeshConverterInternal.h"
 #include "ModelLoader.h"
 
+#include <QCoreApplication>
+#include <QElapsedTimer>
+
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -12,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <thread>
 
 namespace fs = std::filesystem;
 using namespace pv::convert_detail;
@@ -373,6 +377,44 @@ static void testExistingSideFilesAreReported() {
     fs::remove_all(dir);
 }
 
+// Cancel shows at once that it was heard, and still counts when the files are already written
+// but the result has not reached the window yet.
+static void testControllerCancel() {
+    int argc = 1;
+    char name[] = "pv_converter_tests";
+    char* argv[] = {name, nullptr};
+    QCoreApplication app(argc, argv);
+    struct ResetCancel { ~ResetCancel() { pv::MeshConverter::setCancelRequested(false); } } resetCancel;
+    const fs::path dir = fs::u8path(tmp("cancel"));
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "t.obj") << "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+
+    pv::ConverterController controller;
+    QString error;
+    bool finished = false;
+    QObject::connect(&controller, &pv::ConverterController::finished, [&](const QString& e, const QString&) {
+        error = e;
+        finished = true;
+    });
+    const fs::path out = dir / "out.stl";
+    CHECK(controller.startConvert(QString::fromStdString((dir / "t.obj").u8string()),
+                                  QString::fromStdString(out.u8string())).isEmpty(), "conversion did not start");
+    // No events are processed here, so the worker finishes but its result stays queued.
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    CHECK(fs::exists(out), "output should be written before cancelling");
+    CHECK(controller.busy() && !controller.cancelling(), "should be busy and not yet cancelling");
+    controller.cancel();
+    CHECK(controller.cancelling(), "cancel must be visible at once");
+    CHECK(controller.stage().startsWith(QStringLiteral("Cancelling")), "stage must say it is cancelling");
+    QElapsedTimer timer;
+    timer.start();
+    while (!finished && timer.elapsed() < 10000) QCoreApplication::processEvents();
+    CHECK(error == QStringLiteral("Conversion cancelled."), "late cancel was dropped: " + error.toStdString());
+    CHECK(!controller.cancelling(), "cancelling must clear when the run ends");
+    fs::remove_all(dir);
+}
+
 static void testUpperCaseAsciiStl() {
     const std::string p = tmp("upper.stl");
     std::ofstream(fs::u8path(p)) << "SOLID A\nFACET NORMAL 0 0 1\nOUTER LOOP\nVERTEX 0 0 0\n"
@@ -483,6 +525,7 @@ int main() {
     testTerrainOutputs();
     testExtraOutputsRoundTrip();
     testUpperCaseAsciiStl();
+    testControllerCancel();
     testObjBadFaceIndexIsReported();
     testExistingSideFilesAreReported();
     testMaterialsSurviveConversion();
