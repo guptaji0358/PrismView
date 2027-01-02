@@ -83,7 +83,14 @@ void X3DImporter::readImageTexture(XmlNode &node) {
         ((X3DNodeElementImageTexture *)ne)->RepeatT = repeatT;
         // Attribute "url" can contain list of strings. But we need only one - first.
         if (!url.empty())
-            ((X3DNodeElementImageTexture *)ne)->URL = url.front();
+        {
+            std::string path = url.front();
+            for (const auto &escape : { std::make_pair("%23", "#"), std::make_pair("%25", "%") }) {
+                for (size_t at = path.find(escape.first); at != std::string::npos; at = path.find(escape.first, at + 1))
+                    path.replace(at, 3, escape.second);
+            }
+            ((X3DNodeElementImageTexture *)ne)->URL = path;
+        }
         else
             ((X3DNodeElementImageTexture *)ne)->URL = "";
 

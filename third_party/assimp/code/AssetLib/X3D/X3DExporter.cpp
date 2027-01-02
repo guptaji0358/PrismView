@@ -465,22 +465,30 @@ void X3DExporter::Export_Material(const size_t pIdxMaterial, const size_t pTabLe
             if (!pAttrValue) attr_list.emplace_back( pAttrName, "false" );
         };
 
-        bool tvalb;
+        int mapping; // aiTextureMapMode: Wrap is 0, so it is not a bool
         aiString tstring;
 
         // url=""         MFString
         if (material.Get(AI_MATKEY_TEXTURE_DIFFUSE(0), tstring) == AI_SUCCESS) {
             if (strncmp(tstring.C_Str(), AI_EMBEDDED_TEXNAME_PREFIX, strlen(AI_EMBEDDED_TEXNAME_PREFIX)) == 0)
                 LogError("Embedded texture is not supported");
-            else
-                attr_list.emplace_back( "url", string("\"") + tstring.C_Str() + "\"" );
+            else {
+                // '#' would start a URL fragment and '%' an escape.
+                string url;
+                for (const char c : string(tstring.C_Str())) {
+                    if (c == '#') url += "%23";
+                    else if (c == '%') url += "%25";
+                    else url += c;
+                }
+                attr_list.emplace_back( "url", string("\"") + url + "\"" );
+            }
         }
 
         // repeatS="true" SFBool
-        if (material.Get(AI_MATKEY_MAPPINGMODE_U_DIFFUSE(0), tvalb) == AI_SUCCESS) RepeatToAttrList("repeatS", tvalb);
+        if (material.Get(AI_MATKEY_MAPPINGMODE_U_DIFFUSE(0), mapping) == AI_SUCCESS) RepeatToAttrList("repeatS", mapping != aiTextureMapMode_Clamp);
 
         // repeatT="true" SFBool
-        if (material.Get(AI_MATKEY_MAPPINGMODE_V_DIFFUSE(0), tvalb) == AI_SUCCESS) RepeatToAttrList("repeatT", tvalb);
+        if (material.Get(AI_MATKEY_MAPPINGMODE_V_DIFFUSE(0), mapping) == AI_SUCCESS) RepeatToAttrList("repeatT", mapping != aiTextureMapMode_Clamp);
 
         NodeHelper_OpenNode("ImageTexture", pTabLevel + 1, true, attr_list);
         attr_list.clear();

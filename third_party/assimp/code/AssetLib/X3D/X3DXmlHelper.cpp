@@ -140,14 +140,16 @@ bool X3DXmlHelper::getStringListAttribute(XmlNode &node, const char *attributeNa
             if (!s.empty()) {
                 if (inQuotes) {
                     if (*(s.rbegin()) == '"') {
-                        stringList.push_back(currentConcat + s.substr(0, s.length() - 1));
+                        stringList.push_back(currentConcat + " " + s.substr(0, s.length() - 1));
                         currentConcat = "";
                         inQuotes = false;
                     } else {
                         currentConcat += " " + s;
                     }
                 } else {
-                    if (s[0] == '"') {
+                    if (s.size() > 1 && s[0] == '"' && *(s.rbegin()) == '"') {
+                        stringList.push_back(s.substr(1, s.length() - 2));
+                    } else if (s[0] == '"') {
                         currentConcat = s.substr(1);
                         inQuotes = true;
                     } else {
