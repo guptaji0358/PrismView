@@ -97,48 +97,78 @@ bool blenderCanRead(const std::string& ext) {
            (!ext.empty() && formats::isBlenderInput(ext.substr(1)));
 }
 
-// Writes the output with Blender, which keeps materials, textures, animation and all objects.
-bool writeWithBlender(const std::string& inputPath, const std::string& outputPath, const std::string& blender,
-                      std::string& err) {
+// Copies one Blender result and its side files to the target.
+bool publishBlenderFile(const QString& outFile, const std::string& outputPath, std::string& err) {
+    const fs::path target = fs::u8path(outputPath);
+    // Copy beside the target first, so a failed copy leaves an existing file alone.
+    fs::path staging = target;
+    staging += ".parts";
+    std::error_code ec;
+    fs::remove_all(staging, ec);
+    fs::copy(fs::u8path(QFileInfo(outFile).absolutePath().toStdString()), staging, fs::copy_options::recursive, ec);
+    bool ok = !ec;
+    if (ok) ok = publishStaged(staging, target, err);
+    else err = "Could not write " + outputPath;
+    fs::remove_all(staging, ec);
+    return ok;
+}
+
+// Writes the outputs with one Blender run, which keeps materials, textures, animation and all objects.
+std::vector<ConvertResult> writeWithBlender(const std::string& inputPath, const std::vector<std::string>& outputs,
+                                            const std::string& blender) {
+    std::vector<ConvertResult> results(outputs.size());
     const auto cancelled = [] { return g_cancel.load(); };
     std::string source = inputPath;
+    std::string err;
     // Blender cannot open the other formats: hand them over as GLB.
     QTemporaryDir intermediate;
     if (!blenderCanRead(lowerExtension(inputPath))) {
         source = (intermediate.path() + QStringLiteral("/scene.glb")).toStdString();
         size_t vertices = 0, triangles = 0;
-        if (!intermediate.isValid()) {
-            err = "Could not create a temporary folder.";
-            return false;
+        if (!intermediate.isValid()) err = "Could not create a temporary folder.";
+        else convertScene(inputPath, source, vertices, triangles, err);
+        if (!err.empty()) {
+            for (ConvertResult& r : results) r.error = err;
+            return results;
         }
-        if (!convertScene(inputPath, source, vertices, triangles, err)) return false;
     }
 
-    const fs::path target = fs::u8path(outputPath);
-    QString outFile, tempDir;
-    bool ok = convertWithBlender(source, blender, QString::fromStdString(target.filename().u8string()), cancelled,
-                                 outFile, tempDir, err);
-    if (ok) {
-        // Copy beside the target first, so a failed copy leaves an existing file alone.
-        fs::path staging = target;
-        staging += ".parts";
-        std::error_code ec;
-        fs::remove_all(staging, ec);
-        fs::copy(fs::u8path(QFileInfo(outFile).absolutePath().toStdString()), staging,
-                 fs::copy_options::recursive, ec);
-        if (ec) {
-            err = "Could not write " + outputPath;
-            ok = false;
+    QStringList names, files;
+    for (const std::string& output : outputs) {
+        names << QString::fromStdString(fs::u8path(output).filename().u8string());
+    }
+    QString tempDir;
+    convertWithBlender(source, blender, names, cancelled, files, tempDir, err);
+    for (size_t i = 0; i < outputs.size(); ++i) {
+        ConvertResult& r = results[i];
+        const int at = static_cast<int>(i);
+        if (at < files.size() && QFileInfo::exists(files[at])) {
+            r.ok = publishBlenderFile(files[at], outputs[i], r.error);
         } else {
-            ok = publishStaged(staging, target, err);
+            r.error = err.empty() ? "Blender could not export " + outputs[i] : err;
         }
-        fs::remove_all(staging, ec);
     }
     if (!tempDir.isEmpty()) QDir(tempDir).removeRecursively();
-    return ok;
+    return results;
 }
 
 } // namespace
+
+bool MeshConverter::writesWithBlender(const std::string& inputPath, const std::string& outputPath) {
+    const std::string ext = lowerExtension(outputPath);
+    return needsBlenderToWrite(ext) || ext == ".fbx" || (isBlendExtension(inputPath) && ext == ".glb");
+}
+
+std::vector<ConvertResult> MeshConverter::convertTogetherWithBlender(const std::string& inputPath,
+                                                                     const std::vector<std::string>& outputs) {
+    try {
+        return writeWithBlender(inputPath, outputs, findBlender());
+    } catch (const std::exception& e) {
+        ConvertResult failed;
+        failed.error = "Could not convert " + inputPath + ": " + e.what();
+        return std::vector<ConvertResult>(outputs.size(), failed);
+    }
+}
 
 bool MeshConverter::isReadableExtension(const std::string& path) {
     const std::string ext = lowerExtension(path);
@@ -225,7 +255,7 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     const std::string inName = fs::u8path(inputPath).filename().u8string();
 
     // Blender writes its own formats, FBX when it is installed, and GLB from its own inputs.
-    const bool wantsBlender = needsBlenderToWrite(outExt) || outExt == ".fbx" || (viaBlender && outExt == ".glb");
+    const bool wantsBlender = MeshConverter::writesWithBlender(inputPath, outputPath);
     const std::string blender = (viaBlender || wantsBlender) ? MeshConverter::findBlender() : std::string();
     if (blender.empty() && (viaBlender || needsBlenderToWrite(outExt))) {
         result.error = "Blender not found. Install Blender or choose blender.exe to convert " +
@@ -235,9 +265,8 @@ static ConvertResult convertUnguarded(const std::string& inputPath, const std::s
     }
     if (wantsBlender && !blender.empty()) {
         report(1, "Converting " + inName + " with Blender");
-        if (!writeWithBlender(inputPath, outputPath, blender, result.error)) return result;
-        report(3, "Writing " + outExt.substr(1) + " file");
-        result.ok = true;
+        result = writeWithBlender(inputPath, {outputPath}, blender).front();
+        if (result.ok) report(3, "Writing " + outExt.substr(1) + " file");
         return result;
     }
 

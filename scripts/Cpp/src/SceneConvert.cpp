@@ -16,6 +16,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <system_error>
 #include <vector>
 
@@ -292,6 +293,9 @@ bool sameContent(const fs::path& a, const fs::path& b) {
 } // namespace
 
 bool publishStaged(const fs::path& staging, const fs::path& target, std::string& err) {
+    // Formats converted at the same time share "<name>_textures/": move files one job at a time.
+    static std::mutex publishing;
+    const std::lock_guard<std::mutex> lock(publishing);
     const fs::path folder = target.parent_path().empty() ? fs::path(".") : target.parent_path();
     const std::string stem = target.stem().u8string();
     std::vector<fs::path> files;

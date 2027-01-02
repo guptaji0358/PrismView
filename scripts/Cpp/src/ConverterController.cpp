@@ -1,10 +1,13 @@
 #include "ConverterController.h"
+#include "ConvertBatch.h"
 #include "MeshConverter.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QMetaObject>
 #include <QUrl>
+
+#include <algorithm>
 
 namespace pv {
 
@@ -195,34 +198,32 @@ QString ConverterController::launch(const QString& in, const std::vector<std::st
     const std::string inPath = in.toStdString();
     const QString resultPath = result;
     worker_ = std::thread([this, inPath, outs, resultPath]() {
+        const bool multi = outs.size() > 1;
+        const auto progress = [this](int done, const std::string& label) {
+            const QString stage = QString::fromStdString(label);
+            QMetaObject::invokeMethod(this, [this, done, stage]() {
+                step_ = std::max(step_, done); // reports from several threads may arrive out of order
+                stage_ = stage;
+                emit progressChanged();
+            }, Qt::QueuedConnection);
+        };
+        const std::vector<ConvertResult> results = convertBatch(inPath, outs, cancel_, progress);
+
         QString error;
         QStringList failed;
         for (size_t i = 0; i < outs.size(); ++i) {
-            if (cancel_.load()) {
-                error = QStringLiteral("Conversion cancelled.");
+            if (results[i].ok) continue;
+            const QString reason = QString::fromStdString(
+                results[i].error.empty() ? std::string("Conversion failed.") : results[i].error);
+            if (!multi) {
+                error = reason;
                 break;
             }
-            const int offset = static_cast<int>(i) * MeshConverter::kProgressSteps;
-            const QString fileName = QFileInfo(QString::fromStdString(outs[i])).fileName();
-            const bool multi = outs.size() > 1;
-            const auto progress = [this, offset, fileName, multi](int step, int, const std::string& label) {
-                const QString text = QString::fromStdString(label);
-                const QString stage = multi ? fileName + QStringLiteral(": ") + text : text;
-                QMetaObject::invokeMethod(this, [this, offset, step, stage]() {
-                    step_ = offset + step;
-                    stage_ = stage;
-                    emit progressChanged();
-                }, Qt::QueuedConnection);
-            };
-            const ConvertResult r = MeshConverter::convert(inPath, outs[i], progress);
-            if (!r.ok) {
-                const QString reason = QString::fromStdString(r.error.empty() ? std::string("Conversion failed.") : r.error);
-                if (!multi) {
-                    error = reason;
-                    break;
-                }
-                failed << QFileInfo(QString::fromStdString(outs[i])).suffix().toUpper() + QStringLiteral(": ") + reason;
-            }
+            failed << QFileInfo(QString::fromStdString(outs[i])).suffix().toUpper() + QStringLiteral(": ") + reason;
+        }
+        if (cancel_.load()) {
+            error = QStringLiteral("Conversion cancelled.");
+            failed.clear();
         }
         if (error.isEmpty() && !failed.isEmpty()) {
             error = QStringLiteral("%1 of %2 formats were not written. ").arg(failed.size()).arg(outs.size()) +

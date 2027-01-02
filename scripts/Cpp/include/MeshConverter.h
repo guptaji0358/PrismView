@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace pv {
 
@@ -36,6 +37,12 @@ public:
 
     static ConvertResult convert(const std::string& inputPath, const std::string& outputPath,
                                  const ProgressFn& progress = nullptr);
+    // True when Blender writes this output (if one is installed).
+    static bool writesWithBlender(const std::string& inputPath, const std::string& outputPath);
+    // Writes several such outputs in one Blender run; results are in the order of `outputs`.
+    // Needs an installed Blender and a readable input.
+    static std::vector<ConvertResult> convertTogetherWithBlender(const std::string& inputPath,
+                                                                 const std::vector<std::string>& outputs);
     static bool isReadableExtension(const std::string& path);
     static bool isWritableExtension(const std::string& path);
     static bool isBlendExtension(const std::string& path);

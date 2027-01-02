@@ -32,6 +32,8 @@ add_library(pv_engine STATIC
     src/ExportIfc.cpp
     include/ConverterController.h
     src/ConverterController.cpp
+    include/ConvertBatch.h
+    src/ConvertBatch.cpp
     src/CoreBridge.cpp
     src/OrbitCamera.cpp
     src/ModelLoader.cpp
