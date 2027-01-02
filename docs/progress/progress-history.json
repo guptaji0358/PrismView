@@ -626,6 +626,50 @@
           "reason": "Fix in 2a574b2; tests passed and Cancel clicks verified on a 1M-triangle model."
         }
       ]
+    },
+    {
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "archive_path": null,
+      "review_id": "rev-20270102-220512",
+      "reviewed_at": "2027-01-02T22:05:12+05:30",
+      "statistics": {
+        "total_tasks": 43,
+        "completed_count": 41,
+        "remaining_count": 1,
+        "needs_verification_count": 1,
+        "verified_completion_pct": 95.3
+      },
+      "status_changes": [
+        {
+          "task_id": "TASK-024",
+          "title": "Configure Git remote and verify CI run",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes."
+        },
+        {
+          "task_id": "TASK-035",
+          "title": "New formats appear in the viewer and converter file dialogs",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Run in the app on 2027-01-02: both dialogs list the new formats, .usd to X3D and .usd to .usd converted and reopened."
+        },
+        {
+          "task_id": "TASK-037",
+          "title": "Converter keeps skeleton animation of rigged characters",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Blender 5.3 playback check on generated rigs: GLB and FBX input to GLB and FBX matched the source (worst 0.13% of model size). DAE was checked with a script, as Blender 5.3 cannot import it (error 0)."
+        },
+        {
+          "task_id": "TASK-042",
+          "title": "Redesigned converter window: format grid, progress bar, wider window, styled title bars",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Window, dialogs, progress and cancel states viewed in the running app on 2027-01-02. The Blender-missing pop-up was not seen (Blender is installed)."
+        }
+      ]
     }
   ]
 }

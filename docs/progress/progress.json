@@ -6,8 +6,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)"
   },
   "review": {
-    "review_id": "rev-20270102-173617",
-    "reviewed_at": "2027-01-02T17:36:17+05:30",
+    "review_id": "rev-20270102-220512",
+    "reviewed_at": "2027-01-02T22:05:12+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -16,25 +16,24 @@
       "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Incremental update for commits 2a574b2 and 02bbc92: TASK-043, BUG-014, ISSUE-003, ISSUE-006 and LIM-009. Other entries were not re-reviewed.",
-      "build.ps1 -RunTests passed on 2027-01-02 on the sources committed as 2a574b2. Cancel clicks were sent to the window by a temporary harness, not by hand."
+      "Verification of TASK-024, 035, 037, 040 and 042; converter fixes are not committed."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 86.0,
+    "verified_completion_pct": 95.3,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 11.6,
+    "needs_verification_pct": 2.3,
     "remaining_pct": 2.3,
     "weights_source": "none",
     "notes": "Equal weighting: each of 43 items counts 1/43. Verified completion = completed / total."
   },
   "statistics": {
     "total_tasks": 43,
-    "completed_count": 37,
+    "completed_count": 41,
     "remaining_count": 1,
-    "needs_verification_count": 5,
-    "verified_completion_pct": 86.0,
+    "needs_verification_count": 1,
+    "verified_completion_pct": 95.3,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -63,18 +62,18 @@
       {
         "name": "Phase 3 - Desktop Polish, Hardening & Packaging",
         "total": 7,
-        "completed": 5,
+        "completed": 6,
         "remaining": 1,
-        "needs_verification": 1,
-        "verified_completion_pct": 71.4
+        "needs_verification": 0,
+        "verified_completion_pct": 85.7
       },
       {
         "name": "Phase 4 - Inspection Tools & Formats",
         "total": 17,
-        "completed": 13,
+        "completed": 16,
         "remaining": 0,
-        "needs_verification": 4,
-        "verified_completion_pct": 76.5
+        "needs_verification": 1,
+        "verified_completion_pct": 94.1
       }
     ]
   },
@@ -688,7 +687,7 @@
       "id": "TASK-024",
       "title": "Configure Git remote and verify CI run",
       "description": "Configure Git remote and verify CI run.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 3 - Desktop Polish, Hardening & Packaging",
       "branch": "master",
       "weight": null,
@@ -700,9 +699,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "none",
-        "detail": "Push master and confirm the CI run succeeds."
+        "verified": true,
+        "method": "test_run",
+        "detail": "GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes.",
+        "what_needs_checking": null
       },
       "dependencies": [
         {
@@ -711,7 +711,7 @@
         }
       ],
       "first_seen_review_id": "rev-20261227-164500",
-      "last_updated_review_id": "rev-20270102-correction"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "TASK-025",
@@ -1011,7 +1011,7 @@
       "id": "TASK-035",
       "title": "New formats appear in the viewer and converter file dialogs",
       "description": "New formats appear in the viewer and converter file dialogs.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 4 - Inspection Tools & Formats",
       "branch": "master",
       "weight": null,
@@ -1028,14 +1028,14 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "static_inspection",
-        "detail": "Code is wired and builds; the new dialog filters have not been opened by hand.",
-        "what_needs_checking": "Open both file dialogs, pick a new format in each, and run a conversion, including a .usd input and output. The format grid itself was seen on screen on 2027-01-02."
+        "verified": true,
+        "method": "test_run",
+        "detail": "Run in the app on 2027-01-02: both dialogs list the new formats, .usd to X3D and .usd to .usd converted and reopened.",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-023223",
-      "last_updated_review_id": "rev-20270102-155306"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "TASK-036",
@@ -1071,7 +1071,7 @@
       "id": "TASK-037",
       "title": "Converter keeps skeleton animation of rigged characters",
       "description": "Converter keeps skeleton animation of rigged characters.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 4 - Inspection Tools & Formats",
       "branch": "master",
       "weight": null,
@@ -1088,14 +1088,14 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "static_inspection",
-        "detail": "Project memory records that GLB, FBX and DAE skinned animation from GLB and FBX input matched the source when read back.",
-        "what_needs_checking": "Play a converted rigged character (GLB, FBX, DAE) in another app."
+        "verified": true,
+        "method": "test_run",
+        "detail": "Blender 5.3 playback check on generated rigs: GLB and FBX input to GLB and FBX matched the source (worst 0.13% of model size). DAE was checked with a script, as Blender 5.3 cannot import it (error 0).",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-171049",
-      "last_updated_review_id": "rev-20270102-155306"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "TASK-038",
@@ -1169,13 +1169,13 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Project memory records a blank .mdc icon in Explorer and Blender keeping the .blend icon.",
-        "what_needs_checking": "Fix or accept the .mdc icon (BUG-011), then check the remaining icons in Explorer."
+        "method": "test_run",
+        "detail": "Shell icon query on 2027-01-02: 45 formats and .mdc return the PrismView icon; .blend keeps Blender's.",
+        "what_needs_checking": "Look at a .mdc file in a real Explorer window."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270101-205412",
-      "last_updated_review_id": "rev-20270102-155306"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "TASK-041",
@@ -1211,7 +1211,7 @@
       "id": "TASK-042",
       "title": "Redesigned converter window: format grid, progress bar, wider window, styled title bars",
       "description": "Converter window layout and styling changes of 2027-01-01 and 2027-01-02.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 4 - Inspection Tools & Formats",
       "branch": "master",
       "weight": null,
@@ -1223,13 +1223,14 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "none",
-        "detail": "Look at the window and its dialogs in the running app; only the format grid is recorded as seen."
+        "verified": true,
+        "method": "test_run",
+        "detail": "Window, dialogs, progress and cancel states viewed in the running app on 2027-01-02. The Blender-missing pop-up was not seen (Blender is installed).",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270102-correction",
-      "last_updated_review_id": "rev-20270102-correction"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "TASK-043",
@@ -1275,10 +1276,10 @@
       "synced_refs": [],
       "statistics": {
         "total_tasks": 43,
-        "completed_count": 37,
+        "completed_count": 41,
         "remaining_count": 1,
-        "needs_verification_count": 5,
-        "verified_completion_pct": 86.0
+        "needs_verification_count": 1,
+        "verified_completion_pct": 95.3
       },
       "tasks": []
     }
@@ -1467,8 +1468,8 @@
     {
       "id": "BUG-011",
       "title": ".mdc shows a blank Explorer icon",
-      "description": "The file type has no visible icon.",
-      "state": "open",
+      "description": "Microsoft Photos also claims .mdc; the icon is now set on the extension.",
+      "state": "resolved",
       "category": "Phase 4 - Inspection Tools & Formats",
       "workaround": null,
       "evidence": [
@@ -1479,7 +1480,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270102-155306",
-      "last_updated_review_id": "rev-20270102-155306"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "BUG-012",
@@ -1531,6 +1532,91 @@
       ],
       "first_seen_review_id": "rev-20270102-173617",
       "last_updated_review_id": "rev-20270102-173617"
+    },
+    {
+      "id": "BUG-015",
+      "title": "GLB to FBX without Blender came out wrongly scaled and posed",
+      "description": "The root transform was dropped and bind matrices were misread.",
+      "state": "resolved",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Cpp/src/SceneConvert.cpp",
+          "detail": "Blender comparison after the fix: error 0.003% of model size."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-220512",
+      "last_updated_review_id": "rev-20270102-220512"
+    },
+    {
+      "id": "BUG-016",
+      "title": "DAE with several animation clips mixed the clips up",
+      "description": "Both clips used the same ids.",
+      "state": "resolved",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "third_party/assimp/code/AssetLib/Collada/ColladaExporter.cpp",
+          "detail": "No duplicate ids and zero error after the fix."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-220512",
+      "last_updated_review_id": "rev-20270102-220512"
+    },
+    {
+      "id": "BUG-017",
+      "title": "Replace pop-up lists some names twice",
+      "description": "For All formats, .irrmesh and .lwo appear twice.",
+      "state": "open",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Cpp/src/ConverterController.cpp",
+          "detail": "Seen in the running app."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-220512",
+      "last_updated_review_id": "rev-20270102-220512"
+    },
+    {
+      "id": "BUG-018",
+      "title": "Save dialog ignores the chosen format and folder",
+      "description": "It opens in Documents with OBJ selected.",
+      "state": "open",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Seen in the running app."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-220512",
+      "last_updated_review_id": "rev-20270102-220512"
+    },
+    {
+      "id": "BUG-019",
+      "title": "Unsupported input still shows a save path",
+      "description": "With All formats selected the old SAVE TO path stays.",
+      "state": "open",
+      "category": "Converter",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "Seen in the running app."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-220512",
+      "last_updated_review_id": "rev-20270102-220512"
     }
   ],
   "known_issues": [
@@ -1571,8 +1657,8 @@
     {
       "id": "ISSUE-003",
       "title": "CI has not verified the current code",
-      "description": "The latest run on origin/master failed, and 144 local commits are not pushed.",
-      "state": "open",
+      "description": "GitHub Actions run 53318531706 on master (3f0b1f3) succeeded on 2027-01-02. It does not cover the uncommitted changes.",
+      "state": "resolved",
       "category": "Release",
       "workaround": null,
       "evidence": [
@@ -1588,7 +1674,7 @@
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270102-173617"
+      "last_updated_review_id": "rev-20270102-220512"
     },
     {
       "id": "ISSUE-004",
