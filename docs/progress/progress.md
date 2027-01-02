@@ -1,15 +1,15 @@
 # PrismView progress
 
 - Scope: Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)
-- Review ID: `rev-20270102-correction`
-- Reviewed at: 2027-01-02T17:00:00+05:30
+- Review ID: `rev-20270102-173617`
+- Reviewed at: 2027-01-02T17:36:17+05:30
 - Dashboard: [progress.html](progress.html)
 
 ## Summary
 
 | Completed | Remaining | Needs verification | Total | Verified completion | Method |
 |---|---|---|---|---|---|
-| 36 | 1 | 6 | 43 | 83.7% | equal |
+| 37 | 1 | 5 | 43 | 86.0% | equal |
 
 ## Completed
 
@@ -49,6 +49,7 @@
 - [x] **TASK-038: Converter writes X3D** — Project memory records that a textured X3D output reopens (parser fixed in b388770) and was checked in X_ITE on 2027-01-02.
 - [x] **TASK-039: Converter writes every format the viewer can read** — Converter tests, pv_tests and pytest 4/4 passed on the tree committed as 6c4f5a9 and 05adf20; cargo 13/13 passed at 65a001d. Outputs were read back by PrismView's readers, not opened in other apps; HMP and TER only checked for relief.
 - [x] **TASK-041: Faster conversion: parallel formats, one Blender start, Rust readers** — Run on 2027-01-02 at eeeae11: cargo 18/18, pv_tests and pv_converter_tests passed; pytest 4/4 against the PrismView.exe built at 15:30.
+- [x] **TASK-043: Cancel button for a running conversion** — Harness run of the real converter window on 2027-01-02. It does not interrupt an Assimp step (LIM-009).
 
 ## Remaining Tasks
 
@@ -63,7 +64,6 @@
 - [ ] **Needs verification: TASK-037: Converter keeps skeleton animation of rigged characters** — Play a converted rigged character (GLB, FBX, DAE) in another app.
 - [ ] **Needs verification: TASK-040: File-type icons and file association for every supported format** — Fix or accept the .mdc icon (BUG-011), then check the remaining icons in Explorer.
 - [ ] **Needs verification: TASK-042: Redesigned converter window: format grid, progress bar, wider window, styled title bars** — Look at the window and its dialogs in the running app; only the format grid is recorded as seen.
-- [ ] **Needs verification: TASK-043: Cancel button for a running conversion** — Start a long conversion and press Cancel. It cannot interrupt an Assimp step.
 
 ## Known Bugs
 
@@ -80,14 +80,16 @@
 - **BUG-011: .mdc shows a blank Explorer icon** (open) — The file type has no visible icon.
 - **BUG-012: FBX files opened empty** (resolved) — The loaded FBX model was discarded.
 - **BUG-013: Converted DAE animation and FBX size were wrong** (resolved) — DAE played far too slowly; FBX input came out 100 times too large.
+- **BUG-014: Cancel gave no feedback, and a late press was dropped** (resolved) — The window looked unchanged after Cancel, and a press made before the finished result arrived was ignored.
 
 ## Known Issues
 
 - **ISSUE-001: File association script registers only older formats** (resolved) — The script now lists the other supported formats too.
 - **ISSUE-002: Qt path rule is out of date** (open) — The rule points to E:\sdktest, which does not exist; the build uses E:\Tools\Frameworks\Qt\6.12.1.
-- **ISSUE-003: CI has not verified the current code** (open) — The latest run on origin/master failed, and 141 local commits are not pushed.
+- **ISSUE-003: CI has not verified the current code** (open) — The latest run on origin/master failed, and 144 local commits are not pushed.
 - **ISSUE-004: No project licence, and the bundle has no Qt notice** (open) — The repository has no LICENSE file; the portable bundle ships third_party licences but no Qt (LGPL) notice.
 - **ISSUE-005: Project memory says the converter overwrites without asking** (resolved) — The note was updated: the converter window asks before replacing, and that dialog was clicked through (TASK-032).
+- **ISSUE-006: The converter window can freeze when free memory is low** (open) — Converting a 1M-triangle model to all formats has frozen the window for 1 to 91 seconds. Not reliably reproducible; cause unconfirmed, and fewer workers did not clearly help. Workaround: Close other large programs before converting very large models.
 
 ## Known Limitations
 
@@ -99,7 +101,8 @@
 - **LIM-006: A running conversion has no cancel button** (resolved) — A Blender conversion stops when the app quits or after 10 minutes.
 - **LIM-007: Files a model refers to must be inside its own folder** (open) — This protects against model files that name other paths. Workaround: Keep textures next to the model.
 - **LIM-008: The "Drop a model" card lists only the native formats** (open) — Other openable formats are not named on the card.
+- **LIM-009: Cancel waits for files already being written** (open) — An Assimp step cannot be interrupted; on a 1M-triangle model the run ended 9 to 19 seconds after Cancel.
 
 ## Branch Breakdown
 
-All local and remote branches are contained in `master` (`1a4f007`).
+All local and remote branches are contained in `master` (`02bbc92`).

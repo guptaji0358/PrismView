@@ -603,6 +603,29 @@
           "reason": "Commit 3459804; no recorded click-through."
         }
       ]
+    },
+    {
+      "review_id": "rev-20270102-173617",
+      "reviewed_at": "2027-01-02T17:36:17+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 43,
+        "completed_count": 37,
+        "remaining_count": 1,
+        "needs_verification_count": 5,
+        "verified_completion_pct": 86.0
+      },
+      "archive_path": null,
+      "status_changes": [
+        {
+          "task_id": "TASK-043",
+          "title": "Cancel button for a running conversion",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Fix in 2a574b2; tests passed and Cancel clicks verified on a 1M-triangle model."
+        }
+      ]
     }
   ]
 }

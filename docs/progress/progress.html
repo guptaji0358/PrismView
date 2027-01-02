@@ -352,8 +352,8 @@
     "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)"
   },
   "review": {
-    "review_id": "rev-20270102-correction",
-    "reviewed_at": "2027-01-02T17:00:00+05:30",
+    "review_id": "rev-20270102-173617",
+    "reviewed_at": "2027-01-02T17:36:17+05:30",
     "history_mode": "preserve",
     "dashboard_complexity": "standard",
     "theme": "auto",
@@ -362,25 +362,25 @@
       "Kept the previous settings: equal weighting, standard dashboard, preserved history."
     ],
     "limitations": [
-      "Correction of rev-20270102-155306: TASK-024, ISSUE-003, ISSUE-005, and two missing converter features. Other entries were not re-reviewed.",
-      "No tests or GUI checks were run."
+      "Incremental update for commits 2a574b2 and 02bbc92: TASK-043, BUG-014, ISSUE-003, ISSUE-006 and LIM-009. Other entries were not re-reviewed.",
+      "build.ps1 -RunTests passed on 2027-01-02 on the sources committed as 2a574b2. Cancel clicks were sent to the window by a temporary harness, not by hand."
     ]
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 83.7,
+    "verified_completion_pct": 86.0,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 14.0,
+    "needs_verification_pct": 11.6,
     "remaining_pct": 2.3,
     "weights_source": "none",
     "notes": "Equal weighting: each of 43 items counts 1/43. Verified completion = completed / total."
   },
   "statistics": {
     "total_tasks": 43,
-    "completed_count": 36,
+    "completed_count": 37,
     "remaining_count": 1,
-    "needs_verification_count": 6,
-    "verified_completion_pct": 83.7,
+    "needs_verification_count": 5,
+    "verified_completion_pct": 86.0,
     "categories": [
       {
         "name": "Phase 0 - Foundation",
@@ -417,10 +417,10 @@
       {
         "name": "Phase 4 - Inspection Tools & Formats",
         "total": 17,
-        "completed": 12,
+        "completed": 13,
         "remaining": 0,
-        "needs_verification": 5,
-        "verified_completion_pct": 70.6
+        "needs_verification": 4,
+        "verified_completion_pct": 76.5
       }
     ]
   },
@@ -1581,7 +1581,7 @@
       "id": "TASK-043",
       "title": "Cancel button for a running conversion",
       "description": "Stop a conversion from the converter window.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Phase 4 - Inspection Tools & Formats",
       "branch": "master",
       "weight": null,
@@ -1589,32 +1589,42 @@
         {
           "type": "code",
           "location": "scripts/Cpp/src/ConverterController.cpp",
-          "detail": "Commit 3459804; no recorded click-through."
+          "detail": "Added in 3459804; feedback and late-press fix in 2a574b2."
+        },
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "testControllerCancel fails without the late-press fix and passes with it."
+        },
+        {
+          "type": "runtime",
+          "location": "scripts/Qml/ConverterWindow.qml",
+          "detail": "On a 1M-triangle OBJ, clicks at steps 42, 85 and 120 of 135 ended in \"Conversion cancelled\" with no partial files. A manual press at 42 also worked."
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "none",
-        "detail": "Start a long conversion and press Cancel. It cannot interrupt an Assimp step."
+        "verified": true,
+        "method": "runtime",
+        "detail": "Harness run of the real converter window on 2027-01-02. It does not interrupt an Assimp step (LIM-009)."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20270102-correction",
-      "last_updated_review_id": "rev-20270102-correction"
+      "last_updated_review_id": "rev-20270102-173617"
     }
   ],
   "branches": [
     {
       "name": "master",
       "ref_type": "local",
-      "commit_sha": "1a4f007",
+      "commit_sha": "02bbc92",
       "is_default": true,
       "synced_refs": [],
       "statistics": {
         "total_tasks": 43,
-        "completed_count": 36,
+        "completed_count": 37,
         "remaining_count": 1,
-        "needs_verification_count": 6,
-        "verified_completion_pct": 83.7
+        "needs_verification_count": 5,
+        "verified_completion_pct": 86.0
       },
       "tasks": []
     }
@@ -1850,6 +1860,23 @@
       ],
       "first_seen_review_id": "rev-20270102-155306",
       "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "BUG-014",
+      "title": "Cancel gave no feedback, and a late press was dropped",
+      "description": "The window looked unchanged after Cancel, and a press made before the finished result arrived was ignored.",
+      "state": "resolved",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/test_converter.cpp",
+          "detail": "testControllerCancel passes; fixed in 2a574b2."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-173617",
+      "last_updated_review_id": "rev-20270102-173617"
     }
   ],
   "known_issues": [
@@ -1890,7 +1917,7 @@
     {
       "id": "ISSUE-003",
       "title": "CI has not verified the current code",
-      "description": "The latest run on origin/master failed, and 141 local commits are not pushed.",
+      "description": "The latest run on origin/master failed, and 144 local commits are not pushed.",
       "state": "open",
       "category": "Release",
       "workaround": null,
@@ -1903,11 +1930,11 @@
         {
           "type": "build",
           "location": "origin/master..HEAD",
-          "detail": "100 commits ahead on 2027-01-01."
+          "detail": "144 commits ahead on 2027-01-02 at 02bbc92."
         }
       ],
       "first_seen_review_id": "rev-20270101-171516",
-      "last_updated_review_id": "rev-20270102-correction"
+      "last_updated_review_id": "rev-20270102-173617"
     },
     {
       "id": "ISSUE-004",
@@ -1952,6 +1979,23 @@
       ],
       "first_seen_review_id": "rev-20270101-171516",
       "last_updated_review_id": "rev-20270102-correction"
+    },
+    {
+      "id": "ISSUE-006",
+      "title": "The converter window can freeze when free memory is low",
+      "description": "Converting a 1M-triangle model to all formats has frozen the window for 1 to 91 seconds. Not reliably reproducible; cause unconfirmed, and fewer workers did not clearly help.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": "Close other large programs before converting very large models.",
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Cpp/src/ConvertBatch.cpp",
+          "detail": "Measured on 2027-01-02; runs with 4 GB or more free did not stall."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-173617",
+      "last_updated_review_id": "rev-20270102-173617"
     }
   ],
   "known_limitations": [
@@ -2095,6 +2139,23 @@
       ],
       "first_seen_review_id": "rev-20270102-155306",
       "last_updated_review_id": "rev-20270102-155306"
+    },
+    {
+      "id": "LIM-009",
+      "title": "Cancel waits for files already being written",
+      "description": "An Assimp step cannot be interrupted; on a 1M-triangle model the run ended 9 to 19 seconds after Cancel.",
+      "state": "open",
+      "category": "Phase 4 - Inspection Tools & Formats",
+      "workaround": null,
+      "evidence": [
+        {
+          "type": "runtime",
+          "location": "scripts/Cpp/src/ConvertBatch.cpp",
+          "detail": "Measured on 2027-01-02."
+        }
+      ],
+      "first_seen_review_id": "rev-20270102-173617",
+      "last_updated_review_id": "rev-20270102-173617"
     }
   ]
 }
@@ -2703,6 +2764,29 @@
           "from_status": null,
           "to_status": "needs_verification",
           "reason": "Commit 3459804; no recorded click-through."
+        }
+      ]
+    },
+    {
+      "review_id": "rev-20270102-173617",
+      "reviewed_at": "2027-01-02T17:36:17+05:30",
+      "scope": "Roadmap items in .claude/docs/ROADMAP.md plus the features requested on 2026-12-31 and 2027-01-01 (master), including the converter formats requested on 2027-01-01, and conversion speed (2027-01-02)",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 43,
+        "completed_count": 37,
+        "remaining_count": 1,
+        "needs_verification_count": 5,
+        "verified_completion_pct": 86.0
+      },
+      "archive_path": null,
+      "status_changes": [
+        {
+          "task_id": "TASK-043",
+          "title": "Cancel button for a running conversion",
+          "from_status": "needs_verification",
+          "to_status": "completed",
+          "reason": "Fix in 2a574b2; tests passed and Cancel clicks verified on a 1M-triangle model."
         }
       ]
     }
