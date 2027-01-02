@@ -16,7 +16,7 @@ Window {
     minimumHeight: 640
     title: "Convert 3D Model"
     color: Theme.bg
-    flags: Qt.Dialog
+    flags: Qt.Dialog | Qt.FramelessWindowHint
 
     // Formats the built-in engine can read and write (see MeshConverter.h).
     readonly property var readableExts: converter.readableExts
@@ -201,16 +201,11 @@ Window {
         }
     }
 
-    Dialog {
+    StudioDialog {
         id: blenderAsk
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: 400
-        modal: true
         title: "Blender is needed for ." + (converter.blenderExts.indexOf(converterWindow.inputExt) >= 0
             ? converterWindow.inputExt : converterWindow.writeFormats[converterWindow.outputIndex].ext) + " files"
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        Component.onCompleted: standardButton(Dialog.Ok).text = "Locate blender.exe"
+        acceptText: "Locate blender.exe"
         onAccepted: blenderDialog.open()
         Label {
             width: 360
@@ -223,16 +218,11 @@ Window {
         }
     }
 
-    Dialog {
+    StudioDialog {
         id: replaceAsk
         property string files: ""
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: 400
-        modal: true
         title: "Replace existing file?"
-        standardButtons: Dialog.Yes | Dialog.Cancel
-        Component.onCompleted: standardButton(Dialog.Yes).text = "Replace"
+        acceptText: "Replace"
         onAccepted: converterWindow.runConvert(true)
         Label {
             width: 360
@@ -268,31 +258,62 @@ Window {
         }
     }
 
+    // Own title bar in place of the system one: drag to move, square close key.
+    Item {
+        id: titleStrip
+        width: parent.width
+        height: Theme.titleBarHeight
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: converterWindow.startSystemMove()
+        }
+        Rectangle {
+            id: titleMark
+            x: Theme.spacingXl
+            anchors.verticalCenter: parent.verticalCenter
+            width: 4
+            height: 18
+            radius: 2
+            color: Theme.accent
+        }
+        Label {
+            anchors.left: titleMark.right
+            anchors.leftMargin: Theme.spacingSm
+            anchors.verticalCenter: parent.verticalCenter
+            text: "CONVERT"
+            color: Theme.text
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.sizeTitle
+            font.bold: true
+            font.letterSpacing: 2
+        }
+        Rectangle {
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            width: 42
+            height: parent.height - 8
+            radius: Theme.radiusSmall
+            color: closeArea.containsMouse ? Theme.danger : "transparent"
+            readonly property color glyph: closeArea.containsMouse ? Theme.textOnAccent : Theme.text
+            Rectangle { anchors.centerIn: parent; width: 12; height: 1.5; rotation: 45; color: parent.glyph }
+            Rectangle { anchors.centerIn: parent; width: 12; height: 1.5; rotation: -45; color: parent.glyph }
+            MouseArea {
+                id: closeArea
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: converterWindow.close()
+            }
+        }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacingXl
+        anchors.topMargin: titleStrip.height + Theme.spacingLg
         spacing: Theme.spacingLg
-
-        // Header
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.spacingSm
-            Rectangle {
-                implicitWidth: 4
-                implicitHeight: 18
-                radius: 2
-                color: Theme.accent
-            }
-            Label {
-                Layout.fillWidth: true
-                text: "CONVERT"
-                color: Theme.text
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.sizeTitle
-                font.bold: true
-                font.letterSpacing: 2
-            }
-        }
 
         // Input: one compact card that is both the drop target and the browse button.
         Rectangle {
@@ -560,5 +581,21 @@ Window {
                 }
             }
         }
+    }
+
+    // A frameless window has no system edges: border line plus a resize corner.
+    Rectangle {
+        anchors.fill: parent
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.borderStrong
+    }
+    MouseArea {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: 14
+        height: 14
+        cursorShape: Qt.SizeFDiagCursor
+        onPressed: converterWindow.startSystemResize(Qt.RightEdge | Qt.BottomEdge)
     }
 }
