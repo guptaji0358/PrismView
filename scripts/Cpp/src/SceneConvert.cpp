@@ -126,6 +126,29 @@ aiVectorKey* resample(const aiVectorKey* keys, unsigned count, const std::vector
     return out;
 }
 
+// Assimp's Collada writer stores key times as they are, and Collada counts seconds.
+void timesToSeconds(aiScene& scene) {
+    for (unsigned a = 0; a < scene.mNumAnimations; ++a) {
+        aiAnimation& animation = *scene.mAnimations[a];
+        const double ticks = animation.mTicksPerSecond > 0.0 ? animation.mTicksPerSecond : 25.0;
+        for (unsigned c = 0; c < animation.mNumChannels; ++c) {
+            aiNodeAnim& node = *animation.mChannels[c];
+            for (unsigned k = 0; k < node.mNumPositionKeys; ++k) node.mPositionKeys[k].mTime /= ticks;
+            for (unsigned k = 0; k < node.mNumRotationKeys; ++k) node.mRotationKeys[k].mTime /= ticks;
+            for (unsigned k = 0; k < node.mNumScalingKeys; ++k) node.mScalingKeys[k].mTime /= ticks;
+        }
+        animation.mDuration /= ticks;
+        animation.mTicksPerSecond = 1.0;
+    }
+}
+
+// Scales the whole scene from its root, so that meshes, bones and animation stay in step.
+void scaleRoot(aiNode& root, ai_real factor) {
+    aiMatrix4x4 scale;
+    aiMatrix4x4::Scaling(aiVector3D(factor, factor, factor), scale);
+    root.mTransformation = scale * root.mTransformation;
+}
+
 // Assimp's Collada writer needs position, rotation and scale keys at the same times;
 // otherwise it writes references to data it left out.
 void equalizeKeys(aiScene& scene) {
@@ -318,8 +341,15 @@ bool convertScene(const std::string& inputPath, const std::string& outputPath, s
     importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
     unsigned steps = aiProcess_Triangulate | aiProcess_SortByPType | aiProcess_GenSmoothNormals |
                      aiProcess_JoinIdenticalVertices | aiProcess_ValidateDataStructure;
-    if (ext == ".3mf" || !id) steps |= aiProcess_PreTransformVertices;
+    const unsigned bake = (ext == ".3mf" || !id) ? aiProcess_PreTransformVertices : 0;
+    std::string inputExt = fs::u8path(inputPath).extension().u8string();
+    for (char& c : inputExt) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     const aiScene* imported = importer.ReadFile(inputPath, steps);
+    if (imported && imported->mRootNode) {
+        // Assimp reads FBX in centimetres; every other format here is taken as metres.
+        if (inputExt == ".fbx") scaleRoot(*imported->mRootNode, static_cast<ai_real>(0.01));
+        if (bake) imported = importer.ApplyPostProcessing(bake);
+    }
     const std::string name = fs::u8path(inputPath).filename().u8string();
     if (!imported || !imported->mRootNode || imported->mNumMeshes == 0) {
         err = "Could not read " + name + ": " +
@@ -333,7 +363,12 @@ bool convertScene(const std::string& inputPath, const std::string& outputPath, s
     std::unique_ptr<aiScene> scene(importer.GetOrphanedScene());
     FolderIOSystem folderIo(inputPath);
     embedTextures(*scene, folderIo);
-    if (ext == ".dae") equalizeKeys(*scene);
+    if (ext == ".dae") {
+        equalizeKeys(*scene);
+        timesToSeconds(*scene);
+    }
+    // Assimp's FBX writer declares centimetres.
+    if (ext == ".fbx") scaleRoot(*scene->mRootNode, static_cast<ai_real>(100));
     if (ext == ".3mf") oneNodePerMesh(*scene);
 
     vertexCount = 0;
